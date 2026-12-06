@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 
-const SRC = path.dirname(new URL(import.meta.url).pathname);
+const SRC = path.dirname(fileURLToPath(import.meta.url));
 
 const ALLOWED: Record<string, string[]> = {
     shared: [],

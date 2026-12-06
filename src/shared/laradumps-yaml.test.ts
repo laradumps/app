@@ -166,10 +166,10 @@ test('withAppObservers adds the app observers a file lacks and keeps the ones it
     assert.deepEqual(withAppObservers({ version: 3 }).app.observers, APP_OBSERVER_DEFAULTS);
 });
 
-test('APP_OBSERVER_DEFAULTS has every app observer of laradumps-base.yaml, on and off alike', () => {
-    const base = yaml.load(
-        fs.readFileSync(new URL('../../../laradumps/src/Commands/laradumps-base.yaml', import.meta.url), 'utf8')
-    ) as Record<string, any>;
+const BASE_YAML = new URL('../../../laradumps/src/Commands/laradumps-base.yaml', import.meta.url);
+
+test('APP_OBSERVER_DEFAULTS has every app observer of laradumps-base.yaml, on and off alike', { skip: !fs.existsSync(BASE_YAML) && 'laradumps package checkout not next to the app' }, () => {
+    const base = yaml.load(fs.readFileSync(BASE_YAML, 'utf8')) as Record<string, any>;
     const observers = base.app.observers as Record<string, unknown>;
 
     assert.deepEqual(Object.keys(APP_OBSERVER_DEFAULTS).sort(), Object.keys(observers).sort());
