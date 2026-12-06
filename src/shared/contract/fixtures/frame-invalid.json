@@ -1,0 +1,11 @@
+{
+    "v": 5,
+    "client": "laradumps-core/5.0.0",
+    "project": {},
+    "items": [
+        { "id": "ok-1", "type": "clear", "body": [] },
+        { "id": "", "type": "dump", "body": {} },
+        { "id": "bad-type", "type": "Dump Type", "body": {} },
+        { "id": "bad-line", "type": "dump", "src": { "file": "a.php", "line": "12" }, "body": {} }
+    ]
+}

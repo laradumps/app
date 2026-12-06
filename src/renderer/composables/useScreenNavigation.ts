@@ -1,42 +1,29 @@
-import { nextTick, ref } from 'vue';
+import { nextTick, ref, shallowRef } from 'vue';
 import type { IpcRendererEvent } from 'electron';
 import { useScreenStore } from '@/store/screen';
-import { useTimeStore } from '@/store/time';
-import { useSettingsStore } from '@/store/settings';
-import { usePayloadStore } from '@/store/payload';
-import { useJobStore } from '@/store/jobs';
-import { useMailStore } from '@/store/mail';
+import { useSettingsStore } from '@ui/stores/settings';
+import { usePayloadStore } from '@ui/stores/payload';
 import { useLogStore } from '@/store/logs';
 import { useTailLogStore } from '@/store/tail-log';
-import { useQueriesPayloadStore } from '@/store/queries';
-import { useBrainStore } from '@/store/brains';
-import { useLivewireStore } from '@/store/livewire';
-import { useQueriesBlockedStore } from '@/store/queries-blocked';
 import { useProfileStore } from '@/store/profile';
-import { useSavedDumpsStore } from '@/store/saved-dumps';
-import { useCurrentProject } from '@/store/current-project';
+import { useSavedDumpsStore } from '@ui/stores/saved-dumps';
+import { useCurrentProject } from '@ui/stores/current-project';
 import { useXDebug } from '@/store/xdebug';
 import { usePausePayloadStore } from '@/store/pauses';
-import { Payload, ScreenPayload } from '@/types/Payload';
-import { Environment } from '../../main/storage';
-import { deepClone } from '@/utils/deep_clone';
+import { Payload, ScreenPayload } from '@ui/types/Payload';
+import type { Environment } from '../../main/storage';
+import { deepClone } from '@ui/utils/deep_clone';
 import { ipc } from '@/ipc/client';
+import { sendToScreenWindow } from '@/utils/ipc';
 
-const NON_SCROLLING_SCREENS = ['jobs', 'mail', 'logs', 'queries', 'tail_logs'];
+const NON_SCROLLING_SCREENS = ['logs'];
 
 export function useScreenNavigation() {
     const screenStore = useScreenStore();
-    const timeStore = useTimeStore();
     const settingsStore = useSettingsStore();
     const payloadStore = usePayloadStore();
-    const jobStore = useJobStore();
-    const mailStore = useMailStore();
     const logStore = useLogStore();
     const tailLogStore = useTailLogStore();
-    const queriesStore = useQueriesPayloadStore();
-    const brainStore = useBrainStore();
-    const livewireStore = useLivewireStore();
-    const blockedStore = useQueriesBlockedStore();
     const profileStore = useProfileStore();
     const savedStore = useSavedDumpsStore();
     const currentProjectStore = useCurrentProject();
@@ -48,12 +35,8 @@ export function useScreenNavigation() {
     const xdebugMode = ref(false);
 
     const inScreenWindow = ref('');
-    const payloadScreen = ref<Payload[]>([]);
-    const jobScreen = ref<any>({});
-    const mailScreen = ref<any[]>([]);
+    const payloadScreen = shallowRef<Payload[]>([]);
     const logScreen = ref<any>({});
-    const queriesScreen = ref<any[]>([]);
-    const brainScreen = ref<any>({});
 
     const addScreen = (param: ScreenPayload) => {
         param.visible = true;
@@ -92,11 +75,7 @@ export function useScreenNavigation() {
         ipc.send('screen-window:show', {
             screen,
             payload: deepClone(payloadStore.get(screen)),
-            jobs: deepClone(jobStore.jobs),
-            mails: deepClone(mailStore.mails),
             logs: deepClone(logStore.logs),
-            queries: deepClone(queriesStore.payload),
-            brains: deepClone(brainStore.brains),
             profiles: deepClone(profileStore.profiles),
             position: {}
         });
@@ -112,17 +91,13 @@ export function useScreenNavigation() {
     };
 
     const enableTailLog = () => {
-        addScreen({ screen_name: 'tail_logs', raise_in: 0, visible: true, pinned: false, new_window: false });
+        addScreen({ screen_name: 'logs', raise_in: 0, visible: true, pinned: false, new_window: false });
         startTailLog();
     };
 
     const disableTailLog = () => {
         ipc.send('tail-log:stop');
         tailLogStore.reset();
-        screenStore.remove('tail_logs');
-        if (screenStore.screen === 'tail_logs') {
-            toggleScreen('home', true);
-        }
     };
 
     const persistEnvironments = () => {
@@ -164,25 +139,8 @@ export function useScreenNavigation() {
         payloadStore.clear(screenName);
 
         switch (screenName) {
-            case 'queries':
-                queriesStore.clear();
-                timeStore.clear();
-                blockedStore.clear();
-                break;
-            case 'jobs':
-                jobStore.clear();
-                break;
             case 'logs':
                 logStore.clear();
-                break;
-            case 'mail':
-                mailStore.clear();
-                break;
-            case 'livewire':
-                livewireStore.clear();
-                break;
-            case 'brain':
-                brainStore.clear();
                 break;
             case 'profiler':
                 profileStore.clear();
@@ -222,22 +180,18 @@ export function useScreenNavigation() {
     const handleAppScreenWindowEnable = (_: IpcRendererEvent, args: any) => {
         inScreenWindow.value = args.screen;
         payloadScreen.value = args.payload;
-        jobScreen.value = args.jobs;
-        mailScreen.value = args.mails;
         logScreen.value = args.logs;
-        queriesScreen.value = args.queries;
-        brainScreen.value = args.brains;
 
         setTimeout(() => (document.title = 'LaraDumps - ' + args.screen), 200);
     };
 
     const handleAppScreenWindowUpdate = (_: IpcRendererEvent, args: any) => {
+        if (args.append) {
+            payloadScreen.value = [...(payloadScreen.value ?? []), ...args.append].slice(-(args.limit || 500));
+            return;
+        }
         payloadScreen.value = args.payload;
-        jobScreen.value = args.jobs;
-        mailScreen.value = args.mails;
         logScreen.value = args.logs;
-        queriesScreen.value = args.queries;
-        brainScreen.value = args.brains;
     };
 
     const handleEnvironmentsRetrieved = (_: IpcRendererEvent, envs: Environment[]) => {
@@ -251,14 +205,14 @@ export function useScreenNavigation() {
 
     const handleYamlSectionUpdated = (
         _: IpcRendererEvent,
-        { section, values, error }: { section: string; values: any; error?: string }
+        { values, data, error }: { section: string; values: any; data?: Record<string, any>; error?: string }
     ) => {
         if (error) {
             console.error('Error updating YAML section:', error);
             return;
         }
-        if (section && values) {
-            yamlConfig.value = { ...yamlConfig.value, [section]: values };
+        if (values && data) {
+            yamlConfig.value = data;
         }
     };
 
@@ -281,6 +235,13 @@ export function useScreenNavigation() {
         ipc.send('send-screen-window-update', { screen: 'saved', payload: deepClone(savedStore.all) });
     };
 
+    const handleScreenDumpsRemove = (_: IpcRendererEvent, args: { id: string }) => {
+        const screen = payloadStore.payload.find((item: Payload) => item.id === args?.id)?.to_screen?.screen_name;
+        if (!screen) return;
+        payloadStore.removePayload(args.id);
+        sendToScreenWindow(screen, { payload: deepClone(payloadStore.get(screen)) });
+    };
+
     const handleScreenWindowClosed = (_: IpcRendererEvent, screen: string) => {
         screenStore.unmarkDetached(screen);
     };
@@ -301,11 +262,7 @@ export function useScreenNavigation() {
         xdebugMode,
         inScreenWindow,
         payloadScreen,
-        jobScreen,
-        mailScreen,
         logScreen,
-        queriesScreen,
-        brainScreen,
         // navigation
         addScreen,
         toggleScreen,
@@ -328,6 +285,7 @@ export function useScreenNavigation() {
         handleXdebugConnected,
         handleXdebugDisconnected,
         handleSavedDumpsRemove,
+        handleScreenDumpsRemove,
         handleScreenWindowClosed,
         handleTailEntries,
         handleTailReset,

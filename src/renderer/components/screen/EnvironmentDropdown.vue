@@ -95,9 +95,11 @@ onUnmounted(() => {
     <div
         v-if="visible"
         ref="dropdownRef"
-        class="environment-dropdown fixed mt-1 w-[264px] max-h-[70vh] overflow-y-auto p-1 shadow-lg bg-base-200/95 backdrop-blur-xl rounded-xl border border-base-content/10"
+        data-ld-part="menu"
+        class="environment-dropdown fixed mt-1 w-[16.5rem] max-h-[70vh] overflow-y-auto p-1 shadow-lg bg-base-200/95 backdrop-blur-xl rounded-xl border border-base-content/10"
         :style="{ ...dropdownStyle, zIndex: 99999 }"
     >
+        <p class="px-2 pt-1 pb-1.5 text-ld-xs text-base-content/45">Show a view · turns its observer on</p>
         <ul class="grid grid-cols-3">
             <li
                 v-for="env in environments"
@@ -105,7 +107,7 @@ onUnmounted(() => {
             >
                 <button
                     type="button"
-                    class="w-full flex flex-col items-center gap-1 px-1 py-1.5 rounded-lg text-[11px] leading-tight text-center capitalize transition-colors cursor-pointer text-base-content/60 hover:bg-base-content/[0.07] hover:text-base-content"
+                    class="w-full flex flex-col items-center gap-1 px-1 py-1.5 rounded-lg text-ld-xs leading-tight text-center capitalize transition-colors cursor-pointer text-base-content/60 hover:bg-base-content/[0.07] hover:text-base-content"
                     @click="selectEnvironment(env)"
                 >
                     <component

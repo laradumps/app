@@ -1,12 +1,13 @@
 <script setup lang="ts">
-import { useSettingsStore } from '@/store/settings';
+import { useSettingsStore } from '@ui/stores/settings';
 import { useSettingsSave } from '@/composables/useSettingsSave';
 import SettingsRow from '../SettingsRow.vue';
+import { appPlatform } from '../../../../shared/platform';
 
 const settingsStore = useSettingsStore();
 const { save } = useSettingsSave();
 
-const isMac = process.platform === 'darwin';
+const isMac = appPlatform === 'darwin';
 
 const onBadgeCountChange = () => {
     if (!settingsStore.settings.show_badge_count) {
@@ -21,7 +22,6 @@ const onBadgeCountChange = () => {
         <SettingsRow
             :label="$t('settings.show_badge_count')"
             :hint="$t('settings.hints.show_badge_count')"
-            :divider="isMac"
         >
             <input
                 type="checkbox"
@@ -35,7 +35,6 @@ const onBadgeCountChange = () => {
         <SettingsRow
             v-if="isMac"
             :label="$t('settings.show_dump_notifications')"
-            :divider="false"
         >
             <input
                 type="checkbox"

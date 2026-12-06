@@ -1,9 +1,12 @@
 <script setup lang="ts">
+import { openSettings } from '@/composables/usePages';
 import { computed, ref, onMounted, onUnmounted } from 'vue';
-import { useSettingsStore } from '@/store/settings';
+import { useSettingsStore } from '@ui/stores/settings';
 import { CpuChipIcon } from '@heroicons/vue/24/outline';
+import { useMacNative } from '@/composables/useMacNative';
 
 const settingsStore = useSettingsStore();
+const macNative = useMacNative();
 
 const mcpStatus = ref<'connected' | 'error' | 'loading' | 'disabled'>('disabled');
 const mcpMessage = ref('');
@@ -85,10 +88,7 @@ onUnmounted(() => {
     window.ipcRenderer?.removeListener('mcp:status', onMcpStatus);
 });
 
-const navigate = () => {
-    const modal = document.getElementById('settings_modal') as HTMLDialogElement;
-    modal?.showModal();
-};
+const navigate = () => openSettings('mcp');
 </script>
 
 <template>
@@ -102,9 +102,16 @@ const navigate = () => {
                 class="size-3.5"
                 :class="{ 'text-error': mcpStatus === 'error', 'text-success': mcpStatus === 'connected' }"
             />
-            <span class="font-medium text-xs">MCP Status</span>
+            <span
+                v-if="!macNative"
+                class="font-medium text-xs"
+                >MCP Status</span
+            >
         </div>
-        <span class="relative flex h-2 w-2 mr-1">
+        <span
+            v-if="!macNative"
+            class="relative flex h-2 w-2 mr-1"
+        >
             <span
                 v-if="statusIndicatorPulse"
                 :class="[

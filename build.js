@@ -1,33 +1,32 @@
 import { buildSync } from 'esbuild';
 import { copyFileSync } from 'fs';
 
+const dev = process.argv[2] === '--dev';
+
 const options = {
     platform: 'node',
     bundle: true,
     target: 'node20',
     external: ['electron', 'cpu-features'],
     define: {
-        'process.env.NODE_ENV': `"${process.argv[2] === '--dev' ? 'development' : 'production'}"`,
-        'process.platform': `"${process.platform}"`
+        'process.env.NODE_ENV': `"${dev ? 'development' : 'production'}"`
     },
     loader: {
         '.node': 'file'
     }
 };
+
 buildSync({
     entryPoints: ['src/main/main.ts'],
     outfile: 'dist/main.cjs',
     ...options,
+    define: { ...options.define, __LD_PLATFORM__: 'process.platform' },
     minify: process.argv[2] !== '--dev'
 });
+
 buildSync({
     entryPoints: ['src/preload/preload.js'],
     outfile: 'dist/preload.cjs',
-    ...options
-});
-buildSync({
-    entryPoints: ['src/preload/global-ipc-renderer.js'],
-    outfile: 'dist/global-ipc-renderer.cjs',
     ...options
 });
 

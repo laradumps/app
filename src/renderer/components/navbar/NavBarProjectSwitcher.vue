@@ -1,46 +1,58 @@
 <script setup lang="ts">
-import { CheckIcon, ChevronUpIcon, FolderIcon, PlusIcon, TrashIcon } from '@heroicons/vue/24/outline';
+import { CheckIcon, ChevronDownIcon, ChevronUpIcon, FolderIcon, PlusIcon, TrashIcon } from '@heroicons/vue/24/outline';
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { useCurrentProject } from '@/store/current-project';
-import { IpcRendererEvent } from 'electron';
+import type { IpcRendererEvent } from 'electron';
 import ProjectInstall from '@/components/navbar/ProjectInstall.vue';
-import NavBarMCP from '@/components/navbar/NavBarMCP.vue';
-import NavBarXdebug from '@/components/navbar/NavBarXdebug.vue';
-import { isSpecialEnvironment } from '@/constants';
+import { projectTitle, useProjectSwitching, type Project } from '@/composables/useProjectSwitching';
+import { useThemeLayout } from '@ui/composables/useThemeLayout';
+import { useWindowsNative } from '@ui/composables/useWindowsNative';
 
-const currentProjectStore = useCurrentProject();
+const props = withDefaults(defineProps<{ variant?: 'footer' | 'title'; subtitle?: string }>(), {
+    variant: 'footer',
+    subtitle: ''
+});
+
+const { layout } = useThemeLayout();
 const { t } = useI18n();
 
 const IPC_EVENTS = {
     STORAGE_GET: 'storage.get',
-    STORAGE_GET_REPLY: 'storage.get.reply',
-    STORAGE_SET_ACTIVE_REPLY: 'storage.set-active.reply',
     STORAGE_SET_PROJECTS_ORDER: 'storage.set-projects-order',
     STORAGE_GET_PROJECTS_ORDER: 'storage.get-projects-order',
-
-    APP_SETTING_PROJECT_ADDED: 'app-setting:project-added',
 
     MAIN_DIALOG: 'main:dialog',
     MAIN_DIALOG_CHOICE: 'main:dialog-choice',
 
-    STORAGE_GET_ENVIRONMENTS_REPLY: 'storage.get-environments.reply',
     STORAGE_REMOVE: 'storage.remove',
     MAIN_PROJECT_SETUP: 'main:project-setup'
 } as const;
 
-interface Project {
-    path: string;
-    project: string;
-}
-
 const selectedProject = ref<Project>({} as Project);
 const isNewProject = ref(false);
-const projects = ref<Project[]>([]);
 const windowHeight = ref(window.innerHeight);
 const contextMenuProject = ref<Project | null>(null);
 const contextMenuPosition = ref({ x: 0, y: 0 });
 const projectInstallRef = ref<InstanceType<typeof ProjectInstall> | null>(null);
+
+const {
+    projects,
+    sortedProjects,
+    setActiveProject,
+    popupProjects: popup
+} = useProjectSwitching({
+    onActivate: (project) => {
+        selectedProject.value = project;
+        projectInstallRef.value?.closeModal();
+        if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    },
+    onAdded: async () => {
+        const { default: JSConfetti } = await import('js-confetti');
+        new JSConfetti().addConfetti();
+        onProjectAdded();
+    },
+    onRemove: (project) => removeProject(project)
+});
 
 const projectsOrder = ref<string[]>([]);
 const listbox = ref<HTMLElement | null>(null);
@@ -54,11 +66,16 @@ const moveFocus = (step: number) => {
 
 const closeMenu = () => (document.activeElement as HTMLElement | null)?.blur();
 
-let handleProjectsOrderReply: ((_: IpcRendererEvent, payload: any) => void) | null = null;
+const handleProjectsOrderReply = (_: IpcRendererEvent, payload: any) => {
+    if (Array.isArray(payload)) {
+        projectsOrder.value = payload;
+    } else if (payload && typeof payload === 'object' && Array.isArray(payload.all)) {
+        projectsOrder.value = payload.all;
+    }
+};
 
 onMounted(() => {
-    initializeProjectData();
-    setupEventListeners();
+    window.ipcRenderer.on(IPC_EVENTS.STORAGE_GET_PROJECTS_ORDER, handleProjectsOrderReply);
     window.addEventListener('resize', updateHeight);
     window.addEventListener('click', closeContextMenu);
     window.ipcRenderer.send(IPC_EVENTS.STORAGE_GET_PROJECTS_ORDER);
@@ -67,13 +84,7 @@ onMounted(() => {
 onUnmounted(() => {
     window.removeEventListener('resize', updateHeight);
     window.removeEventListener('click', closeContextMenu);
-
-    window.ipcRenderer.off(IPC_EVENTS.APP_SETTING_PROJECT_ADDED, handleProjectAdded);
-    window.ipcRenderer.off(IPC_EVENTS.STORAGE_SET_ACTIVE_REPLY, handleActiveProjectSet);
-    window.ipcRenderer.off(IPC_EVENTS.STORAGE_GET_REPLY, handleProjectsRetrieved);
-    window.ipcRenderer.off(IPC_EVENTS.STORAGE_GET_ENVIRONMENTS_REPLY, handleEnvironmentsRetrieved);
-    if (handleProjectsOrderReply)
-        window.ipcRenderer.off(IPC_EVENTS.STORAGE_GET_PROJECTS_ORDER, handleProjectsOrderReply);
+    window.ipcRenderer.off(IPC_EVENTS.STORAGE_GET_PROJECTS_ORDER, handleProjectsOrderReply);
 });
 
 const updateHeight = () => {
@@ -81,82 +92,6 @@ const updateHeight = () => {
 };
 
 const formattedName = (name: string): string => name?.replace(/[-_.]/g, ' ') || '';
-
-const handleProjectAdded = async (_: IpcRendererEvent, project: Project) => {
-    window.ipcRenderer.send(IPC_EVENTS.STORAGE_GET);
-    const { default: JSConfetti } = await import('js-confetti');
-    new JSConfetti().addConfetti();
-    isNewProject.value = true;
-    setActiveProject(project);
-    setTimeout(() => (isNewProject.value = false), 5000);
-};
-
-const handleActiveProjectSet = (_: IpcRendererEvent, project: Project) => {
-    setActiveProject(project);
-};
-
-const handleProjectsRetrieved = (_: IpcRendererEvent, storedProjects: Record<string, string>) => {
-    const projectsArray = Object.entries(storedProjects).map(([project, path]) => ({ project, path }));
-    projects.value = projectsArray;
-
-    if (currentProjectStore.projectInfo) {
-        const found = projectsArray.find((p) => p.path === currentProjectStore.projectInfo.path);
-        if (found) {
-            setActiveProject(found);
-        }
-    }
-};
-
-const handleEnvironmentsRetrieved = (_: IpcRendererEvent, envs: any[]) => {
-    if (!envs) return;
-    envs.forEach((env) => {
-        if (!isSpecialEnvironment(env.value)) {
-            window.dispatchEvent(new CustomEvent('add-screen', { detail: env }));
-        }
-    });
-};
-
-const setActiveProject = (project: Project) => {
-    currentProjectStore.set(project);
-    selectedProject.value = project;
-    window.ipcRenderer.send('storage.set-active', project.project);
-    window.ipcRenderer.send('storage.get-environments', project.path);
-    window.ipcRenderer.send('storage.get-yaml', project.path);
-
-    projectInstallRef.value?.closeModal();
-
-    if (document.activeElement instanceof HTMLElement) {
-        document.activeElement.blur();
-    }
-};
-
-const initializeProjectData = () => {
-    if (currentProjectStore.projectInfo) {
-        setActiveProject(currentProjectStore.projectInfo);
-    }
-
-    window.ipcRenderer.send(IPC_EVENTS.STORAGE_GET);
-};
-
-const setupEventListeners = () => {
-    window.ipcRenderer.on(IPC_EVENTS.APP_SETTING_PROJECT_ADDED, handleProjectAdded);
-    window.ipcRenderer.on(IPC_EVENTS.STORAGE_SET_ACTIVE_REPLY, handleActiveProjectSet);
-    window.ipcRenderer.on(IPC_EVENTS.STORAGE_GET_REPLY, handleProjectsRetrieved);
-    window.ipcRenderer.on(IPC_EVENTS.STORAGE_GET_ENVIRONMENTS_REPLY, handleEnvironmentsRetrieved);
-
-    handleProjectsOrderReply = (_: IpcRendererEvent, payload: any) => {
-        if (Array.isArray(payload)) {
-            projectsOrder.value = payload;
-        } else if (payload && typeof payload === 'object' && Array.isArray(payload.all)) {
-            projectsOrder.value = payload.all;
-        }
-    };
-    window.ipcRenderer.on(IPC_EVENTS.STORAGE_GET_PROJECTS_ORDER, handleProjectsOrderReply);
-};
-
-const sortedProjects = computed(() => {
-    return [...projects.value].sort((a, b) => a.project.localeCompare(b.project, undefined, { sensitivity: 'base' }));
-});
 
 const applyOrder = (list: Project[], order: string[]): Project[] => {
     if (!order || order.length === 0) return list;
@@ -229,6 +164,13 @@ const onProjectAdded = () => {
     setTimeout(() => (isNewProject.value = false), 5000);
 };
 
+const winNative = useWindowsNative();
+
+const popupProjects = (event: MouseEvent) => {
+    const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
+    popup({ x: rect.left, y: rect.bottom + 4 }, orderedProjects.value);
+};
+
 const removeProject = (project: Project) => {
     const projectPath = project.path;
 
@@ -259,7 +201,59 @@ const removeProject = (project: Project) => {
 </script>
 
 <template>
+    <button
+        v-if="props.variant === 'title'"
+        type="button"
+        data-ld-part="project-picker"
+        aria-haspopup="menu"
+        :title="selectedProject.path"
+        class="ld-mac-title group flex flex-col items-start min-w-0 px-1.5 -mx-1.5 py-0.5 rounded-md text-left cursor-default hover:bg-current/[0.06]"
+        @click="popupProjects"
+    >
+        <span
+            class="flex items-center gap-1 max-w-56 text-ld-md font-semibold leading-4"
+            :class="{ 'text-error': !selectedProject.project }"
+        >
+            <span class="truncate">{{
+                selectedProject.project ? projectTitle(selectedProject.project) : $t('no_project_selected')
+            }}</span>
+            <ChevronDownIcon
+                class="size-3 shrink-0 opacity-50 group-hover:opacity-90"
+                stroke-width="2.5"
+                aria-hidden="true"
+            />
+        </span>
+        <span
+            v-if="subtitle"
+            class="text-ld-xs leading-3.5 opacity-60 tabular-nums"
+            >{{ subtitle }}</span
+        >
+    </button>
+    <button
+        v-else-if="winNative"
+        type="button"
+        data-ld-part="project-picker"
+        aria-haspopup="menu"
+        :title="selectedProject.path"
+        class="inline-flex items-center gap-1.5 h-6 px-2 rounded-md font-medium capitalize hover:bg-base-content/10"
+        :class="selectedProject.project ? 'text-base-content/70' : 'text-error'"
+        @click="popupProjects"
+    >
+        <FolderIcon
+            class="size-3.5 shrink-0"
+            aria-hidden="true"
+        />
+        <span class="max-w-40 truncate">{{
+            selectedProject.project ? formattedName(selectedProject.project) : $t('no_project_selected')
+        }}</span>
+        <ChevronUpIcon
+            class="size-3 opacity-50"
+            aria-hidden="true"
+        />
+    </button>
     <div
+        v-else
+        data-ld-part="project-picker"
         class="dropdown dropdown-top dropdown-end"
         @keydown.esc="closeMenu"
     >
@@ -277,8 +271,9 @@ const removeProject = (project: Project) => {
                 class="size-3.5 shrink-0"
                 aria-hidden="true"
             />
+            <span v-if="layout.tabs === 'taskbar'">Projects</span>
             <span
-                v-if="selectedProject.project"
+                v-else-if="selectedProject.project"
                 v-text="formattedName(selectedProject.project)"
                 :title="formattedName(selectedProject.project)"
                 class="max-w-40 truncate"
@@ -292,12 +287,12 @@ const removeProject = (project: Project) => {
 
         <div
             tabindex="-1"
-            class="dropdown-content mb-2 z-[200] w-56 p-1.5 shadow-lg bg-base-200/95 backdrop-blur-xl rounded-xl border border-base-content/10"
+            class="dropdown-content mb-2 z-[200] w-56 p-1 shadow-xl bg-base-100 rounded-lg border border-base-content/10"
         >
             <div class="flex items-center justify-between pl-2 pr-0.5 pb-1">
                 <span
                     id="project-switcher-label"
-                    class="text-[10px] font-semibold uppercase tracking-wider text-base-content/50"
+                    class="text-ld-2xs font-semibold uppercase tracking-wider text-base-content/50"
                     >{{ $t('projects.title') }}</span
                 >
                 <button
@@ -350,21 +345,13 @@ const removeProject = (project: Project) => {
                     />
                 </div>
             </div>
-
-            <div
-                class="mt-1.5 border-t border-base-content/10 px-2 pb-1 pt-2 text-[10px] font-semibold uppercase tracking-wider text-base-content/50"
-            >
-                {{ $t('projects.connections') }}
-            </div>
-            <NavBarMCP />
-            <NavBarXdebug />
         </div>
 
         <!-- Context Menu -->
         <Teleport to="body">
             <div
                 v-if="contextMenuProject"
-                class="fixed z-[300] bg-base-200 rounded-lg shadow-xl border border-base-content/10 py-1 min-w-[140px]"
+                class="fixed z-[300] bg-base-100 rounded-lg shadow-xl border border-base-content/10 py-1 min-w-[8.75rem]"
                 :style="{ left: contextMenuPosition.x + 'px', top: contextMenuPosition.y + 'px' }"
                 @click="handleContextMenuClick"
             >

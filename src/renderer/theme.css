@@ -1,0 +1,1812 @@
+@plugin "daisyui" {
+    themes:
+        light --default,
+        dark --prefersdark,
+        dracula,
+        dim,
+        retro,
+        winter,
+        nord,
+        corporate,
+        night,
+        synthwave;
+    exclude: join;
+}
+
+/*
+ * daisyUI 5.7 join, with `:scope >` where it wrote `& >` inside `@scope`: lightningcss drops those rules in the build.
+ * shortcut: no responsive join variants (unused), drop this copy once daisyUI ships `:scope` here.
+ */
+@layer utilities {
+    .join {
+        --join-ss: 0;
+        --join-se: 0;
+        --join-es: 0;
+        --join-ee: 0;
+        --join-ml: 0;
+        --join-mt: 0;
+        --join-v: 0;
+        --join-h: 1;
+        align-items: stretch;
+        display: inline-flex;
+
+        @scope (&) {
+            :scope > :where(:focus, :has(:focus)) {
+                z-index: 2;
+            }
+            @media (hover: hover) {
+                :scope > :where(.btn:hover, :has(.btn:hover)) {
+                    z-index: 1;
+                }
+            }
+            :where(:scope > :first-child) {
+                --join-ss: var(--radius-field);
+                --join-se: calc(var(--radius-field) * var(--join-v));
+                --join-es: calc(var(--radius-field) * var(--join-h));
+                --join-ee: 0;
+            }
+            :where(:scope > :last-child) {
+                --join-ss: 0;
+                --join-se: calc(var(--radius-field) * var(--join-h));
+                --join-es: calc(var(--radius-field) * var(--join-v));
+                --join-ee: var(--radius-field);
+            }
+            :where(:scope > :only-child) {
+                --join-ss: var(--radius-field);
+                --join-se: var(--radius-field);
+                --join-es: var(--radius-field);
+                --join-ee: var(--radius-field);
+            }
+            :where(:scope > :not(:first-child)) {
+                --join-ml: calc(var(--border, 1px) * -1 * var(--join-h));
+                --join-mt: calc(var(--border, 1px) * -1 * var(--join-v));
+            }
+        }
+    }
+
+    .join-item {
+        @layer daisyui.l1.l2.l3.l4 {
+            & > * {
+                --join-ss: initial;
+                --join-se: initial;
+                --join-es: initial;
+                --join-ee: initial;
+            }
+        }
+        border-style: solid;
+        border-width: var(--border, 1px);
+        border-start-start-radius: var(--join-ss);
+        border-start-end-radius: var(--join-se);
+        border-end-end-radius: var(--join-ee);
+        border-end-start-radius: var(--join-es);
+
+        &:not(:disabled, [disabled], .btn-disabled) {
+            margin-block-start: var(--join-mt, 0);
+            margin-inline-start: var(--join-ml, 0);
+        }
+        &:is(:disabled, [disabled], .btn-disabled) {
+            border-width: var(--border, 1px);
+            border-inline-end-width: calc(var(--border, 1px) * var(--join-v));
+            border-block-end-width: calc(var(--border, 1px) * var(--join-h));
+        }
+    }
+
+    .join-vertical {
+        --join-v: 1;
+        --join-h: 0;
+        flex-direction: column;
+    }
+
+    .join-horizontal {
+        --join-v: 0;
+        --join-h: 1;
+        flex-direction: row;
+    }
+}
+
+@plugin "daisyui/theme" {
+    name: laravel13;
+    default: false;
+    prefersdark: false;
+    color-scheme: dark;
+    --color-base-100: oklch(20.5% 0 0);
+    --color-base-200: oklch(14.5% 0 0);
+    --color-base-300: oklch(26.9% 0 0);
+    --color-base-content: oklch(97% 0 0);
+
+    --color-primary: #f53003;
+    --color-primary-content: #fff;
+
+    --color-secondary: #ffa485;
+    --color-secondary-content: #111110;
+
+    --color-accent: #10b981;
+    --color-accent-content: #111110;
+
+    --color-neutral: #222221;
+    --color-neutral-content: #eeeeec;
+
+    --color-info: oklch(74.6% 0.16 232.661); /* sky-400 */
+    --color-info-content: oklch(29% 0.066 243.157);
+
+    --color-success: oklch(69.6% 0.17 162.48);
+    --color-success-content: oklch(26.2% 0.051 172.552);
+
+    --color-warning: oklch(76.9% 0.188 70.08);
+    --color-warning-content: oklch(27.9% 0.077 45.635);
+
+    --color-error: oklch(63.7% 0.237 25.331);
+    --color-error-content: #fff;
+
+    --radius-selector: 0.5rem;
+    --radius-field: 0.5rem;
+    --radius-box: 0.75rem;
+    --size-selector: 0.25rem;
+    --size-field: 0.25rem;
+    --border: 1px;
+    --depth: 0;
+    --noise: 0;
+}
+
+@plugin "daisyui/theme" {
+    name: 'tokyonight';
+    default: false;
+    prefersdark: true;
+    color-scheme: 'dark';
+    --color-base-100: #1a1b26;
+    --color-base-200: #16161e;
+    --color-base-300: #15161e;
+    --color-base-content: #c0caf5;
+    --color-primary: #7aa2f7;
+    --color-primary-content: #1a1b26;
+    --color-secondary: #bb9af7;
+    --color-secondary-content: #1a1b26;
+    --color-accent: #f7768e;
+    --color-accent-content: #1a1b26;
+    --color-neutral: #414868;
+    --color-neutral-content: #c0caf5;
+    --color-info: #7dcfff;
+    --color-info-content: #1a1b26;
+    --color-success: #9ece6a;
+    --color-success-content: #1a1b26;
+    --color-warning: #e0af68;
+    --color-warning-content: #1a1b26;
+    --color-error: #f7768e;
+    --color-error-content: #1a1b26;
+    --radius-selector: 1rem;
+    --radius-field: 0.25rem;
+    --radius-box: 0.5rem;
+    --size-selector: 0.25rem;
+    --size-field: 0.25rem;
+    --border: 1px;
+    --depth: 1;
+    --noise: 0;
+}
+
+@plugin "daisyui/theme" {
+    name: 'aurora';
+    default: false;
+    prefersdark: false;
+    color-scheme: 'dark';
+    --color-base-100: oklch(30.857% 0.023 264.149);
+    --color-base-200: oklch(28.036% 0.019 264.182);
+    --color-base-300: oklch(26.346% 0.018 262.177);
+    --color-base-content: oklch(82.901% 0.031 222.959);
+    --color-primary: oklch(86.133% 0.141 139.549);
+    --color-primary-content: oklch(17.226% 0.028 139.549);
+    --color-secondary: oklch(73.375% 0.165 35.353);
+    --color-secondary-content: oklch(14.675% 0.033 35.353);
+    --color-accent: oklch(74.229% 0.133 311.379);
+    --color-accent-content: oklch(14.845% 0.026 311.379);
+    --color-neutral: oklch(24.731% 0.02 264.094);
+    --color-neutral-content: oklch(82.901% 0.031 222.959);
+    --color-info: oklch(86.078% 0.142 206.182);
+    --color-info-content: oklch(17.215% 0.028 206.182);
+    --color-success: oklch(86.171% 0.142 166.534);
+    --color-success-content: oklch(17.234% 0.028 166.534);
+    --color-warning: oklch(86.163% 0.142 94.818);
+    --color-warning-content: oklch(17.232% 0.028 94.818);
+    --color-error: oklch(82.418% 0.099 33.756);
+    --color-error-content: oklch(16.483% 0.019 33.756);
+    --radius-selector: 1rem;
+    --radius-field: 0.5rem;
+    --radius-box: 1rem;
+    --size-selector: 0.25rem;
+    --size-field: 0.25rem;
+    --border: 1px;
+    --depth: 0;
+    --noise: 0;
+}
+
+@layer base {
+    button:not(:disabled),
+    [role='button']:not(:disabled) {
+        cursor: pointer;
+    }
+}
+
+body {
+    /* Follow the active theme instead of a hardcoded near-black, which was invisible on dark
+       surfaces (and on the darkened light-theme glass). Theme text uses `text-base-content`. */
+    color: var(--color-base-content);
+    margin: 0;
+    padding-bottom: 3rem;
+}
+
+/**
+ * Window transparency / native OS blur ("glass" effect).
+ *
+ * When `glass-enabled` is set on <html> (added by index.html from the main process's
+ * `?blur=1`, and re-asserted by the settings store), the window background is let through
+ * so the native OS blur (macOS vibrancy / Windows 11 acrylic) shows behind the UI.
+ *
+ * These rules are the single source of truth for the effect. They win the cascade through
+ * the `html:is(.glass-enabled, [data-theme='aurora'])` prefix — specificity (0,2,x) plus `!important` beats DaisyUI's
+ * low-specificity `:where()` component styles — and they apply at first paint, before any
+ * JS runs, which prevents an opaque flash.
+ *
+ * DaisyUI paints opaque base surfaces, so we re-tint them with `color-mix(... transparent)`
+ * at the user's chosen opacity (`--glass-pct`, set live on <html> by the settings store).
+ * We override `background-color` at the point of use instead of redefining `--color-base-*`,
+ * which keeps it theme-agnostic and avoids circular vars. The tints are factored into the
+ * `--glass-*` helper vars below so every surface stays consistent and opacity changes apply
+ * without recompiling CSS.
+ *
+ * DaisyUI v5 mechanisms neutralized here:
+ *   - `background: var(--page-scroll-bg, var(--root-bg))` on `:root` + `[data-theme]`
+ *   - `--root-bg: var(--color-base-100)` (opaque solid color)
+ *   - `--page-scroll-bg-on` gradient activated by drawer components
+ *   - `transition: var(--page-scroll-transition)` on :root (can cause opaque fade-in)
+ *   - `animation` on :root for scroll-driven gutter behaviour
+ */
+html:is(.glass-enabled, [data-theme='aurora']),
+html:is(.glass-enabled, [data-theme='aurora']) body {
+    background: transparent !important;
+    background-color: transparent !important;
+    background-image: none !important;
+}
+
+/* Neutralize all DaisyUI v5 root-background mechanisms on :root itself, and define the
+   shared tint palette every glass surface draws from. */
+html:is(.glass-enabled, [data-theme='aurora']) {
+    --root-bg: transparent !important;
+    --page-scroll-bg: transparent !important;
+    --page-scroll-bg-on: transparent !important;
+    --page-has-backdrop: 0 !important;
+    /* cancel the background-color transition DaisyUI sets when drawers open */
+    --page-scroll-transition: none !important;
+    --page-scroll-transition-on: none !important;
+    transition: none !important;
+    /* cancel scroll-driven animation (set-page-has-scroll) on :root */
+    animation: none !important;
+    background: transparent !important;
+    background-color: transparent !important;
+    background-image: none !important;
+
+    /* Shared glass tints.
+     *
+     * The look is per color-scheme (every DaisyUI theme sets `color-scheme`, which drives
+     * `light-dark()`).
+     *
+     * Both schemes just fade their own base color toward transparent by the user's `--glass-pct`:
+     * at 0% the surface is fully transparent (pure blur), at higher values it reads as a frosted
+     * panel in the theme's own color — no artificial white lift, so light themes don't look milky.
+     * The three bases keep their real lightness step so elevation hierarchy survives the glass. */
+    --glass-base-100: color-mix(in oklab, var(--color-base-100) var(--glass-pct, 65%), transparent);
+    --glass-base-200: color-mix(in oklab, var(--color-base-200) var(--glass-pct, 65%), transparent);
+    --glass-base-300: color-mix(in oklab, var(--color-base-300) var(--glass-pct, 65%), transparent);
+    /* Overlays (modals, dropdowns) float above content and must stay readable, so they get a
+       near-opaque floor in both schemes — just a touch of blur shows through. */
+    --glass-overlay: light-dark(
+        color-mix(
+            in oklab,
+            color-mix(in oklab, var(--color-base-100), white 18%) max(95%, var(--glass-pct, 65%)),
+            transparent
+        ),
+        color-mix(in oklab, var(--color-base-100) max(93%, var(--glass-pct, 65%)), transparent)
+    );
+    /* Borders read as a frosted edge: a soft light highlight in light themes (catches the light
+       like real glass) and a faint content-tinted line in dark themes. */
+    --glass-border: light-dark(
+        color-mix(in oklab, var(--color-base-content) 12%, transparent),
+        color-mix(in oklab, var(--color-base-content) 14%, transparent)
+    );
+}
+
+/* Neutralize DaisyUI's [data-theme] background rule (same mechanism, different selector) */
+html:is(.glass-enabled, [data-theme='aurora']) [data-theme] {
+    --root-bg: transparent !important;
+    --page-scroll-bg: transparent !important;
+    --page-scroll-bg-on: transparent !important;
+    background: transparent !important;
+    background-color: transparent !important;
+    background-image: none !important;
+}
+
+/* Floating overlays: kept near-opaque so their text stays legible over the blur (DaisyUI
+   modals and some dropdowns ship their own opaque/`/95` fill — this standardizes them). */
+html:is(.glass-enabled, [data-theme='aurora']) :is(.modal-box, .dropdown-content) {
+    background-color: var(--glass-overlay) !important;
+    border: 1px solid var(--glass-border) !important;
+}
+
+/* In-page surfaces that paint a base color through their own CSS (not the bg-base-* utility).
+   `.menu`/`.navbar` are intentionally excluded: they either carry an explicit `bg-base-*`
+   utility or sit inside `.dropdown-content`, so they already inherit a tint. */
+html:is(.glass-enabled, [data-theme='aurora']) :is(.card, .alert, .collapse, .table) {
+    background-color: var(--glass-base-100) !important;
+}
+html:is(.glass-enabled, [data-theme='aurora']) .table:has(> .ld-thead) {
+    background-color: transparent !important;
+}
+
+/* Zebra tables (e.g. the Jobs listing) paint their alternating rows with an opaque
+   `--color-base-200` fill that isn't a `bg-base-*` utility, so the glass tints above miss them
+   and the list reads as a solid block over the blur. Re-tint the striped rows so the listing
+   stays translucent like the dumps/logs tables. */
+html:is(.glass-enabled, [data-theme='aurora']) .table-zebra tbody tr:nth-child(2n) {
+    background-color: var(--glass-base-200) !important;
+}
+
+/* Code blocks (`mockup-code`) ship a terminal look: a fill plus a LIGHT text color meant for a
+   dark background. Our glass tint lightens that fill, so the light text washes out and becomes
+   unreadable. Give it a slightly firmer base-200 surface and pin the text/children back to the
+   theme's base content so the JSON snippet stays legible over the blur. */
+html:is(.glass-enabled, [data-theme='aurora']) .mockup-code {
+    background-color: var(--glass-base-200) !important;
+    color: var(--color-base-content) !important;
+}
+html:is(.glass-enabled, [data-theme='aurora']) .mockup-code :is(pre, code) {
+    color: var(--color-base-content) !important;
+}
+
+/* Tab bar: the container's filled box reads as a distinct lighter strip over the blur, which
+   breaks the seamless glass look — so it stays transparent and the tabs float directly on the
+   window. Only the active tab gets a tinted "raised pill" fill to mark selection. */
+html:is(.glass-enabled, [data-theme='aurora']) .tabs-box {
+    background-color: transparent !important;
+    box-shadow: none !important;
+}
+html:is(.glass-enabled, [data-theme='aurora'])
+    :is(.tabs-box .tab-active, .tabs-box .tab:checked, .tabs-box [aria-selected='true']) {
+    /* Selected screen tab: use the near-opaque overlay (same fill as the switch-project dropdown)
+       plus a defining border, so the active pill reads as a solid, clearly-selected chip over the
+       blur instead of a faint tint that vanishes against the dark glass. */
+    background-color: var(--glass-overlay) !important;
+    border: 1px solid var(--glass-border) !important;
+}
+/* Form controls: same concept as the tab bar — no filled light box. They stay transparent so
+   the blur shows through, with just a defining border so they still read as interactive
+   fields. The border firms up on focus. */
+html:is(.glass-enabled, [data-theme='aurora']) :is(.input, .select, .textarea, .file-input) {
+    background-color: transparent !important;
+    border-color: var(--glass-border) !important;
+}
+html:is(.glass-enabled, [data-theme='aurora'])
+    :is(.input:focus, .select:focus, .textarea:focus, .file-input:focus, .input:focus-within, .select:focus-within) {
+    border-color: color-mix(in oklab, var(--color-base-content) 30%, transparent) !important;
+}
+/* The native <select> popup inherits the control's background-color — with the field
+   transparent, the dropdown list goes see-through and the page bleeds through it. Pin the
+   options to a SOLID theme color so the open list renders as a proper opaque overlay while the
+   closed field stays transparent. */
+html:is(.glass-enabled, [data-theme='aurora']) .select option {
+    background-color: var(--color-base-100) !important;
+    color: var(--color-base-content) !important;
+}
+
+/* Selected menu item (settings sidebar, dropdown menus). DaisyUI's `.menu-active` also swaps in
+   an inverted foreground color meant for a saturated active bg — over our light glass tint that
+   washes the label out, so we pin the text back to the theme's base content. */
+html:is(.glass-enabled, [data-theme='aurora']) :is(.menu-active, .menu [aria-current='page']) {
+    background-color: var(--glass-base-300) !important;
+    color: var(--color-base-content) !important;
+}
+
+/* Base surfaces (utilities). Declared last so an explicit `bg-base-*` always wins over the
+   component defaults above when both land on the same element. */
+html:is(.glass-enabled, [data-theme='aurora']) .bg-base-100 {
+    background-color: var(--glass-base-100) !important;
+}
+html:is(.glass-enabled, [data-theme='aurora']) .bg-base-200 {
+    background-color: var(--glass-base-200) !important;
+}
+html:is(.glass-enabled, [data-theme='aurora']) .bg-base-300 {
+    background-color: var(--glass-base-300) !important;
+}
+html:is(.glass-enabled, [data-theme='aurora']) .ld-on-surface {
+    background-color: transparent !important;
+}
+
+/* Floating dropdown panels render as `.dropdown-content.menu` and float OVER in-page content
+   (settings rows, toggles), so they must stay near-opaque or that content bleeds through. The
+   plain `.dropdown-content` rule above ties with the `.bg-base-100` utility these panels also
+   carry (and loses on source order), leaving them at the translucent surface tint. This higher-
+   specificity rule pins them to the opaque overlay. Declared after the `bg-base-*` block. */
+html:is(.glass-enabled, [data-theme='aurora']) .dropdown-content.menu {
+    background-color: var(--glass-overlay) !important;
+}
+
+/* Nav menu (settings sidebar): same concept as the tab bar — the filled container box reads as
+   a distinct lighter panel over the blur, so it stays transparent and the items float on the
+   glass. Only the active item keeps its highlight (rule above). Declared last so it overrides
+   the `bg-base-200` utility the menu also carries. Scoped with `:not(.dropdown-content)` so
+   floating dropdown panels (which ARE `.menu .dropdown-content`) keep their opaque overlay
+   fill and don't go see-through. */
+html:is(.glass-enabled, [data-theme='aurora']) .menu:not(.dropdown-content) {
+    background-color: transparent !important;
+    box-shadow: none !important;
+}
+
+/* Side drawers (Jobs / Brain detail panels) render as `.drawer-side > .menu.bg-base-*`. They
+   float OVER the listing like a modal, so the transparent `.menu` rule above lets the page bleed
+   through and the payload text becomes unreadable. Pin them to the same near-opaque overlay the
+   switch-project modal uses so the content stays legible while a hint of blur shows through.
+   Declared after the `.menu` rule to win on source order (equal specificity). */
+html:is(.glass-enabled, [data-theme='aurora']) .drawer-side .menu {
+    background-color: var(--glass-overlay) !important;
+}
+
+/* Environments selector (screen tabs) is a floating `.menu` that — unlike the project switcher —
+   carries no `.dropdown-content` class, so the transparent `.menu` rule above lets the page bleed
+   through it. It floats OVER content like the other dropdowns, so pin it to the same opaque
+   overlay. The compound `.menu.environment-dropdown` outspecs `.menu:not(.dropdown-content)`. */
+html:is(.glass-enabled, [data-theme='aurora']) .menu.environment-dropdown {
+    background-color: var(--glass-overlay) !important;
+}
+
+/* Button-as-trigger that carries a base fill (e.g. the navbar project switcher pill): same
+   concept as the form controls — drop the solid box, keep it as a bordered transparent control
+   so it blends into the glass. The compound selector outspecs the `.bg-base-*` utility rules.
+   Hover still tints subtly through the button's own `hover:bg-base-200` utility. */
+html:is(.glass-enabled, [data-theme='aurora']) :is(.btn.bg-base-100, .btn.bg-base-200) {
+    background-color: transparent !important;
+}
+
+.nav-bar {
+    -webkit-app-region: drag;
+    height: 39px;
+}
+
+:root {
+    scrollbar-color: color-mix(in oklch, currentColor 25%, #0000) #0000;
+    scrollbar-width: none !important;
+}
+
+::-webkit-scrollbar-thumb:hover {
+    background-color: #9d9a9a;
+}
+
+.collapse-title,
+:where(.collapse > input[type='checkbox']),
+:where(.collapse > input[type='radio']) {
+    padding-inline-end: 1rem !important;
+    min-height: 2.75rem;
+}
+
+.collapse-title {
+    @apply py-1.5;
+}
+
+.menu li a {
+    @apply px-1.5 text-[0.65rem];
+}
+
+.traceable {
+    @apply text-sm tracking-wider;
+}
+
+.line-number {
+    @apply inline-block w-10 select-none text-base-content;
+}
+
+pre code.hljs {
+    display: block;
+    overflow-x: auto;
+    padding: 1em;
+}
+code.hljs {
+    padding: 3px 5px;
+}
+
+/**
+ * Theme: GitHub Dark
+ *
+ * @author https://github.com/php-debugbar/php-debugbar
+ * @see https://github.com/php-debugbar/php-debugbar/blob/master/src/DebugBar/Resources/vendor/highlightjs/styles/github.css
+ *
+ */
+
+.hljs-doctag,
+.hljs-keyword,
+.hljs-meta .hljs-keyword,
+.hljs-template-tag,
+.hljs-template-variable,
+.hljs-type,
+.hljs-variable.language_ {
+    /* prettylights-syntax-keyword */
+    color: #ff7b72 !important;
+}
+.hljs-title,
+.hljs-title.class_,
+.hljs-title.class_.inherited__,
+.hljs-title.function_ {
+    /* prettylights-syntax-entity */
+    color: #d2a8ff !important;
+}
+.hljs-attr,
+.hljs-attribute,
+.hljs-literal,
+.hljs-meta,
+.hljs-number,
+.hljs-operator,
+.hljs-variable,
+.hljs-selector-attr,
+.hljs-selector-class,
+.hljs-selector-id {
+    /* prettylights-syntax-constant */
+    color: #79c0ff;
+}
+
+html[data-theme='light'] .hljs-regexp,
+html[data-theme='light'] .hljs-string,
+html[data-theme='light'] .hljs-meta .hljs-string {
+    @apply !text-primary;
+}
+
+html:not([data-theme='light']) .hljs-regexp,
+html:not([data-theme='light']) .hljs-string,
+html:not([data-theme='light']) .hljs-meta .hljs-string {
+    color: #a5d6ff !important;
+}
+
+.hljs-built_in,
+.hljs-symbol {
+    /* prettylights-syntax-variable */
+    color: #ffa657 !important;
+}
+.hljs-comment,
+.hljs-code,
+.hljs-formula {
+    /* prettylights-syntax-comment */
+    color: #8b949e !important;
+}
+.hljs-name,
+.hljs-quote,
+.hljs-selector-tag,
+.hljs-selector-pseudo {
+    /* prettylights-syntax-entity-tag */
+    color: #7ee787 !important;
+}
+.hljs-subst {
+    /* prettylights-syntax-storage-modifier-import */
+    color: #c9d1d9 !important;
+}
+.hljs-section {
+    /* prettylights-syntax-markup-heading */
+    color: #1f6feb !important;
+    font-weight: bold;
+}
+.hljs-bullet {
+    /* prettylights-syntax-markup-list */
+    color: #f2cc60 !important;
+}
+.hljs-emphasis {
+    /* prettylights-syntax-markup-italic */
+    color: #c9d1d9 !important;
+    font-style: italic;
+}
+.hljs-strong {
+    /* prettylights-syntax-markup-bold */
+    color: #c9d1d9 !important;
+    font-weight: bold;
+}
+.hljs-addition {
+    /* prettylights-syntax-markup-inserted */
+    color: #aff5b4 !important;
+    background-color: #033a16 !important;
+}
+.hljs-deletion {
+    /* prettylights-syntax-markup-deleted */
+    color: #ffdcd7 !important;
+    background-color: #67060c !important;
+}
+.hljs-char.escape_,
+.hljs-link,
+.hljs-params,
+.hljs-property,
+.hljs-punctuation,
+.hljs-tag {
+    /* purposely ignored */
+}
+
+@keyframes ld-dump-focus-blink {
+    0% {
+        background-color: transparent;
+    }
+    30% {
+        background-color: color-mix(in oklab, var(--color-primary) 20%, transparent);
+    }
+    100% {
+        background-color: transparent;
+    }
+}
+
+.ld-dump-focus {
+    animation: ld-dump-focus-blink 1.6s ease-in-out 1;
+    border-radius: 0.375rem;
+}
+
+html[data-theme='aurora'] {
+    --glass-pct: 55%;
+}
+html[data-theme='aurora'] [data-ld-part='window'].bg-base-200 {
+    background-color: transparent !important;
+}
+html:is(.glass-enabled, [data-theme='aurora']) [data-ld-part='window'] main main {
+    background-color: transparent !important;
+}
+html[data-theme='aurora'] body::before {
+    content: '';
+    position: fixed;
+    inset: -60px;
+    z-index: -1;
+    pointer-events: none;
+    background:
+        radial-gradient(circle at 20% 30%, #ff6b6b, transparent 40%),
+        radial-gradient(circle at 80% 20%, #4dabf7, transparent 45%),
+        radial-gradient(circle at 60% 80%, #51cf66, transparent 45%),
+        radial-gradient(circle at 10% 90%, #fcc419, transparent 40%), #2b2d42;
+    filter: blur(30px);
+}
+html.glass-enabled[data-theme='aurora'] body::before {
+    background-color: transparent;
+    opacity: 0.6;
+}
+
+.ld-row {
+    cursor: pointer;
+    outline: none;
+}
+
+.ld-row:hover,
+.ld-row:focus-visible {
+    background-color: color-mix(in oklab, var(--color-base-content) 5%, transparent) !important;
+}
+
+.ld-row:focus-visible {
+    box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--color-primary) 60%, transparent);
+}
+
+.ld-row.is-open {
+    background-color: color-mix(in oklab, var(--color-base-content) 8%, transparent) !important;
+}
+
+.ld-row.is-open,
+.ld-row-detail {
+    box-shadow: inset 2px 0 0 var(--color-primary);
+}
+
+.ld-row-detail {
+    background-color: color-mix(in oklab, var(--color-base-content) 3%, transparent) !important;
+}
+
+.ld-thead th {
+    height: 0;
+    padding-block: 0 !important;
+    border: 0;
+    font-size: 0;
+    line-height: 0;
+    overflow: hidden;
+}
+
+.table:has(> .ld-thead) :is(tr, td) {
+    border-bottom-width: 0;
+}
+.table:has(> .ld-thead) > tbody > .ld-row > td {
+    padding-block: 7px !important;
+}
+.table:has(> .ld-thead) > tbody > tr > td:first-child {
+    padding-left: 16px !important;
+}
+.table:has(> .ld-thead) > tbody > tr > td:last-child {
+    padding-right: 16px !important;
+}
+
+.ld-group > td {
+    padding-top: 14px !important;
+    padding-bottom: 4px !important;
+    background-color: transparent !important;
+}
+.ld-group-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 11px;
+    font-weight: 500;
+    color: color-mix(in oklab, var(--color-base-content) 40%, transparent);
+    user-select: none;
+}
+button.ld-group-label {
+    cursor: pointer;
+}
+button.ld-group-label:hover,
+button.ld-group-label:focus-visible {
+    color: color-mix(in oklab, var(--color-base-content) 70%, transparent);
+}
+.ld-group-chevron {
+    width: 12px;
+    height: 12px;
+    opacity: 0;
+    transition:
+        opacity 150ms ease,
+        transform 150ms ease;
+}
+.ld-group:hover .ld-group-chevron,
+.ld-group-label:focus-visible .ld-group-chevron,
+.ld-group-chevron.is-collapsed {
+    opacity: 1;
+}
+.ld-group-chevron.is-collapsed {
+    transform: rotate(-90deg);
+}
+
+/* ---------------------------------------------------------------------------------------------
+ * Windows. `data-platform` is set on <html> by App.vue; Mica and the caption buttons come from the
+ * main process (window/chrome.ts). Scrollbars need nothing: `scrollbar-width` on :root does not
+ * inherit, so inner scrollers keep the native Windows bar.
+ * ------------------------------------------------------------------------------------------- */
+html[data-platform='win32'] {
+    --font-sans: 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
+    --font-mono: 'Cascadia Mono', Consolas, ui-monospace, monospace;
+}
+
+/* Room for the system caption buttons (titleBarOverlay); the fallback is their width at 100%. */
+html[data-platform='win32'] .ld-titlebar {
+    padding-inline-end: max(
+        0.75rem,
+        calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, calc(100vw - 138px)))
+    );
+}
+
+html[data-platform='win32'] body::after {
+    content: '';
+    position: fixed;
+    inset: auto 0 0 0;
+    height: 1px;
+    z-index: 2147483647;
+    pointer-events: none;
+    background: var(--ld-accent, color-mix(in oklab, var(--color-base-content) 25%, transparent));
+}
+html[data-platform='win32'][data-inactive] body::after {
+    background: color-mix(in oklab, var(--color-base-content) 18%, transparent);
+}
+
+/* Segoe draws smaller than SF at the same size: bump small caption tokens at 100% scaling. */
+html[data-platform='win32'] {
+    --ld-text-2xs: 0.6875rem;
+    --ld-text-xs: 0.75rem;
+}
+
+/* Secondary text keeps at least 70% of the theme's text color (≥ 4.5:1 on its own surfaces).
+   :not(:hover) leaves the hover:text-* utilities in charge on hover. */
+html[data-platform='win32']
+    :is(
+        .text-base-content\/40,
+        .text-base-content\/45,
+        .text-base-content\/50,
+        .text-base-content\/55,
+        .text-base-content\/60
+    ):not(:hover) {
+    color: color-mix(in oklab, var(--color-base-content) 70%, transparent);
+}
+
+html[data-platform='win32']:is(.glass-enabled, [data-theme='aurora']) .ld-page {
+    background-color: var(--color-base-200) !important;
+}
+
+html[data-platform='win32'] .ld-logo-glow {
+    display: none;
+}
+
+/* High contrast themes: no glass, visible edges, selection and focus in the system Highlight. */
+@media (forced-colors: active) {
+    html,
+    body,
+    [data-theme],
+    .ld-page {
+        background: Canvas !important;
+    }
+    :is(.btn, .card, .input, .select, .textarea, .modal-box, .dropdown-content, .ld-settings-row, .tabs-box) {
+        border: 1px solid CanvasText !important;
+    }
+    :is([aria-current='page'], .tab-active, .menu-active) {
+        outline: 2px solid Highlight;
+        outline-offset: -2px;
+    }
+    :focus-visible {
+        outline: 2px solid Highlight !important;
+        outline-offset: 2px;
+    }
+    .ld-logo-glow {
+        display: none;
+    }
+}
+
+/* Fluent skin: every Windows machine, no flag (App.vue sets data-fluent from useWindowsNative). */
+html[data-fluent],
+html[data-fluent] [data-theme] {
+    --radius-field: 0.25rem !important;
+    --radius-selector: 0.25rem !important;
+    --radius-box: 0.5rem !important;
+    --color-primary: var(--ld-accent, #005fb8) !important;
+    --color-primary-content: var(--ld-accent-content, #fff) !important;
+}
+html[data-fluent] .ld-settings-row {
+    min-height: 3.5rem;
+}
+html[data-fluent] .btn:focus-visible {
+    outline: 2px solid var(--color-base-content);
+    outline-offset: 2px;
+}
+
+html[data-fluent] {
+    --win-layer: var(--color-base-100);
+    --win-text-caption-small: 11px;
+    --win-text-caption: 12px;
+    --win-text-control: 13px;
+    --win-text-body: 14px;
+    --win-text-title: 20px;
+}
+html[data-fluent]:not([data-theme^='ld-']) body {
+    font-family: var(--font-sans);
+}
+html[data-fluent]:is(.glass-enabled, [data-theme='aurora']) {
+    --win-layer: color-mix(in oklab, var(--color-base-100) var(--glass-pct, 85%), transparent);
+}
+html[data-fluent]:is(.glass-enabled, [data-theme='aurora']) [data-ld-part='window'].bg-base-200 {
+    background-color: color-mix(
+        in oklab,
+        var(--color-base-200) calc(var(--glass-pct, 85%) - 30%),
+        transparent
+    ) !important;
+}
+html[data-fluent]:is(.glass-enabled, [data-theme='aurora']) [data-ld-part='window'] main .bg-base-200 {
+    background-color: var(--win-layer) !important;
+}
+html[data-fluent] [data-ld-part='window'] main {
+    background-color: var(--win-layer);
+}
+
+html[data-fluent] .ld-win-titlebar {
+    gap: 8px;
+    padding-inline-start: 8px;
+}
+html[data-fluent] .ld-win-titlebar > [data-testid='page-back'] {
+    order: -5;
+}
+html[data-fluent] .ld-win-titlebar > .ld-page-title {
+    position: static;
+    translate: none;
+    order: -5;
+    font-size: var(--win-text-body);
+}
+html[data-fluent] .ld-win-titlebar > .ld-win-project {
+    order: -4;
+    padding-inline: 4px 6px;
+    -webkit-app-region: no-drag;
+}
+html[data-fluent] .ld-win-titlebar > #navbar-views {
+    order: -3;
+}
+html[data-fluent] .ld-win-titlebar > #navbar-actions {
+    order: -2;
+}
+html[data-fluent] .ld-win-titlebar > .flex-1 {
+    order: -1;
+}
+html[data-fluent] #navbar-views [role='tablist'] {
+    padding-top: 6px;
+    gap: 1px;
+}
+html[data-fluent] #navbar-views .ld-tab-add {
+    align-self: flex-end;
+    height: 26px;
+    margin-bottom: 2px;
+    margin-inline-start: 4px;
+    padding-inline: 8px;
+    border-radius: 4px;
+    font-size: var(--win-text-caption);
+    font-weight: 500;
+    color: color-mix(in oklab, var(--color-base-content) 65%, transparent);
+    -webkit-app-region: no-drag;
+}
+html[data-fluent] #navbar-views .ld-tab-add:hover {
+    color: var(--color-base-content);
+    background-color: color-mix(in oklab, var(--color-base-content) 6%, transparent);
+}
+html[data-fluent]:not([data-theme^='ld-']) #navbar-views .ld-tab {
+    position: relative;
+    flex: 0 0 120px;
+    min-width: 0;
+    padding-inline: 12px;
+    border-start-start-radius: 6px;
+    border-start-end-radius: 6px;
+    font-size: var(--win-text-control);
+    font-weight: 400;
+}
+html[data-fluent]:not([data-theme^='ld-']) #navbar-views [data-ld-part='tab-label-group'] {
+    flex: 1 1 auto;
+}
+html[data-fluent]:not([data-theme^='ld-']) #navbar-views [data-ld-part='tab-label'] {
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+html[data-fluent]:not([data-theme^='ld-']) #navbar-views .ld-tab.is-active {
+    box-shadow: none !important;
+    background-color: var(--win-layer);
+}
+html[data-fluent]:not([data-theme^='ld-']) #navbar-views .ld-tab:not(.is-active):hover {
+    background-color: color-mix(in oklab, var(--color-base-content) 5%, transparent);
+}
+html[data-fluent]:not([data-theme^='ld-']) #navbar-views [data-ld-part='tab-count'] {
+    font-family: var(--font-sans);
+    font-size: var(--win-text-caption-small);
+}
+html[data-fluent] .ld-win-titlebar #navbar-actions button {
+    width: 32px;
+    height: 32px;
+    border-radius: 4px;
+}
+
+html[data-fluent] .ld-win-search {
+    display: flex;
+    flex: 0 0 auto;
+    min-width: 0;
+    height: 32px;
+    padding-inline: 10px;
+    border-radius: 4px;
+    border: 1px solid color-mix(in oklab, currentColor 8%, transparent);
+    background-color: color-mix(in oklab, currentColor 5%, transparent);
+    box-shadow: inset 0 -1px 0 color-mix(in oklab, currentColor 30%, transparent);
+    font-size: var(--win-text-control);
+    transition: flex-basis 160ms ease, background-color 140ms ease;
+    -webkit-app-region: no-drag;
+}
+html[data-fluent] .ld-win-search:has([data-ld-expanded]) {
+    flex: 0 3 15rem;
+    min-width: 9rem;
+}
+html[data-fluent] .ld-win-search:focus-within {
+    background-color: var(--color-base-100);
+    box-shadow: inset 0 -2px 0 var(--ld-accent, var(--color-primary));
+}
+html[data-fluent] .ld-win-search input {
+    height: 30px;
+    color: inherit;
+}
+html[data-fluent] .ld-win-search .ld-mac-kbd {
+    padding-inline: 4px;
+    border-radius: 4px;
+    font: 400 var(--win-text-caption-small) / 16px var(--font-sans);
+    color: color-mix(in oklab, currentColor 60%, transparent);
+    background-color: color-mix(in oklab, currentColor 8%, transparent);
+}
+
+html[data-fluent] .ld-win-commandbar {
+    container-type: inline-size;
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 4px;
+    height: 40px;
+    padding-inline: 12px 8px;
+    border-bottom: 1px solid color-mix(in oklab, var(--color-base-content) 8%, transparent);
+    color: var(--color-base-content);
+    background-color: var(--win-layer);
+}
+html[data-fluent] .ld-win-count {
+    margin-inline-end: auto;
+    font-size: var(--win-text-caption);
+    color: color-mix(in oklab, var(--color-base-content) 70%, transparent);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+html[data-fluent] .ld-win-commandbar > button {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    width: auto;
+    height: 32px;
+    padding-inline: 10px;
+    border-radius: 4px;
+    font-size: var(--win-text-control);
+    cursor: default;
+}
+html[data-fluent] .ld-win-commandbar > button:hover:not(:disabled) {
+    background-color: color-mix(in oklab, var(--color-base-content) 6%, transparent);
+}
+html[data-fluent] .ld-win-commandbar > button:active:not(:disabled) {
+    background-color: color-mix(in oklab, var(--color-base-content) 10%, transparent);
+}
+html[data-fluent] .ld-win-commandbar > button[aria-pressed='true'] {
+    color: var(--ld-accent, var(--color-primary));
+    background-color: color-mix(in oklab, var(--ld-accent, var(--color-primary)) 15%, transparent);
+}
+html[data-fluent] .ld-win-commandbar > button[aria-pressed='true']:hover {
+    background-color: color-mix(in oklab, var(--ld-accent, var(--color-primary)) 22%, transparent);
+}
+html[data-fluent] .ld-win-separator {
+    width: 1px;
+    height: 20px;
+    margin-inline: 4px;
+    background-color: color-mix(in oklab, var(--color-base-content) 16%, transparent);
+}
+html[data-fluent] .ld-win-commandbar > .ld-win-search {
+    margin-inline-end: 8px;
+}
+html[data-fluent] .ld-win-commandbar > button:disabled {
+    opacity: 0.4;
+}
+html[data-fluent] .ld-win-commandbar > button[data-ld-action='icon'] {
+    padding-inline: 8px;
+}
+@container (max-width: 520px) {
+    html[data-fluent] .ld-win-commandbar > button > span:not(.relative) {
+        display: none;
+    }
+    html[data-fluent] .ld-win-commandbar > .ld-win-search:has([data-ld-expanded]) {
+        flex-basis: 7rem;
+        min-width: 6rem;
+    }
+}
+html[data-fluent] [role='group'][data-ld-action='view'] {
+    gap: 2px;
+    padding: 2px;
+    border-radius: 6px;
+    border-color: color-mix(in oklab, var(--color-base-content) 8%, transparent);
+    background-color: color-mix(in oklab, var(--color-base-content) 5%, transparent);
+}
+html[data-fluent] [role='group'][data-ld-action='view'] > button {
+    width: auto;
+    min-width: 32px;
+    padding-inline: 10px;
+    height: 24px;
+    border: 0 !important;
+    border-radius: 4px;
+}
+html[data-fluent] [role='group'][data-ld-action='view'] > button[aria-pressed='true'] {
+    background-color: var(--color-base-100);
+    box-shadow: 0 1px 2px rgb(0 0 0 / 0.14);
+}
+
+html[data-fluent] .ld-win-statusbar {
+    font-size: var(--win-text-caption);
+    background-color: var(--win-layer, var(--color-base-200));
+    border-top-color: color-mix(in oklab, var(--color-base-content) 6%, transparent);
+}
+html[data-fluent] [data-ld-part='dump-meta'] {
+    font-size: var(--win-text-caption);
+}
+html[data-fluent] [data-ld-part='group'] {
+    padding-block: 6px;
+    font-size: var(--win-text-caption);
+    border-bottom: 1px solid color-mix(in oklab, var(--color-base-content) 6%, transparent);
+}
+html[data-fluent] [data-ld-part='dump-body'] {
+    font-size: var(--win-text-control);
+}
+html[data-fluent] [data-ld-part='dump'][data-ld-selected]:not([data-ld-clean]) .ld-dump-card {
+    position: relative;
+    background-color: color-mix(in oklab, var(--color-base-content) 7%, transparent);
+}
+html[data-fluent] [data-ld-part='dump'][data-ld-selected]:not([data-ld-clean]) .ld-dump-card::before {
+    content: '';
+    position: absolute;
+    inset-inline-start: 0;
+    top: 10px;
+    width: 3px;
+    height: 16px;
+    border-radius: 2px;
+    background: var(--ld-accent, var(--color-primary));
+}
+html[data-fluent][data-inactive] [data-ld-part='dump'][data-ld-selected]:not([data-ld-clean]) .ld-dump-card::before {
+    background: color-mix(in oklab, var(--color-base-content) 35%, transparent);
+}
+html[data-fluent] .ld-row.is-open,
+html[data-fluent] .ld-row-detail {
+    box-shadow: inset 3px 0 0 var(--ld-accent, var(--color-primary));
+}
+
+html[data-fluent] [data-ld-part='empty'] {
+    gap: 6px;
+}
+html[data-fluent] [data-ld-part='empty'] > div:first-child {
+    width: auto;
+    height: auto;
+    margin-bottom: 8px;
+    background: none;
+    box-shadow: none;
+}
+html[data-fluent] [data-ld-part='empty'] > div:first-child svg {
+    width: 48px;
+    height: 48px;
+    stroke-width: 1.1;
+    color: color-mix(in oklab, var(--color-base-content) 45%, transparent);
+}
+html[data-fluent] [data-ld-part='empty'] h1 {
+    font-size: var(--win-text-title);
+    font-weight: 600;
+}
+html[data-fluent] [data-ld-part='empty'] p {
+    font-size: var(--win-text-body);
+}
+html[data-fluent] [data-ld-part='empty'] code {
+    margin-top: 8px;
+    font-size: var(--win-text-caption);
+}
+html[data-fluent] .ld-win-button {
+    display: inline-flex;
+    align-items: center;
+    height: 32px;
+    margin-top: 12px;
+    padding-inline: 12px;
+    border-radius: 4px;
+    font-size: var(--win-text-body);
+    color: var(--ld-accent-content, #fff);
+    background-color: var(--ld-accent, var(--color-primary));
+}
+html[data-fluent] .ld-win-button:hover {
+    background-color: color-mix(in oklab, var(--ld-accent, var(--color-primary)) 90%, var(--color-base-100));
+}
+
+/* ---------------------------------------------------------------------------------------------
+ * macOS. `data-platform='darwin'` is set on <html> by App.vue; vibrancy, full screen and the
+ * menus come from the main process (main.ts, main-menu.ts). Platform fixes, no flag.
+ * ------------------------------------------------------------------------------------------- */
+html[data-platform='darwin'] {
+    --font-mono: ui-monospace, 'SF Mono', Menlo, monospace;
+    /* Overlay scrollbars that follow System Settings › Appearance › Show scroll bars. */
+    scrollbar-width: auto !important;
+}
+
+/* The pointing hand is for links only on the Mac; buttons, tabs and rows use the arrow. */
+html[data-platform='darwin']
+    :is(button, [role='button'], [role='tab'], .btn, .tab, .ld-row, label, summary).cursor-pointer,
+html[data-platform='darwin'] :is(button, [role='button'], [role='tab'], .btn, .tab, .ld-row, summary) {
+    cursor: default;
+}
+
+/* Focus ring and text selection in the system accent (--ld-accent, from systemPreferences). */
+/* Fields get one soft accent ring hugging the border, not DaisyUI's offset ring; bare inputs stay ringless. */
+html[data-platform='darwin'] :is(.input, .select, .textarea):focus-within {
+    outline: 3px solid color-mix(in srgb, var(--ld-accent, var(--color-primary)) 55%, transparent);
+    outline-offset: 0;
+}
+html[data-platform='darwin'] :focus-visible:not(input, textarea, select, [contenteditable]) {
+    outline: 3px solid color-mix(in srgb, var(--ld-accent, var(--color-primary)) 55%, transparent);
+    outline-offset: 1px;
+}
+html[data-platform='darwin'] ::selection {
+    background: color-mix(in srgb, var(--ld-accent, var(--color-primary)) 35%, transparent);
+}
+html[data-platform='darwin'] .ld-row.is-open,
+html[data-platform='darwin'] .ld-row-detail {
+    box-shadow: inset 2px 0 0 var(--ld-accent, var(--color-primary));
+}
+html[data-platform='darwin'][data-inactive] .ld-row.is-open,
+html[data-platform='darwin'][data-inactive] .ld-row-detail {
+    box-shadow: inset 2px 0 0 color-mix(in oklab, var(--color-base-content) 30%, transparent);
+}
+
+html[data-platform='darwin']:is(.glass-enabled, [data-theme='aurora']) .ld-page {
+    background-color: var(--color-base-200) !important;
+}
+
+/* Sheets hang from the title bar: square top corners, a light dim, no full-window scrim. */
+html[data-platform='darwin'] .ld-sheet {
+    padding-top: 2.5rem;
+}
+html[data-platform='darwin'] .ld-sheet::backdrop,
+html[data-platform='darwin'] .ld-sheet {
+    background-color: rgb(0 0 0 / 0.08);
+}
+html[data-platform='darwin'] .ld-sheet .modal-box {
+    border-start-start-radius: 0;
+    border-start-end-radius: 0;
+}
+
+/* Reduce Transparency: solid surfaces even if glass was on at launch. */
+@media (prefers-reduced-transparency: reduce) {
+    html[data-platform='darwin'] {
+        --glass-pct: 100%;
+    }
+}
+
+/* Increase Contrast: darker secondary text and visible edges on controls and panes. */
+@media (prefers-contrast: more) {
+    html[data-platform='darwin']
+        :is(
+            .text-base-content\/40,
+            .text-base-content\/45,
+            .text-base-content\/50,
+            .text-base-content\/55,
+            .text-base-content\/60,
+            .text-base-content\/70
+        ):not(:hover) {
+        color: color-mix(in oklab, var(--color-base-content) 80%, transparent);
+    }
+    html[data-platform='darwin'] :is(.btn, .input, .select, .textarea, .ld-settings-row, .modal-box, .tabs-box) {
+        border: 1px solid color-mix(in oklab, var(--color-base-content) 45%, transparent) !important;
+    }
+    html[data-platform='darwin'] :focus-visible:not(input, textarea, select, [contenteditable]) {
+        outline-color: var(--ld-accent, var(--color-primary));
+    }
+}
+
+html[data-mac-native],
+html[data-mac-native] [data-theme] {
+    --radius-field: 0.375rem !important;
+    --radius-selector: 0.375rem !important;
+    --radius-box: 0.625rem !important;
+}
+html[data-mac-native] .ld-page-nav nav > button {
+    padding-block: 0.25rem;
+}
+html[data-mac-native] .ld-page-nav [aria-current='page'] {
+    background-color: color-mix(in oklab, var(--color-base-content) 12%, transparent) !important;
+    color: var(--color-base-content) !important;
+    box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--color-base-content) 8%, transparent) !important;
+}
+html[data-mac-native] .ld-page-nav [aria-current='page'] > svg:first-child {
+    opacity: 1 !important;
+}
+html[data-fluent] .ld-page-nav [aria-current='page'] {
+    background-color: color-mix(in oklab, var(--color-base-content) 7%, transparent) !important;
+    color: var(--color-base-content) !important;
+}
+html[data-fluent] .ld-page-nav [aria-current='page']::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 6px;
+    bottom: 6px;
+    width: 3px;
+    border-radius: 99px;
+    background-color: var(--ld-accent, var(--color-primary));
+}
+
+html:is([data-mac-native], [data-fluent]) [data-ld-part='window']:is([data-theme='dim'], [data-theme='dark']) {
+    --color-base-100: #161615;
+    --color-base-200: #111110;
+    --color-base-300: #222220;
+    --color-base-content: #eeeeec;
+    --color-primary: #fbbf24;
+    --color-primary-content: #111110;
+    --color-info: #7cb7ff;
+    --color-success: #34d399;
+    --color-warning: #fbbf24;
+    --color-error: #f87171;
+}
+html:is([data-mac-native], [data-fluent]) [data-ld-part='window'][data-theme='light'] {
+    --color-base-100: #ffffff;
+    --color-base-200: #fafafb;
+    --color-base-300: #e8e8ec;
+    --color-base-content: #1d2024;
+    --color-primary: #f5b70a;
+    --color-primary-content: #111110;
+    --color-info: #0969da;
+    --color-success: #047857;
+    --color-warning: #c2410c;
+    --color-error: #b91c1c;
+}
+
+/* macOS full-height sidebar continuity: extends sidebar tint & divider up under the traffic lights with NO top border over the sidebar. */
+html[data-mac-native] [data-ld-part='window'][data-ld-sidebar] .ld-mac-toolbar {
+    border-bottom-color: transparent !important;
+    background: linear-gradient(
+        to right,
+        var(--glass-base-200, var(--color-base-200)) 12.5rem,
+        color-mix(in oklab, var(--color-base-content) 10%, transparent) 12.5rem,
+        color-mix(in oklab, var(--color-base-content) 10%, transparent) calc(12.5rem + 1px),
+        var(--glass-base-100, var(--color-base-100)) calc(12.5rem + 1px)
+    ) !important;
+}
+html[data-mac-native] [data-ld-part='window'][data-ld-sidebar] .ld-mac-toolbar::after {
+    content: '';
+    position: absolute;
+    left: 12.5rem;
+    right: 0;
+    bottom: 0;
+    height: 1px;
+    background: color-mix(in oklab, var(--color-base-content) 10%, transparent);
+    pointer-events: none;
+}
+html[data-mac-native] [data-ld-part='window'][data-ld-sidebar] [data-ld-part='sidebar'] {
+    background-color: var(--glass-base-200, var(--color-base-200));
+}
+
+/* Native macOS Left Sidebar (Screens): crisp pill selection with left accent indicator. */
+html[data-mac-native] [data-ld-part='sidebar'] .ld-tab.is-vertical {
+    position: relative;
+    border-radius: 6px;
+}
+html[data-mac-native] [data-ld-part='sidebar'] .ld-tab.is-vertical.is-active {
+    background-color: color-mix(in oklab, var(--color-base-content) 8%, transparent) !important;
+    color: var(--color-base-content) !important;
+    box-shadow: inset 2px 0 0 var(--ld-accent, var(--color-primary)) !important;
+}
+html[data-mac-native] [data-ld-part='sidebar'] .ld-tab.is-vertical.is-active [data-ld-part='tab-count'] {
+    background-color: color-mix(in oklab, var(--color-base-content) 14%, transparent);
+    color: var(--color-base-content) !important;
+}
+
+/* Native Windows 11 Fluent Left Sidebar (NavigationView): 4px corners + 3px vertical accent indicator pill. */
+html[data-fluent] [data-ld-part='sidebar'] .ld-tab.is-vertical {
+    position: relative;
+    border-radius: 4px;
+}
+html[data-fluent] [data-ld-part='sidebar'] .ld-tab.is-vertical.is-active {
+    background-color: color-mix(in oklab, var(--color-base-content) 7%, transparent) !important;
+    color: var(--color-base-content) !important;
+    box-shadow: none !important;
+}
+html[data-fluent] [data-ld-part='sidebar'] .ld-tab.is-vertical.is-active::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 7px;
+    bottom: 7px;
+    width: 3px;
+    border-radius: 99px;
+    background-color: var(--ld-accent, var(--color-primary));
+}
+
+/* Lens-aligned Home dump rows on native skins (compatible with all built-in and store non-terminal themes). */
+html:is([data-mac-native], [data-fluent]) [data-ld-part='dump'][data-ld-clean] {
+    border-bottom: 1px solid color-mix(in oklab, var(--color-base-content) 8%, transparent);
+    transition: background-color 0.1s ease;
+}
+html:is([data-mac-native], [data-fluent]) [data-ld-part='dump'][data-ld-clean]:is([data-ld-burst='first'], [data-ld-burst='middle']) {
+    border-bottom-color: transparent;
+}
+html:is([data-mac-native], [data-fluent]) [data-ld-part='dump'][data-ld-clean]:is([data-ld-burst='first'], [data-ld-burst='middle'])::after {
+    content: '';
+    position: absolute;
+    left: 2.25rem;
+    right: 1rem;
+    bottom: 0;
+    height: 1px;
+    background: color-mix(in oklab, var(--color-base-content) 5%, transparent);
+    pointer-events: none;
+}
+html:is([data-mac-native], [data-fluent]) [data-ld-part='dump'][data-ld-clean]:hover {
+    background-color: color-mix(in oklab, var(--color-base-content) 2.5%, transparent);
+}
+html:is([data-mac-native], [data-fluent]) [data-ld-part='dump'][data-ld-clean][data-ld-selected='true'] {
+    background-color: color-mix(in oklab, var(--ld-accent, var(--color-primary)) 7%, transparent);
+    box-shadow: inset 2px 0 0 var(--ld-accent, var(--color-primary));
+}
+html:is([data-mac-native], [data-fluent])[data-inactive] [data-ld-part='dump'][data-ld-clean][data-ld-selected='true'] {
+    box-shadow: inset 2px 0 0 color-mix(in oklab, var(--color-base-content) 30%, transparent);
+}
+html:is([data-mac-native], [data-fluent]) [data-ld-part='dump'][data-ld-clean] [data-ld-part='dump-meta'] a span {
+    letter-spacing: normal;
+}
+html:is([data-mac-native], [data-fluent]) [data-ld-part='dump'][data-ld-clean] [data-ld-part='dump-body'] {
+    font-family: var(--font-mono);
+    font-size: 12.5px;
+    line-height: 1.6;
+}
+html:is([data-mac-native], [data-fluent]) [data-ld-part='dump'][data-ld-clean] pre.sf-dump {
+    background: transparent !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    font-size: 12.5px !important;
+    line-height: 1.6 !important;
+}
+/* Grouped panes as in System Settings: 10px corners, a hairline edge, inset separators. */
+html[data-mac-native] .ld-settings-row {
+    min-height: 2.6rem;
+    padding-block: 0.5rem;
+    box-shadow:
+        inset 1px 0 color-mix(in oklab, var(--color-base-content) 7%, transparent),
+        inset -1px 0 color-mix(in oklab, var(--color-base-content) 7%, transparent);
+}
+html[data-mac-native] .ld-settings-row:first-child,
+html[data-mac-native] :not(.ld-settings-row) + .ld-settings-row {
+    border-top: 1px solid color-mix(in oklab, var(--color-base-content) 7%, transparent);
+}
+html[data-mac-native] .ld-settings-row:not(:has(+ .ld-settings-row)) {
+    border-bottom: 1px solid color-mix(in oklab, var(--color-base-content) 7%, transparent);
+}
+/* Tabs as a segmented control. */
+html[data-mac-native] .tabs-box {
+    padding: 3px;
+    gap: 4px;
+    border-radius: 0.45rem;
+    background-color: color-mix(in oklab, var(--color-base-content) 7%, transparent);
+    box-shadow: none;
+}
+html[data-mac-native] .tabs-box .tab {
+    height: 1.4rem;
+    border-radius: 0.3rem;
+}
+html[data-mac-native] .tabs-box .tab-active,
+html[data-mac-native] .tabs-box .tab:is(input:checked) {
+    background-color: var(--color-base-100);
+    box-shadow: 0 0.5px 1.5px rgb(0 0 0 / 0.2);
+}
+/* Pages: one bar color and one bottom border in every theme; the title sits next to the back button. */
+@media (min-width: 640px) {
+    html[data-mac-native] .ld-titlebar-page {
+        background: var(--glass-base-200, var(--color-base-200)) !important;
+        border-bottom-color: color-mix(in oklab, var(--color-base-content) 10%, transparent) !important;
+        box-shadow: none !important;
+    }
+    html[data-mac-native] .ld-titlebar-page .ld-page-title {
+        position: static;
+        translate: none;
+        margin-inline-start: 0;
+        font-size: 13px;
+        font-weight: 600;
+    }
+    html[data-mac-native] .ld-titlebar-page,
+    html[data-mac-native] .ld-titlebar-page button:not(:is(dialog, .dropdown-content, [popover]) *):hover {
+        color: var(--color-base-content) !important;
+        text-shadow: none !important;
+    }
+    html[data-mac-native] .ld-titlebar-page button:not(:is(dialog, .dropdown-content, [popover]) *) {
+        color: color-mix(in oklab, var(--color-base-content) 60%, transparent) !important;
+    }
+}
+/* Home: toolbar and status line keep the bar color, the dumps sit on the content color. */
+html[data-mac-native] [data-ld-part='window'] main {
+    background-color: var(--glass-base-100, var(--color-base-100));
+}
+html[data-mac-native] {
+    --mac-text-title: 15px;
+    --mac-text-body: 13px;
+    --mac-text-control: 12px;
+    --mac-text-secondary: 11px;
+    --mac-text-caption: 10px;
+    --font-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif;
+    --font-mono: ui-monospace, 'SF Mono', Menlo, monospace;
+    -webkit-font-smoothing: antialiased;
+}
+html[data-mac-native]:not([data-theme^='ld-']) body {
+    font-family: var(--font-sans);
+}
+
+html[data-mac-native]:not([data-theme^='ld-']) [data-ld-part='titlebar'].ld-mac-toolbar,
+html[data-mac-native]:not([data-theme^='ld-']) #ld-mac-navigation {
+    color: var(--color-base-content) !important;
+    background-color: var(--glass-base-200, var(--color-base-200)) !important;
+    background-image: none !important;
+    border-color: color-mix(in oklab, var(--color-base-content) 10%, transparent) !important;
+    box-shadow: none !important;
+    font-family: var(--font-sans) !important;
+}
+html[data-mac-native] .ld-mac-toolbar {
+    container: ld-toolbar / inline-size;
+    gap: 8px;
+    padding-inline-end: 10px;
+}
+html[data-mac-native] .ld-mac-group {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: stretch;
+    height: 28px;
+    border-radius: 8px;
+    border: 1px solid color-mix(in oklab, var(--color-base-content) 14%, transparent);
+    background-color: color-mix(in oklab, var(--color-base-100) 55%, transparent);
+    overflow: hidden;
+    -webkit-app-region: no-drag;
+}
+html[data-mac-native] .ld-mac-group > button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-width: 31px;
+    height: 26px;
+    padding-inline: 8px;
+    border-radius: 0;
+    font-size: 12px;
+    font-weight: 500;
+    color: color-mix(in oklab, var(--color-base-content) 68%, transparent);
+    background: transparent;
+}
+html[data-mac-native] .ld-mac-group > button + button {
+    border-start-start-radius: 0;
+    border-end-start-radius: 0;
+    box-shadow: inset 1px 0 color-mix(in oklab, var(--color-base-content) 11%, transparent);
+}
+html[data-mac-native] .ld-mac-group > button:has(+ button) {
+    border-start-end-radius: 0;
+    border-end-end-radius: 0;
+}
+html[data-mac-native][data-theme^='ld-'] .ld-mac-group,
+html[data-mac-native][data-theme^='ld-'] .ld-mac-search {
+    border-radius: var(--radius-field, 6px);
+    background-color: color-mix(in oklab, currentColor 8%, transparent);
+    border: 1px solid color-mix(in oklab, currentColor 16%, transparent);
+}
+html[data-mac-native][data-theme^='ld-'] .ld-mac-group > button {
+    height: 26px;
+    color: currentColor;
+}
+html[data-mac-native][data-theme^='ld-'] .ld-mac-group > button + button {
+    box-shadow: inset 1px 0 color-mix(in oklab, currentColor 14%, transparent);
+}
+html[data-mac-native][data-theme^='ld-'] .ld-mac-search input {
+    height: 26px;
+}
+
+html[data-mac-native] .ld-mac-group > button:hover:not(:disabled) {
+    color: var(--color-base-content);
+    background-color: color-mix(in oklab, var(--color-base-content) 7%, transparent);
+}
+html[data-mac-native] .ld-mac-group > button[aria-pressed='true'] {
+    color: var(--ld-accent, var(--color-primary));
+    background-color: color-mix(in oklab, var(--ld-accent, var(--color-primary)) 15%, transparent);
+}
+html[data-mac-native] .ld-mac-group > button:disabled {
+    opacity: 0.35;
+}
+html[data-mac-native] .ld-mac-group > button:focus-visible {
+    outline-offset: -2px;
+}
+html[data-mac-native] .ld-mac-search {
+    display: flex;
+    align-items: center;
+    flex: 0 0 auto;
+    min-width: 0;
+    height: 28px;
+    padding-inline: 10px;
+    border-radius: 8px;
+    border: 1px solid color-mix(in oklab, var(--color-base-content) 14%, transparent);
+    background-color: color-mix(in oklab, var(--color-base-100) 65%, transparent);
+    font-size: var(--mac-text-control);
+    transition: flex-basis 160ms ease, background-color 140ms ease, border-color 140ms ease;
+    -webkit-app-region: no-drag;
+}
+html[data-mac-native] .ld-mac-search:hover:not(:has([data-ld-expanded])) {
+    background-color: var(--color-base-100);
+}
+html[data-mac-native] .ld-mac-search:has([data-ld-expanded]) {
+    flex: 0 1 13rem;
+    min-width: 8.5rem;
+    background-color: var(--color-base-100);
+}
+html[data-mac-native] .ld-mac-search:focus-within {
+    border-color: color-mix(in srgb, var(--ld-accent, var(--color-primary)) 65%, transparent);
+    outline: 2px solid color-mix(in srgb, var(--ld-accent, var(--color-primary)) 35%, transparent);
+    outline-offset: 0;
+}
+html[data-mac-native] .ld-mac-search input {
+    height: 26px;
+    color: inherit;
+}
+html[data-mac-native] .ld-mac-search input::placeholder {
+    color: color-mix(in oklab, currentColor 45%, transparent);
+}
+html[data-mac-native] .ld-mac-kbd {
+    padding-inline: 2px;
+    border-radius: 4px;
+    font: 500 11px / 16px var(--font-mono);
+    color: color-mix(in oklab, currentColor 60%, transparent);
+    background: transparent;
+}
+/* Keep this after the toolbar rules above: their min-width would otherwise win the cascade. */
+@container ld-toolbar (max-width: 620px) {
+    html[data-mac-native] .ld-mac-spacer {
+        min-width: 0;
+    }
+    html[data-mac-native] .ld-mac-search:has([data-ld-expanded]) {
+        min-width: 5rem;
+    }
+    html[data-mac-native] .ld-mac-kbd {
+        display: none;
+    }
+}
+html[data-mac-native] .ld-mac-button {
+    display: inline-flex;
+    align-items: center;
+    height: 24px;
+    padding-inline: 12px;
+    border-radius: 6px;
+    font-size: var(--mac-text-body);
+    color: var(--color-base-content);
+    background-color: color-mix(in oklab, var(--color-base-content) 10%, transparent);
+    box-shadow: 0 0.5px 1px rgb(0 0 0 / 0.2);
+}
+html[data-mac-native] .ld-mac-button:hover {
+    background-color: color-mix(in oklab, var(--color-base-content) 14%, transparent);
+}
+
+html[data-mac-native] #ld-mac-navigation {
+    display: flex;
+    flex-shrink: 0;
+    min-width: 0;
+    min-height: 33px;
+    border-bottom: 1px solid color-mix(in oklab, var(--color-base-content) 10%, transparent);
+}
+html[data-mac-native] #ld-mac-navigation:not(:has([role='tab'] ~ [role='tab'])):not(:has(.ld-tab-add)) {
+    display: none !important;
+}
+html[data-mac-native] #ld-mac-tabs {
+    display: flex;
+    flex: 1 1 0;
+    min-width: 0;
+}
+html[data-mac-native] #ld-mac-tabs:not(:has([role='tab'] ~ [role='tab'])):not(:has(.ld-tab-add)) {
+    display: none !important;
+}
+
+html[data-mac-native] #ld-mac-tabs > *,
+html[data-mac-native] #ld-mac-tabs div:has(> .ld-tab-add) {
+    flex: 1 1 0;
+    min-width: 0;
+    height: 100%;
+}
+html[data-mac-native] #ld-mac-tabs div:has(> [role='tablist']) {
+    flex: 0 1 auto;
+    min-width: 0;
+    height: 100%;
+}
+html[data-mac-native] #ld-mac-tabs [role='tablist'] {
+    flex: 0 1 auto;
+    gap: 0;
+}
+html[data-mac-native] #ld-mac-tabs .ld-tab-add {
+    height: 100%;
+    padding-inline: 10px;
+    border-inline-start: 1px solid color-mix(in oklab, currentColor 12%, transparent);
+    border-inline-end: 1px solid color-mix(in oklab, currentColor 12%, transparent);
+    font-size: 11px;
+    font-weight: 500;
+    color: color-mix(in oklab, currentColor 60%, transparent);
+}
+html[data-mac-native] #ld-mac-tabs .ld-tab-add:hover {
+    color: inherit;
+    background-color: color-mix(in oklab, currentColor 5%, transparent);
+}
+html[data-mac-native] #ld-mac-tabs .ld-tab {
+    position: relative;
+    flex: 0 0 120px;
+    min-width: 0;
+    justify-content: center;
+    padding-inline: 16px;
+    border-inline-start: 1px solid color-mix(in oklab, currentColor 12%, transparent);
+    font-size: var(--mac-text-control);
+    font-weight: 500;
+}
+html[data-mac-native] #ld-mac-tabs [data-ld-part='tab-label'] {
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+html[data-mac-native] #ld-mac-tabs .ld-tab:first-child {
+    border-inline-start: 0;
+}
+html[data-mac-native] #ld-mac-tabs .ld-tab.is-active {
+    box-shadow: none !important;
+    background-color: var(--glass-base-100, var(--color-base-100));
+}
+html[data-mac-native] #ld-mac-tabs .ld-tab:not(.is-active):hover {
+    background-color: color-mix(in oklab, currentColor 5%, transparent);
+}
+html[data-mac-native] #ld-mac-tabs [data-ld-part='tab-count'] {
+    font-family: var(--font-sans);
+    font-size: 9.5px;
+    font-weight: 400;
+    opacity: 0.6;
+    transform: translateY(-2.5px);
+}
+html[data-mac-native] #ld-mac-tabs .ld-tab > [data-ld-part='tab-actions'] > .ld-tab-x {
+    position: absolute;
+    right: 6px;
+}
+
+html[data-mac-native] [data-ld-part='dump-meta'] {
+    container: ld-meta / inline-size;
+    font-size: var(--mac-text-secondary);
+}
+html[data-mac-native] .ld-mac-meta-tail {
+    flex-shrink: 1;
+    min-width: 0;
+}
+html[data-mac-native] .ld-mac-meta-type,
+html[data-mac-native] .ld-mac-meta-time {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+html[data-mac-native] .ld-mac-meta-tail > .ld-mac-meta-time {
+    flex-shrink: 1;
+}
+@container ld-meta (max-width: 280px) {
+    .ld-mac-meta-type {
+        display: none;
+    }
+}
+@container ld-meta (max-width: 200px) {
+    .ld-mac-meta-actions {
+        display: none;
+    }
+}
+html[data-mac-native] [data-ld-part='group'] {
+    padding-block: 5px;
+    font-size: var(--mac-text-secondary);
+    border-bottom: 1px solid color-mix(in oklab, var(--color-base-content) 6%, transparent);
+}
+html[data-mac-native] [data-ld-part='dump-body'] {
+    font-size: var(--mac-text-body);
+}
+html[data-mac-native] [data-ld-part='dump'][data-ld-selected]:not([data-ld-clean]) .ld-dump-card {
+    box-shadow: 0 0 0 2px var(--ld-accent, var(--color-primary));
+}
+html[data-mac-native][data-inactive] [data-ld-part='dump'][data-ld-selected]:not([data-ld-clean]) .ld-dump-card {
+    box-shadow: 0 0 0 2px color-mix(in oklab, var(--color-base-content) 30%, transparent);
+}
+html[data-mac-native] [data-ld-part='empty'] {
+    gap: 4px;
+}
+html[data-mac-native] [data-ld-part='empty'] > div:first-child {
+    width: auto;
+    height: auto;
+    margin-bottom: 8px;
+    background: none;
+    box-shadow: none;
+}
+html[data-mac-native] [data-ld-part='empty'] > div:first-child svg {
+    width: 44px;
+    height: 44px;
+    stroke-width: 1.2;
+    color: color-mix(in oklab, var(--color-base-content) 35%, transparent);
+}
+html[data-mac-native] [data-ld-part='empty'] code {
+    margin-top: 8px;
+    padding: 0;
+    background: none;
+    box-shadow: none;
+    font-size: var(--mac-text-secondary);
+}
+html[data-mac-native] [data-ld-part='empty'] .ld-mac-button {
+    margin-top: 10px;
+}
+html[data-mac-native] [data-ld-part='empty'] h1 {
+    font-size: var(--mac-text-title);
+    font-weight: 600;
+}
+html[data-mac-native] [data-ld-part='empty'] p {
+    font-size: var(--mac-text-control);
+}
+html[data-mac-native] .ld-mac-statusbar {
+    background-color: var(--glass-base-100, var(--color-base-100));
+    border-top-color: color-mix(in oklab, var(--color-base-content) 6%, transparent);
+}
+html[data-mac-native] .ld-mac-statusbar[data-ld-native-bar],
+html[data-fluent] .ld-win-statusbar[data-ld-native-bar] {
+    height: 28px;
+    min-height: 28px;
+}
+
+/* Crisp Lens-aligned SQL syntax colors for QueryShapes (respects dark & light themes). */
+.ld-sql-code .hljs-keyword,
+.ld-sql-code .hljs-built_in,
+.ld-sql-code .hljs-type {
+    color: var(--color-info) !important;
+    font-weight: 500;
+}
+.ld-sql-code .hljs-string {
+    color: var(--color-success) !important;
+}
+.ld-sql-code .hljs-number,
+.ld-sql-code .hljs-literal {
+    color: var(--color-warning) !important;
+}
+.ld-sql-code .hljs-comment {
+    color: color-mix(in oklab, var(--color-base-content) 45%, transparent) !important;
+}

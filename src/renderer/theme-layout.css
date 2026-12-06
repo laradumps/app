@@ -1,0 +1,91 @@
+/* Stable app hooks and layout tokens. Installed themes may override these tokens at their theme root. */
+:where([data-ld-part='window']) {
+    --ld-titlebar-height: 2.5rem;
+    --ld-tab-height: 2rem;
+    --ld-tab-gap: 0.125rem;
+    --ld-dump-gap: 0.75rem;
+    --ld-dump-padding: 0.625rem 0.75rem;
+    --ld-dump-radius: 0.5rem;
+    --ld-font-ui: inherit;
+    --ld-font-code: var(--font-mono, ui-monospace, monospace);
+    --ld-code-size: 0.875rem;
+    --ld-statusbar-height: 2.25rem;
+    --ld-traffic-light-space: 4.6rem;
+    font-family: var(--ld-font-ui);
+}
+
+:where([data-ld-part='window'][data-ld-tabs='taskbar']) {
+    --ld-titlebar-height: 1.875rem;
+    --ld-statusbar-height: 1.875rem;
+}
+
+/* Classic themes share one bar height; they also set it themselves, this is the fallback before the theme CSS loads. */
+:where([data-ld-part='window'][data-ld-chrome='classic']) {
+    --ld-titlebar-height: 1.875rem;
+    --ld-statusbar-height: 1.875rem;
+}
+
+/* Size tokens act only under a theme layout; without one the default UI keeps its own utility sizes. */
+:where([data-ld-part='window']:is([data-ld-tabs], [data-ld-dump], [data-ld-statusbar], [data-ld-chrome]))
+    [data-ld-part='titlebar'] {
+    block-size: var(--ld-titlebar-height, 2.5rem);
+    min-block-size: var(--ld-titlebar-height, 2.5rem);
+}
+
+[data-ld-part='tabs'] [role='tablist'] {
+    gap: var(--ld-tab-gap, 0.125rem);
+}
+
+:where([data-ld-part='window']:is([data-ld-tabs], [data-ld-dump], [data-ld-statusbar], [data-ld-chrome]))
+    [data-ld-part='tabs']
+    [role='tab'] {
+    min-block-size: var(--ld-tab-height, 2rem);
+}
+
+:where([data-ld-part='window']:is([data-ld-tabs], [data-ld-dump], [data-ld-statusbar], [data-ld-chrome]))
+    [data-ld-part='dumps']
+    .dump-cv {
+    margin-block-end: var(--ld-dump-gap, 0.75rem);
+}
+
+[data-ld-part='dump-body'] {
+    padding: var(--ld-dump-padding, 0.625rem 0.75rem);
+    border-radius: var(--ld-dump-radius, 0.5rem);
+}
+
+:where([data-ld-part='window']:is([data-ld-tabs], [data-ld-dump], [data-ld-statusbar], [data-ld-chrome]))
+    [data-ld-part='dump-body'] {
+    font-size: var(--ld-code-size, 0.875rem);
+}
+
+/* Family only: sizes stay with each element (chips, the filter, sf-dump's own !text-xs). */
+[data-ld-part='window'] :is(pre, code, .font-mono) {
+    font-family: var(--ld-font-code, var(--font-mono, ui-monospace, monospace));
+}
+
+[data-ld-part='statusbar'] {
+    min-block-size: var(--ld-statusbar-height, 2.25rem);
+}
+
+/* A classic caption remains renderer-owned on every platform. */
+[data-ld-part='window'][data-ld-chrome='classic'] [data-ld-part='titlebar'] {
+    block-size: var(--ld-titlebar-height, 2rem);
+    min-block-size: var(--ld-titlebar-height, 2rem);
+    user-select: none;
+}
+
+.ld-classic-title {
+    flex: none;
+    overflow: hidden;
+    max-inline-size: 12rem;
+    font-size: var(--ld-text-md, 0.875rem);
+    font-weight: 700;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* Classic paint (Win95, WinXP, Text Mode) ships inside the installed theme, not this file. */
+
+[data-ld-part='terminal-suggestions'] {
+    font-family: var(--ld-font-code, var(--font-mono, ui-monospace, monospace));
+}

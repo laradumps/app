@@ -1,0 +1,27 @@
+{
+    "v": 5,
+    "client": "laradumps-laravel/5.0.0",
+    "project": { "path": "/Users/ana/shop", "workdir": "/var/www/html", "separator": "/", "php": "8.4.1", "framework": "laravel 12.3.0" },
+    "items": [
+        {
+            "id": "0b8e4b1e-1a7a-4f7e-8a43-5f1f6f0f2a01",
+            "type": "log_application",
+            "trace": "65f1a0c2b3d4e",
+            "ui": { "screen": "logs" },
+            "body": { "message": "Order shipped", "level": "info", "context": [] }
+        },
+        {
+            "id": "0b8e4b1e-1a7a-4f7e-8a43-5f1f6f0f2a02",
+            "type": "dump",
+            "trace": "65f1a0c2b3d4f",
+            "job": "65f1a0c2b3d4f",
+            "snippet": [{ "line": 12, "content": "ds($order);", "highlight": true }],
+            "body": { "value": "shipped" }
+        },
+        {
+            "id": "6f1c2b9a-6d3e-4a51-9b1c-2a4f0e1d7c11",
+            "type": "patch",
+            "body": { "ref": "6f1c2b9a-6d3e-4a51-9b1c-2a4f0e1d7c11", "set": { "color": "green", "label": "paid" } }
+        }
+    ]
+}

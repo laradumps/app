@@ -1,13 +1,13 @@
 <script setup lang="ts">
-import { useSettingsStore } from '@/store/settings';
+import { useSettingsStore } from '@ui/stores/settings';
 import { useSettingsSave } from '@/composables/useSettingsSave';
 import SettingsRow from '../SettingsRow.vue';
 
 const settingsStore = useSettingsStore();
 const { save } = useSettingsSave();
 
-const toggles = ['show_variable_type', 'show_context', 'grouped_by_time'] as const;
-const hinted: string[] = ['show_context', 'grouped_by_time'];
+const toggles = ['show_variable_type', 'show_context'] as const;
+const hinted: string[] = ['show_context'];
 </script>
 
 <template>
@@ -17,7 +17,6 @@ const hinted: string[] = ['show_context', 'grouped_by_time'];
             :key="key"
             :label="$t(`settings.${key}`)"
             :hint="hinted.includes(key) ? $t(`settings.hints.${key}`) : ''"
-            :divider="index < toggles.length - 1"
         >
             <input
                 type="checkbox"

@@ -22,7 +22,4 @@ function createPauseStore(id: string) {
 
 export const usePausePayloadStore = createPauseStore('pausePayload');
 export const usePauseLogsStore = createPauseStore('pauseLogs');
-export const usePauseJobsStore = createPauseStore('pauseJobs');
-export const usePauseQueriesStore = createPauseStore('pauseQueries');
 export const usePauseProfileStore = createPauseStore('pauseProfile');
-export const usePauseLivewireStore = createPauseStore('pauseLivewire');

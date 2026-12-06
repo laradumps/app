@@ -3,7 +3,7 @@ import fs from 'fs';
 import path from 'path';
 import xml2js from 'xml2js';
 import { BrowserWindow } from 'electron';
-import { Breakpoint } from '@/types/XDebug';
+import { Breakpoint } from '../shared/types/xdebug';
 
 let breakpoints: Breakpoint[] = [];
 let watcher: FSWatcher | null = null;

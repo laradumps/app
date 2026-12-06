@@ -1,0 +1,221 @@
+@import '../renderer/sf-dump.css';
+@import '../renderer/terminal-theme.css';
+
+@import 'tailwindcss' source(none);
+@import '../shared/tokens.css';
+@import '../renderer/theme.css';
+
+@source './';
+@source '../ui';
+@source '../shared';
+
+* {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in oklab, var(--color-base-content) 12%, transparent) transparent;
+}
+
+*:hover {
+    scrollbar-color: color-mix(in oklab, var(--color-base-content) 28%, transparent) transparent;
+}
+
+[data-lens-part='tabs-nav'] {
+    scrollbar-width: none !important;
+}
+
+[data-lens-part='tabs-nav']::-webkit-scrollbar {
+    display: none !important;
+    width: 0 !important;
+    height: 0 !important;
+}
+
+/*
+ * Skins. The drawer root carries data-lens-skin; the container above it carries data-theme (light|dark).
+ * Dark is written as :not([data-theme=light]) because main.ts rewrites every [data-theme=dark] selector.
+ */
+:not([data-theme=light]) > [data-lens-skin=clean] {
+    color-scheme: dark;
+    font-family: Inter, system-ui, -apple-system, 'Segoe UI', sans-serif;
+    --font-mono: 'IBM Plex Mono', 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+    --color-base-100: oklch(calc(17.8% * var(--lens-bright, 1)) 0.002 106);
+    --color-base-200: oklch(calc(20.0% * var(--lens-bright, 1)) 0.002 106);
+    --color-base-300: oklch(calc(23.0% * var(--lens-bright, 1)) 0.003 106);
+    --color-base-content: #dcdbd6;
+    --color-primary: #70b8ff;
+    --color-primary-content: #111110;
+    --color-secondary: #e58a6f;
+    --color-accent: #f5b70a;
+    --color-info: #70b8ff;
+    --color-success: #4cc38a;
+    --color-warning: #f5b70a;
+    --color-error: #ff6369;
+    --lens-muted: #a3a29b;
+    --lens-line: oklch(calc(27.5% * var(--lens-bright, 1)) 0.003 106);
+    --lens-strong: #eeeeec;
+    --lens-faint: #7c7b75;
+    --lens-inset: oklch(calc(20.5% * var(--lens-bright, 1)) 0.002 106);
+    --lens-popover: oklch(calc(21.5% * var(--lens-bright, 1)) 0.002 106);
+    --lens-raised: oklch(calc(24.5% * var(--lens-bright, 1)) 0.003 106);
+    --lens-selected: oklch(calc(24.0% * var(--lens-bright, 1)) 0.022 85);
+    --lens-badge: oklch(calc(28.0% * var(--lens-bright, 1)) 0.003 106);
+    --lens-line-strong: oklch(calc(33.0% * var(--lens-bright, 1)) 0.003 106);
+    --lens-divider: oklch(calc(23.0% * var(--lens-bright, 1)) 0.003 106);
+    --lens-accent: #f5b70a;
+    --ld-accent: #f5b70a;
+    --lens-link: #70b8ff;
+    --lens-get: #70b8ff;
+    --lens-post: #4cc38a;
+    --lens-kind: #e58a6f;
+    --lens-warn: #f5b70a;
+    --lens-warn-content: #111110;
+    --lens-sql-kw: #ff8589;
+    --lens-sql-str: #9ecbff;
+    --lens-sql-num: #f2a65a;
+}
+
+[data-theme=light] > [data-lens-skin=clean] {
+    color-scheme: light;
+    font-family: Inter, system-ui, -apple-system, 'Segoe UI', sans-serif;
+    --font-mono: 'IBM Plex Mono', 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+    --color-base-100: color-mix(in oklab, #ffffff, #f5e9c8 var(--lens-warm, 0%));
+    --color-base-200: color-mix(in oklab, #f9f9fb, #ebdcaf var(--lens-warm, 0%));
+    --color-base-300: color-mix(in oklab, #f2f2f5, #e2d09c var(--lens-warm, 0%));
+    --color-base-content: #1d2024;
+    --color-primary: #0d74ce;
+    --color-primary-content: #ffffff;
+    --color-secondary: #b5532f;
+    --color-accent: #f5b70a;
+    --color-info: #0d74ce;
+    --color-success: #1f7a4d;
+    --color-warning: #8a5a00;
+    --color-error: #b42318;
+    --lens-muted: #60646c;
+    --lens-line: color-mix(in oklab, #e8e8ec, #d6c598 var(--lens-warm, 0%));
+    --lens-strong: #111113;
+    --lens-faint: #8b8d98;
+    --lens-inset: color-mix(in oklab, #f6f6f8, #f0e3bd var(--lens-warm, 0%));
+    --lens-popover: color-mix(in oklab, #ffffff, #f8eed4 var(--lens-warm, 0%));
+    --lens-raised: color-mix(in oklab, #f2f2f5, #e2d09c var(--lens-warm, 0%));
+    --lens-selected: color-mix(in oklab, #fff8e1, #f3e3b4 var(--lens-warm, 0%));
+    --lens-badge: color-mix(in oklab, #efeff2, #ded0a8 var(--lens-warm, 0%));
+    --lens-line-strong: color-mix(in oklab, #d9d9e0, #c4b07e var(--lens-warm, 0%));
+    --lens-divider: color-mix(in oklab, #f0f0f3, #e6d8b0 var(--lens-warm, 0%));
+    --lens-accent: #f5b70a;
+    --ld-accent: #f5b70a;
+    --lens-link: #0d74ce;
+    --lens-get: #0d74ce;
+    --lens-post: #1f7a4d;
+    --lens-kind: #b5532f;
+    --lens-warn: #f5b70a;
+    --lens-warn-content: #1d2024;
+    --lens-sql-kw: #c8303c;
+    --lens-sql-str: #0b4f9c;
+    --lens-sql-num: #a35200;
+}
+
+[data-theme=light] > [data-lens-skin] .text-warning {
+    color: var(--color-warning);
+}
+
+/* Warp-inspired Terminal skin for Lens (selectable in Settings). */
+[data-lens-skin=terminal] {
+    color-scheme: dark;
+    --font-mono: 'SF Mono', 'JetBrains Mono', 'Cascadia Mono', Menlo, Consolas, ui-monospace, monospace;
+    font-family: var(--font-mono);
+    --color-base-100: oklch(calc(15% * var(--lens-bright, 1)) 0 0);
+    --color-base-200: oklch(calc(19% * var(--lens-bright, 1)) 0 0);
+    --color-base-300: oklch(calc(22.5% * var(--lens-bright, 1)) 0 0);
+    --color-base-content: #dcdcdc;
+    --color-primary: #5c9cf5;
+    --color-primary-content: #0c0c0c;
+    --color-secondary: #56b6c2;
+    --color-accent: #4ec962;
+    --color-info: #56b6c2;
+    --color-success: #4ec962;
+    --color-warning: #e5c07b;
+    --color-error: #ef6b6b;
+    --lens-muted: #7a7a7a;
+    --lens-line: oklch(calc(25% * var(--lens-bright, 1)) 0 0);
+    --lens-strong: #efefef;
+    --lens-faint: #555555;
+    --lens-inset: oklch(calc(17% * var(--lens-bright, 1)) 0 0);
+    --lens-popover: oklch(calc(19% * var(--lens-bright, 1)) 0 0);
+    --lens-raised: oklch(calc(21.5% * var(--lens-bright, 1)) 0 0);
+    --lens-selected: oklch(calc(22% * var(--lens-bright, 1)) 0.03 145);
+    --lens-badge: oklch(calc(26% * var(--lens-bright, 1)) 0 0);
+    --lens-line-strong: oklch(calc(31% * var(--lens-bright, 1)) 0 0);
+    --lens-divider: oklch(calc(21% * var(--lens-bright, 1)) 0 0);
+    --lens-accent: #4ec962;
+    --ld-accent: #4ec962;
+    --lens-link: #5c9cf5;
+    --lens-get: #5c9cf5;
+    --lens-post: #4ec962;
+    --lens-kind: #c678dd;
+    --lens-warn: #e5c07b;
+    --lens-warn-content: #0c0c0c;
+    --lens-sql-kw: #c678dd;
+    --lens-sql-str: #a5d6a7;
+    --lens-sql-num: #e5c07b;
+}
+
+[data-lens-skin=terminal] * {
+    font-family: inherit;
+}
+
+[data-lens-skin=terminal] [data-lens-part='tab-label'] {
+    text-transform: lowercase;
+}
+
+[data-lens-skin=terminal] [data-lens-part='request-button']::before {
+    content: '❯';
+    color: #4ec962;
+    font-weight: 700;
+}
+
+[data-lens-skin=terminal] [data-ld-part='dump'] {
+    padding: 0.6rem 1rem;
+}
+
+[data-lens-skin=terminal] [data-ld-part='dump']:hover {
+    background: #121212;
+}
+
+[data-lens-skin=terminal] [data-ld-part='dump'] > span[aria-hidden='true']:first-child {
+    display: none;
+}
+
+[data-lens-skin=terminal] [data-ld-part='dump-meta']::before {
+    content: '❯';
+    color: #4ec962;
+    font-weight: 700;
+}
+
+[data-lens-skin=terminal] [data-ld-part='dump'][data-ld-tone='error'] [data-ld-part='dump-meta']::before {
+    content: '✖';
+    color: #ef6b6b;
+}
+
+[data-lens-skin=terminal] [data-ld-part='dump'][data-ld-tone='warning'] [data-ld-part='dump-meta']::before {
+    color: #e5c07b;
+}
+
+[data-lens-skin=terminal] [data-ld-part='dump'][data-ld-tone='success'] [data-ld-part='dump-meta']::before {
+    content: '✔';
+    color: #4ec962;
+}
+
+[data-lens-skin] [data-ld-part='dump'] + [data-ld-part='dump'],
+[data-lens-skin] [data-ld-part='dumps'] .w-full + .w-full > [data-ld-part='dump'] {
+    border-top: 1px solid var(--color-line);
+}
+
+[data-lens-skin] .ld-dump-card,
+[data-lens-skin] [data-ld-part='dump']:hover .ld-dump-card {
+    background: transparent;
+    padding-inline: 0;
+    border-radius: 0;
+}
+
+[data-lens-skin] [data-ld-part='group'] {
+    background: var(--color-base-100);
+    color: var(--color-muted);
+}

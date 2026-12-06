@@ -1,25 +1,23 @@
 {
     "compilerOptions": {
-        "baseUrl": ".",
         "target": "esnext",
         "module": "esnext",
-        // this enables stricter inference for data properties on `this`
         "strict": true,
-        "lib": ["es6", "dom", "es2017", "es2021"],
+        "lib": ["esnext", "dom", "dom.iterable"],
         "jsx": "preserve",
-        "moduleResolution": "node",
-        "types": ["node"],
+        "moduleResolution": "bundler",
+        "allowImportingTsExtensions": true,
+        "allowJs": true,
+        "resolveJsonModule": true,
+        "skipLibCheck": true,
+        "types": ["node", "vite/client"],
         "paths": {
-            "@/*": ["src/renderer/*"]
-        },
-        "parser": "vue-eslint-parser",
-        "parserOptions": {
-            "parser": {
-                "ts": "@typescript-eslint/parser"
-            }
+            "@/*": ["./src/renderer/*"],
+            "@ui/*": ["./src/ui/*"],
+            "@shared/*": ["./src/shared/*"]
         },
         "allowSyntheticDefaultImports": true,
-        "typeRoots": ["src/types/**/*", "src/renderer/types/*.d.ts", "./node_modules/@types"],
-        "suppressImplicitAnyIndexErrors": true
-    }
+        "noEmit": true
+    },
+    "include": ["src/**/*.ts", "src/**/*.d.ts", "src/**/*.js"]
 }

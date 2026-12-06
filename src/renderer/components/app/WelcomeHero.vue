@@ -1,16 +1,17 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n';
-import { ClipboardDocumentIcon } from '@heroicons/vue/24/outline';
-import { useToastStore } from '@/store/toast';
+import { BookOpenIcon, ClipboardDocumentIcon } from '@heroicons/vue/24/outline';
+import { useToastStore } from '@ui/stores/toast';
+import { hasSeenDump } from '@ui/stores/payload';
 import logo from '../../../img/icon.png';
 
-/**
- * Top of the empty Home: the brand, and the one instruction that gets the first dump in.
- */
 const toast = useToastStore();
 const { t } = useI18n();
 
 const SNIPPET = "ds('hello');";
+
+// "Waiting for your first dump" is for new users only; set by the payload store on the first dump.
+const seenDump = hasSeenDump();
 
 async function copySnippet() {
     await navigator.clipboard.writeText(SNIPPET);
@@ -24,7 +25,7 @@ async function copySnippet() {
             <!-- Brand yellow glow; the logo itself is never recolored. -->
             <div
                 aria-hidden="true"
-                class="absolute -inset-8 rounded-full bg-[#fdbe16]/20 blur-2xl"
+                class="ld-logo-glow absolute -inset-8 rounded-full bg-[#fdbe16]/20 blur-2xl"
             ></div>
             <img
                 :src="logo"
@@ -32,7 +33,7 @@ async function copySnippet() {
                 class="relative size-16 drop-shadow-lg"
             />
         </div>
-        <div class="mt-3 text-[11px] font-semibold uppercase tracking-[0.25em] text-base-content/45">LaraDumps</div>
+        <div class="mt-3 text-ld-xs font-semibold uppercase tracking-[0.25em] text-base-content/45">LaraDumps</div>
 
         <h1 class="mt-8 flex items-center justify-center gap-2.5 text-lg font-semibold text-base-content">
             <span
@@ -44,9 +45,11 @@ async function copySnippet() {
                 ></span>
                 <span class="relative inline-flex size-2 rounded-full bg-success"></span>
             </span>
-            {{ t('welcome.title') }}
+            {{ t(seenDump ? 'welcome.ready_title' : 'welcome.title') }}
         </h1>
-        <p class="mt-1 text-sm text-base-content/60">{{ t('welcome.subtitle') }}</p>
+        <p class="mt-1 text-sm text-base-content/60">
+            {{ t(seenDump ? 'welcome.ready_subtitle' : 'welcome.subtitle') }}
+        </p>
 
         <div
             class="mx-auto mt-5 flex w-fit items-center gap-3 rounded-lg border border-base-content/10 bg-base-100 py-1.5 pl-4 pr-1.5 font-mono text-sm shadow-sm"
@@ -69,10 +72,14 @@ async function copySnippet() {
             </button>
         </div>
 
-        <a
-            href="https://laradumps.dev"
-            class="mt-3 inline-block text-xs text-base-content/55 underline underline-offset-2 hover:text-base-content"
-            >{{ t('welcome.install_guide') }}</a
-        >
+        <div class="mt-6 flex items-center justify-center gap-2">
+            <a
+                href="https://laradumps.dev"
+                class="btn btn-sm"
+            >
+                <BookOpenIcon class="size-4" />
+                {{ t('welcome.documentation') }}
+            </a>
+        </div>
     </div>
 </template>

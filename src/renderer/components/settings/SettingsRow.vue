@@ -1,40 +1,43 @@
 <script setup lang="ts">
-import { InformationCircleIcon } from '@heroicons/vue/24/outline';
-
-withDefaults(
-    defineProps<{
-        label?: string;
-        hint?: string;
-        divider?: boolean;
-    }>(),
-    { divider: true }
-);
+/** One setting. Rows next to each other form one rounded pane with a hairline between them. */
+defineProps<{
+    label?: string;
+    hint?: string;
+}>();
 </script>
 
 <template>
-    <div
-        class="flex flex-wrap justify-between items-center gap-x-4 gap-y-2 py-3"
-        :class="{ 'border-b border-base-300/50': divider }"
-    >
-        <div class="min-w-0 flex items-center gap-1.5">
-            <span class="text-sm font-medium">
+    <div class="ld-settings-row flex flex-wrap justify-between items-center gap-x-4 gap-y-2 px-4 py-3">
+        <div class="min-w-0 flex-1">
+            <div class="text-ld-md font-medium text-base-content">
                 <slot name="label">{{ label }}</slot>
-            </span>
-            <span
+            </div>
+            <p
                 v-if="hint"
-                class="tooltip tooltip-right before:max-w-56 before:text-left"
-                :data-tip="hint"
+                class="mt-0.5 text-ld-xs leading-snug text-base-content/55"
             >
-                <InformationCircleIcon
-                    tabindex="0"
-                    role="img"
-                    :aria-label="hint"
-                    class="size-3.5 text-base-content/40 hover:text-base-content/70 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                />
-            </span>
+                {{ hint }}
+            </p>
         </div>
-        <div class="ml-auto max-w-full">
+        <div class="ml-auto max-w-full shrink-0">
             <slot />
         </div>
     </div>
 </template>
+
+<style scoped>
+.ld-settings-row {
+    background: var(--color-base-200);
+}
+.ld-settings-row + .ld-settings-row {
+    border-top: 1px solid color-mix(in oklab, var(--color-base-content) 8%, transparent);
+}
+.ld-settings-row:not(.ld-settings-row + .ld-settings-row) {
+    border-top-left-radius: 0.625rem;
+    border-top-right-radius: 0.625rem;
+}
+.ld-settings-row:not(:has(+ .ld-settings-row)) {
+    border-bottom-left-radius: 0.625rem;
+    border-bottom-right-radius: 0.625rem;
+}
+</style>

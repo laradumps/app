@@ -7,16 +7,19 @@ import { entryBarColor, entryLabel, formatDuration, legendDotColor, typeLabels }
 const props = defineProps<{
     profile: Profile;
     hiddenTypes: Set<string>;
+    searchQuery?: string;
+    selectedId?: string | null;
 }>();
 
-// Id of the node currently zoomed into (null = whole profile). Reset when the
-// profile changes — zoom doesn't carry across different requests.
-const flameRootId = ref<string | null>(null);
+const emit = defineEmits<{
+    (e: 'select', entry: ProfileEntry): void;
+}>();
+
+const flameRootId = defineModel<string | null>('zoomId', { default: null });
 watch(toRef(props, 'profile'), () => {
     flameRootId.value = null;
 });
 
-// Children indexed by parent_id, each list sorted by start_ms.
 const childrenMap = computed((): Map<string | null, ProfileEntry[]> => {
     const map = new Map<string | null, ProfileEntry[]>();
     for (const e of props.profile.entries) {
@@ -34,7 +37,6 @@ const entriesById = computed((): Map<string, ProfileEntry> => {
     return map;
 });
 
-// Self time = own duration minus the sum of children durations (durations are inclusive).
 const selfMs = (entry: ProfileEntry): number => {
     const children = childrenMap.value.get(entry.id) ?? [];
     const childSum = children.reduce((s, c) => s + (c.duration_ms ?? 0), 0);
@@ -44,19 +46,30 @@ const selfMs = (entry: ProfileEntry): number => {
 type FlameNode = {
     entry: ProfileEntry;
     depth: number;
-    left: number; // %
-    width: number; // %
-    self: number; // ms
+    left: number;
+    width: number;
+    self: number;
+    matched: boolean;
 };
 
-const FLAME_MIN_WIDTH = 0.2; // % — prune blocks narrower than this (and their subtrees)
+const FLAME_MIN_WIDTH = 0.2;
 
 const flameRootEntry = computed((): ProfileEntry | null =>
     flameRootId.value ? (entriesById.value.get(flameRootId.value) ?? null) : null
 );
 
+const matchesSearch = (entry: ProfileEntry, q: string): boolean => {
+    if (!q) return true;
+    return (
+        entryLabel(entry).toLowerCase().includes(q) ||
+        entry.name.toLowerCase().includes(q) ||
+        (entry.origin?.class ?? '').toLowerCase().includes(q)
+    );
+};
+
 const flameNodes = computed((): FlameNode[] => {
     const typeAllowed = (e: ProfileEntry) => !props.hiddenTypes.has(e.type);
+    const q = (props.searchQuery ?? '').trim().toLowerCase();
 
     const root = flameRootEntry.value;
     const focusStart = root ? root.start_ms : 0;
@@ -66,14 +79,15 @@ const flameNodes = computed((): FlameNode[] => {
 
     const pushNode = (entry: ProfileEntry, depth: number) => {
         const rawWidth = ((entry.duration_ms ?? 0) / focusDuration) * 100;
-        if (rawWidth < FLAME_MIN_WIDTH) return; // prune tiny blocks (children are narrower → pruned too)
+        if (rawWidth < FLAME_MIN_WIDTH) return;
         const left = Math.max(0, Math.min(((entry.start_ms - focusStart) / focusDuration) * 100, 100));
         nodes.push({
             entry,
             depth,
             left,
             width: Math.min(rawWidth, 100 - left),
-            self: selfMs(entry)
+            self: selfMs(entry),
+            matched: matchesSearch(entry, q)
         });
         for (const child of childrenMap.value.get(entry.id) ?? []) {
             if (!typeAllowed(child) || child.duration_ms === null) continue;
@@ -92,14 +106,12 @@ const flameNodes = computed((): FlameNode[] => {
     return nodes;
 });
 
-// Nodes grouped into rows by depth (row 0 = top).
 const flameRows = computed((): FlameNode[][] => {
     const rows: FlameNode[][] = [];
     for (const n of flameNodes.value) (rows[n.depth] ??= []).push(n);
     return rows;
 });
 
-// Ancestor trail of the focused node (root … focus), for the breadcrumb.
 const flameBreadcrumb = computed((): ProfileEntry[] => {
     const root = flameRootEntry.value;
     if (!root) return [];
@@ -114,18 +126,16 @@ const flameBreadcrumb = computed((): ProfileEntry[] => {
     return trail;
 });
 
-// Time ruler scaled to the current focus window (0 … focus duration).
 const flameFocusDuration = computed(() => flameRootEntry.value?.duration_ms ?? props.profile.total_duration_ms ?? 0);
 
 const flameMarkers = computed((): number[] => {
     const max = flameFocusDuration.value || 100;
-    const step = Math.ceil(max / 10) || 10;
+    const step = Math.ceil(max / 8) || 10;
     const out: number[] = [];
     for (let i = 0; i <= max; i += step) out.push(Math.round(i));
     return out;
 });
 
-// Instant cursor-following tooltip (native title has a ~1s delay).
 const hovered = ref<{ node: FlameNode; x: number; y: number } | null>(null);
 const onHover = (e: MouseEvent, node: FlameNode) => {
     hovered.value = { node, x: e.clientX, y: e.clientY };
@@ -137,17 +147,29 @@ const zoomFlame = (id: string) => {
 const resetFlameZoom = () => {
     flameRootId.value = null;
 };
+
+const onNodeClick = (entry: ProfileEntry) => {
+    if (props.selectedId === entry.id) {
+        zoomFlame(entry.id);
+    } else {
+        emit('select', entry);
+    }
+};
+
+const isNeutralBar = (entry: ProfileEntry) =>
+    entry.type === 'app' && (entry.name === 'app(start)' || entry.name === 'app(end)');
 </script>
 
 <template>
-    <div class="flex-1 flex flex-col overflow-hidden min-h-0">
+    <div class="flex-1 flex flex-col overflow-hidden min-h-0 min-w-0">
         <!-- Breadcrumb / zoom controls -->
         <div
             v-if="flameBreadcrumb.length > 0"
-            class="shrink-0 flex items-center gap-1 px-3 py-1.5 border-b border-base-content/10 text-[11px] overflow-x-auto"
+            class="shrink-0 flex items-center gap-1 px-3 h-7 border-b border-base-content/10 bg-base-200/35 text-ld-xs overflow-x-auto select-none"
         >
             <button
-                class="text-base-content/50 hover:text-base-content shrink-0"
+                type="button"
+                class="text-base-content/55 hover:text-base-content cursor-pointer shrink-0 font-medium"
                 @click="resetFlameZoom"
             >
                 {{ $t('profiler.root') }}
@@ -156,13 +178,14 @@ const resetFlameZoom = () => {
                 v-for="(node, bi) in flameBreadcrumb"
                 :key="node.id"
             >
-                <ChevronRightIcon class="w-3 text-base-content/30 shrink-0" />
+                <ChevronRightIcon class="size-3 text-base-content/30 shrink-0" />
                 <button
-                    class="shrink-0 font-mono truncate max-w-40"
+                    type="button"
+                    class="shrink-0 font-mono truncate max-w-44 cursor-pointer"
                     :class="
                         bi === flameBreadcrumb.length - 1
-                            ? 'text-base-content/90'
-                            : 'text-base-content/50 hover:text-base-content'
+                            ? 'text-base-content font-semibold'
+                            : 'text-base-content/55 hover:text-base-content'
                     "
                     @click="zoomFlame(node.id)"
                 >
@@ -170,24 +193,25 @@ const resetFlameZoom = () => {
                 </button>
             </template>
             <button
-                class="btn btn-ghost btn-xs gap-1 ml-auto shrink-0"
+                type="button"
+                class="inline-flex items-center gap-1 h-5 px-2 rounded text-ld-2xs font-medium text-base-content/65 hover:text-base-content hover:bg-base-content/10 ml-auto shrink-0 cursor-pointer transition-colors"
                 @click="resetFlameZoom"
             >
-                <XMarkIcon class="w-3" />
+                <XMarkIcon class="size-3" />
                 {{ $t('profiler.reset_zoom') }}
             </button>
         </div>
 
-        <!-- Time ruler (scaled to the focus window) -->
+        <!-- Time ruler -->
         <div
             v-if="flameNodes.length > 0"
-            class="shrink-0 relative h-6 border-b border-base-content/10 px-3 bg-base-100"
+            class="shrink-0 relative h-7 border-b border-base-content/10 px-3 bg-base-200/25 select-none"
         >
             <div class="relative h-full">
                 <div
                     v-for="m in flameMarkers"
                     :key="m"
-                    class="absolute text-[9px] text-base-content/40 -translate-x-1/2 top-1/2 -translate-y-1/2"
+                    class="absolute font-mono text-[0.59375rem] text-base-content/40 -translate-x-1/2 top-1/2 -translate-y-1/2 tabular-nums"
                     :style="{ left: `${(m / (flameFocusDuration || 1)) * 100}%` }"
                 >
                     {{ m }}ms
@@ -196,23 +220,31 @@ const resetFlameZoom = () => {
         </div>
 
         <!-- Stacked rows -->
-        <div class="flex-1 overflow-auto min-h-0 px-3 py-2">
+        <div class="flex-1 overflow-auto min-h-0 px-3 py-2.5">
             <div
                 v-if="flameNodes.length > 0"
-                class="flex flex-col gap-px"
+                class="flex flex-col gap-0.5"
             >
                 <div
                     v-for="(row, depth) in flameRows"
                     :key="depth"
-                    class="relative h-5 w-full"
+                    class="relative h-5.5 w-full"
                 >
                     <div
                         v-for="n in row"
                         :key="n.entry.id"
-                        class="absolute h-full rounded-sm flex items-center px-1 overflow-hidden cursor-pointer text-[10px] leading-none text-black/80 hover:brightness-110 transition-all"
-                        :class="entryBarColor(n.entry)"
+                        class="absolute h-full rounded-ld-xs flex items-center px-1.5 overflow-hidden cursor-pointer font-mono text-ld-2xs leading-none transition-all select-none"
+                        :class="[
+                            entryBarColor(n.entry),
+                            isNeutralBar(n.entry)
+                                ? 'text-base-content/80'
+                                : 'text-white font-medium [text-shadow:0_1px_1px_rgba(0,0,0,0.38)]',
+                            selectedId === n.entry.id ? 'ring-2 ring-base-content z-10' : '',
+                            searchQuery && !n.matched ? 'opacity-25' : ''
+                        ]"
                         :style="{ left: `${n.left}%`, width: `${n.width}%` }"
-                        @click="zoomFlame(n.entry.id)"
+                        @click="onNodeClick(n.entry)"
+                        @dblclick.stop="zoomFlame(n.entry.id)"
                         @mousemove="onHover($event, n)"
                         @mouseleave="hovered = null"
                     >
@@ -222,7 +254,7 @@ const resetFlameZoom = () => {
             </div>
             <div
                 v-else
-                class="h-full flex items-center justify-center text-xs text-base-content/40"
+                class="h-full flex items-center justify-center text-xs text-base-content/45"
             >
                 {{ $t('profiler.no_call_stack_to_display') }}
             </div>
@@ -232,28 +264,29 @@ const resetFlameZoom = () => {
         <Teleport to="body">
             <div
                 v-if="hovered"
-                class="fixed z-[60] pointer-events-none rounded-lg border border-base-content/10 bg-base-100 shadow-lg px-2.5 py-2 text-[11px] leading-relaxed max-w-xs"
+                class="fixed z-[60] pointer-events-none rounded-lg border border-base-content/15 bg-base-300 shadow-2xl px-2.5 py-2 text-ld-xs leading-relaxed max-w-xs"
                 :style="{ left: `${hovered.x + 14}px`, top: `${hovered.y + 14}px` }"
             >
-                <div class="flex items-center gap-1.5 font-medium">
+                <div class="flex items-center gap-1.5 font-semibold text-base-content">
                     <span
-                        class="w-2 h-2 rounded-full flex-shrink-0"
+                        class="size-2 rounded-full shrink-0"
                         :class="legendDotColor(hovered.node.entry.type)"
                     ></span>
-                    <span class="truncate">{{ entryLabel(hovered.node.entry) }}</span>
+                    <span class="truncate font-mono">{{ entryLabel(hovered.node.entry) }}</span>
                 </div>
-                <div class="mt-1 grid grid-cols-[auto_1fr] gap-x-2 text-base-content/70 font-mono">
-                    <span class="text-base-content/40">{{ $t('profiler.type') }}</span>
+                <div class="mt-1 grid grid-cols-[auto_1fr] gap-x-2.5 text-base-content/80 font-mono text-ld-2xs">
+                    <span class="text-base-content/45">{{ $t('profiler.type') }}</span>
                     <span>{{ typeLabels[hovered.node.entry.type] || hovered.node.entry.type }}</span>
-                    <span class="text-base-content/40">{{ $t('total') }}</span>
+                    <span class="text-base-content/45">{{ $t('total') }}</span>
                     <span
                         >{{ formatDuration(hovered.node.entry.duration_ms) }} ({{
                             hovered.node.width.toFixed(1)
                         }}%)</span
                     >
-                    <span class="text-base-content/40">{{ $t('profiler.self') }}</span>
+                    <span class="text-base-content/45">{{ $t('profiler.self') }}</span>
                     <span>{{ formatDuration(hovered.node.self) }}</span>
                 </div>
+                <div class="mt-1 text-ld-2xs text-base-content/45">Click to inspect · Double-click to zoom</div>
             </div>
         </Teleport>
     </div>

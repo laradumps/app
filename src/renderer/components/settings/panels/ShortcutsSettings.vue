@@ -2,7 +2,7 @@
 import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
 import hotkeys from 'hotkeys-js';
 import { useI18n } from 'vue-i18n';
-import { useSettingsStore } from '@/store/settings';
+import { useSettingsStore } from '@ui/stores/settings';
 import { useSettingsSave } from '@/composables/useSettingsSave';
 import SettingsRow from '../SettingsRow.vue';
 
@@ -19,24 +19,30 @@ onMounted(() => {
     });
 });
 
-onBeforeUnmount(() => hotkeys.unbind('*'));
+onBeforeUnmount(() => {
+    hotkeys.unbind('*');
+    // The page mounts this panel on every visit: without this each visit adds a listener.
+    window.ipcRenderer.removeListener('app:local-shortcut::list', onShortcutList);
+});
 
 const loadSavedShortcuts = () => {
     window.ipcRenderer.send('local-shortcut:get');
-    window.ipcRenderer.on('app:local-shortcut::list', (_arg, shortcuts) => {
-        shortcuts.forEach((entry) => {
-            if (entry.hasOwnProperty('shortcut')) {
-                const id = entry.shortcut.replace('ds_shortcut_', '');
-                try {
-                    const input = document.getElementById(id) as HTMLInputElement | null;
-                    if (input !== null) {
-                        input.value = entry.keys.beautifyShortcut();
-                    }
-                } catch (err) {
-                    console.log('Error: ', err);
+    window.ipcRenderer.on('app:local-shortcut::list', onShortcutList);
+};
+
+const onShortcutList = (_arg, shortcuts) => {
+    shortcuts.forEach((entry) => {
+        if (entry.hasOwnProperty('shortcut')) {
+            const id = entry.shortcut.replace('ds_shortcut_', '');
+            try {
+                const input = document.getElementById(id) as HTMLInputElement | null;
+                if (input !== null) {
+                    input.value = entry.keys.beautifyShortcut();
                 }
+            } catch (err) {
+                console.log('Error: ', err);
             }
-        });
+        }
     });
 };
 

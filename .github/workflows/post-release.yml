@@ -9,6 +9,7 @@ permissions:
 
 jobs:
     post-release:
+        if: ${{ !github.event.release.prerelease && !contains(github.ref_name, '-') }}
         runs-on: ubuntu-latest
         env:
             GH_TOKEN: ${{ secrets.GH_TOKEN }}
@@ -17,8 +18,6 @@ jobs:
               run: |
                   VERSION="${GITHUB_REF_NAME#v}"
 
-                  # GitHub signs commits made with createCommitOnBranch, so they pass the signed-commit rule.
-                  # Usage (inside a clone): commit_files <owner/repo> <message> <path>...
                   commit_files() {
                       local repo=$1 message=$2; shift 2
                       if git diff --quiet -- "$@"; then echo "No changes in $repo"; return 0; fi
@@ -43,10 +42,72 @@ jobs:
                       FILE="docs/get-started/installation.md"
                       OLD_VERSION=$(grep -oE 'releases/download/v[0-9]+\.[0-9]+\.[0-9]+' "$FILE" | head -1 | grep -oE '[0-9]+\.[0-9]+\.[0-9]+')
 
-                      sed -i "s/v${OLD_VERSION}\/LaraDumps-${OLD_VERSION}-universal\.dmg/v${VERSION}\/LaraDumps-${VERSION}-universal.dmg/g" "$FILE"
+                      sed -i "s/v${OLD_VERSION}\/LaraDumps-${OLD_VERSION}-arm64\.dmg/v${VERSION}\/LaraDumps-${VERSION}-arm64.dmg/g" "$FILE"
+                      sed -i "s/v${OLD_VERSION}\/LaraDumps-${OLD_VERSION}\.dmg/v${VERSION}\/LaraDumps-${VERSION}.dmg/g" "$FILE"
                       sed -i "s/v${OLD_VERSION}\/LaraDumps-${OLD_VERSION}\.AppImage/v${VERSION}\/LaraDumps-${VERSION}.AppImage/g" "$FILE"
                       sed -i "s/LaraDumps-${OLD_VERSION}\.AppImage/LaraDumps-${VERSION}.AppImage/g" "$FILE"
                       sed -i "s/v${OLD_VERSION}\/LaraDumps-Setup-${OLD_VERSION}\.exe/v${VERSION}\/LaraDumps-Setup-${VERSION}.exe/g" "$FILE"
 
                       commit_files laradumps/laradumps-docs "v${VERSION}" "$FILE"
                   )
+
+    lens-assets:
+        if: ${{ !github.event.release.prerelease && !contains(github.ref_name, '-') }}
+        runs-on: ubuntu-latest
+        env:
+            GH_TOKEN: ${{ secrets.GH_TOKEN }}
+        steps:
+            - name: Check out the release tag
+              uses: actions/checkout@v7
+
+            - name: Clone the laradumps branch for this app major
+              id: target
+              run: |
+                  case "${GITHUB_REF_NAME#v}" in
+                      5.*) BRANCH=6.x ;;
+                      *) BRANCH= ;;
+                  esac
+                  if [ -n "$BRANCH" ] && [ -d src/lens ]; then
+                      git clone --branch "$BRANCH" https://github.com/laradumps/laradumps.git ../laradumps
+                  fi
+                  if [ -d ../laradumps/src/Lens ]; then
+                      echo "branch=${BRANCH}" >> $GITHUB_OUTPUT
+                  else
+                      echo "No Lens for ${GITHUB_REF_NAME} on '${BRANCH}'; skipping."
+                  fi
+
+            - name: Install Node.js and npm
+              if: steps.target.outputs.branch
+              uses: actions/setup-node@v7
+              with:
+                  node-version: '22.x'
+
+            - name: Build the Lens into laradumps/resources/lens
+              if: steps.target.outputs.branch
+              run: |
+                  npm install --force
+                  npm run build:lens
+
+            - name: Commit and release laradumps
+              if: steps.target.outputs.branch
+              working-directory: ../laradumps
+              run: |
+                  git add resources/lens
+                  if git diff --cached --quiet; then
+                      echo "Lens bundle unchanged; no laradumps release."
+                      exit 0
+                  fi
+
+                  ADDITIONS=$(git diff --cached --name-only | while IFS= read -r f; do
+                      jq -n --arg p "$f" --arg c "$(base64 < "$f" | tr -d '\n')" '{path: $p, contents: $c}'
+                  done | jq -s .)
+                  SHA=$(jq -n --arg r "laradumps/laradumps" --arg b "${{ steps.target.outputs.branch }}" --arg h "$(git rev-parse HEAD)" --arg m "chore(lens): assets from app ${GITHUB_REF_NAME}" --argjson a "$ADDITIONS" \
+                      '{query: "mutation($i: CreateCommitOnBranchInput!) { createCommitOnBranch(input: $i) { commit { oid } } }",
+                        variables: {i: {branch: {repositoryNameWithOwner: $r, branchName: $b}, expectedHeadOid: $h, message: {headline: $m}, fileChanges: {additions: $a}}}}' \
+                      | gh api graphql --input - --jq .data.createCommitOnBranch.commit.oid)
+
+                  LAST=$(git describe --tags --abbrev=0)
+                  IFS=. read -r MAJOR MINOR PATCH <<< "${LAST#v}"
+                  NEXT="v${MAJOR}.${MINOR}.$((PATCH + 1))"
+                  gh release create "$NEXT" --repo laradumps/laradumps --target "$SHA" \
+                      --title "$NEXT" --notes "Lens assets from app ${GITHUB_REF_NAME}."

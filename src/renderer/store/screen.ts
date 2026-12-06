@@ -1,9 +1,7 @@
 import { defineStore } from 'pinia';
-import { ScreenPayload } from '@/types/Payload';
+import { ScreenPayload } from '@ui/types/Payload';
 
-export type Screen = ScreenPayload & {
-    original_content?: string;
-};
+export type Screen = ScreenPayload;
 
 type State = {
     screen: string;
@@ -48,10 +46,7 @@ export const useScreenStore = defineStore('screen', {
             const exists = this.screens.some((screenPayload) => screenPayload.screen_name === screen.screen_name);
 
             if (!exists) {
-                const screenData: Screen = {
-                    ...screen,
-                    original_content: screen.original_content
-                };
+                const screenData: Screen = { ...screen };
 
                 if (screen.screen_name === 'home') {
                     this.screens.unshift(screenData);
@@ -99,6 +94,25 @@ export const useScreenStore = defineStore('screen', {
 
             const nextIndex = (index + 1) % this.screens.length;
             return this.screens[nextIndex] || null;
+        },
+        reorder(fromName: string, toName: string, position: 'before' | 'after') {
+            if (fromName === toName) return;
+            const fromIndex = this.screens.findIndex((s) => s.screen_name === fromName);
+            const targetIndex = this.screens.findIndex((s) => s.screen_name === toName);
+            if (fromIndex === -1 || targetIndex === -1) return;
+
+            const next = [...this.screens];
+            const [moved] = next.splice(fromIndex, 1);
+            const newTargetIndex = next.findIndex((s) => s.screen_name === toName);
+            const insertAt = position === 'before' ? newTargetIndex : newTargetIndex + 1;
+            next.splice(insertAt, 0, moved);
+            this.screens = next;
+        },
+        setOrder(names: string[]) {
+            const index = new Map(names.map((name, i) => [name, i]));
+            this.screens = [...this.screens].sort(
+                (a, b) => (index.get(a.screen_name) ?? Number.MAX_SAFE_INTEGER) - (index.get(b.screen_name) ?? Number.MAX_SAFE_INTEGER)
+            );
         }
     }
 });

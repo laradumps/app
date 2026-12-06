@@ -7,19 +7,33 @@ import 'tippy.js/themes/light-border.css';
 import 'tippy.js/themes/light.css';
 import XDebugPropertyNode from '@/components/xdebug/XDebugPropertyNode.vue';
 import SvgXDebug from '@/components/svg/SvgXDebug.vue';
-import DumpLink from '@/components/dumps/DumpLink.vue';
+import DumpLink from '@ui/dumps/DumpLink.vue';
 import { useXDebug } from '@/store/xdebug';
+import { useXdebugSetup } from '@/composables/useXdebugSetup';
 import IconContinue from '@/components/Icons/IconContinue.vue';
 import IconStepOver from '@/components/Icons/IconStepOver.vue';
 import IconStepInto from '@/components/Icons/IconStepInto.vue';
 import IconStop from '@/components/Icons/IconStop.vue';
-import SplitPanes from '@/components/split/SplitPanes.vue';
+import SplitPanes from '@ui/components/SplitPanes.vue';
 import { useI18n } from 'vue-i18n';
-import { escapeHtml } from '@/utils/helpers';
+import { escapeHtml } from '@ui/utils/helpers';
 import { encodeBase64, formatValue, parseProperty, quoteArg } from './dbgp';
+import { appPlatform } from '../../../shared/platform';
 
 const xDebugStore = useXDebug();
+const xdebugSetup = useXdebugSetup();
 const i18n = useI18n();
+
+const openSetupWizard = () => {
+    const projectPath = xDebugStore.current.project_path ?? '';
+    void xdebugSetup.checkOrPrompt(
+        projectPath,
+        () => {
+            window.ipcRenderer.send('main:setting-get-xdebug-environments', projectPath);
+        },
+        true
+    );
+};
 
 const root = ref(null);
 const error = ref('');
@@ -31,7 +45,8 @@ const currentLine = ref(0);
 const currentFileName = ref('');
 const running = ref(false);
 const breakpoints = ref([]);
-const modal = ref({ title: '', tree: [], error: '' });
+const inspectorTab = ref('variables');
+const evalHistory = ref([]);
 
 const paused = computed(() => currentFileName.value !== '');
 
@@ -146,7 +161,7 @@ const showFile = async (filename, line) => {
     currentLine.value = line;
 
     try {
-        const path = toLocal(filename).replace(process.platform === 'win32' ? 'file:///' : 'file://', '');
+        const path = toLocal(filename).replace(appPlatform === 'win32' ? 'file:///' : 'file://', '');
         lines.value = (await window.ipcRenderer.invoke('read-file', path)).split('\n');
     } catch (e) {
         error.value = e.message;
@@ -164,25 +179,45 @@ const handleStop = () => {
 };
 
 const showProperty = async (title, name, args) => {
-    modal.value = { title, tree: [], error: '' };
-    modal_property_get.showModal();
+    inspectorTab.value = 'evaluate';
+    const entry = { id: Date.now() + Math.random(), title, tree: [], error: '', loading: true };
+    evalHistory.value = [entry, ...evalHistory.value].slice(0, 20);
 
     const response = await command(name, args);
     const property = response.getElementsByTagName('property')[0];
 
+    entry.loading = false;
     if (!property) {
-        modal.value.error = response.getElementsByTagName('error')[0]?.textContent ?? '';
+        entry.error = response.getElementsByTagName('error')[0]?.textContent ?? 'Evaluation failed';
+        evalHistory.value = [...evalHistory.value];
         return;
     }
 
     const node = parseProperty(property);
-    modal.value.tree = node.children.length ? node.children : [node];
+    entry.tree = node.children.length ? node.children : [node];
+    evalHistory.value = [...evalHistory.value];
 };
 
 const inspect = (name) => showProperty(name, 'property_get', `-n ${quoteArg(name)} -m 0`);
 
 const evaluateExpression = () => {
-    if (evaluate.value) showProperty(evaluate.value, 'eval', `-- ${encodeBase64(evaluate.value)}`);
+    const expr = evaluate.value.trim();
+    if (expr) showProperty(expr, 'eval', `-- ${encodeBase64(expr)}`);
+};
+
+const removeBreakpointItem = (bp) => {
+    const index = breakpoints.value.findIndex((item) => breakpointKey(item) === breakpointKey(bp));
+    if (index === -1) return;
+    const [removed] = breakpoints.value.splice(index, 1);
+    if (!removed.manual) hiddenIdeBreakpoints.add(breakpointKey(removed));
+};
+
+const shortBreakpointLabel = (bp) => {
+    const cleaned = String(bp.url ?? '')
+        .replace(/^file:\/\//, '')
+        .replace(xDebugStore.current.project_path ?? '', '')
+        .replace(/^[\\/]+/, '');
+    return `${cleaned || bp.url}:${bp.line}`;
 };
 
 const toggleVariable = (name) => {
@@ -340,122 +375,146 @@ onBeforeUnmount(() => {
 <template>
     <div
         ref="root"
-        class="absolute inset-0 flex flex-col"
+        class="absolute inset-0 flex flex-col bg-base-100"
     >
         <div class="flex min-h-0 flex-1 flex-col">
+            <!-- Xdebug Toolbar (40px, aligned with Queries & Logs) -->
             <div
-                class="xdebug-controls flex shrink-0 items-center gap-3 border-b border-base-content/10 px-3 py-1.5 text-xs"
+                class="xdebug-controls @container flex h-10 shrink-0 items-center gap-2.5 border-b border-base-content/10 px-3.5 text-xs"
             >
-                <div class="flex items-center gap-0.5 rounded-lg border border-base-content/10 bg-base-content/5 p-0.5">
+                <div
+                    class="inline-flex h-7 items-stretch rounded-md border border-base-content/15 bg-base-content/[0.03] overflow-hidden"
+                >
                     <button
+                        type="button"
                         class="xdebug-btn"
                         @click="resume('run')"
                         :disabled="!paused || running"
                         data-tippy-content="Continue (F5)"
                     >
-                        <IconContinue class="w-4" />
-                        <span class="xdebug-btn-label">Continue</span>
+                        <IconContinue class="size-3.5 text-success" />
+                        <span class="xdebug-btn-label @max-3xl:hidden">Continue</span>
+                        <kbd class="xdebug-kbd @max-3xl:hidden">F5</kbd>
                     </button>
 
                     <button
-                        class="xdebug-btn"
+                        type="button"
+                        class="xdebug-btn border-l border-base-content/12"
                         @click="resume('step_over')"
                         :disabled="!paused || running"
                         data-tippy-content="Step Over (F8)"
                     >
-                        <IconStepOver class="w-4 text-info" />
-                        <span class="xdebug-btn-label">Step over</span>
+                        <IconStepOver class="size-3.5 text-info" />
+                        <span class="xdebug-btn-label @max-3xl:hidden">Step over</span>
+                        <kbd class="xdebug-kbd @max-3xl:hidden">F8</kbd>
                     </button>
 
                     <button
-                        class="xdebug-btn"
+                        type="button"
+                        class="xdebug-btn border-l border-base-content/12"
                         @click="resume('step_into')"
                         :disabled="!paused || running"
                         data-tippy-content="Step Into (F7)"
                     >
-                        <IconStepInto class="w-4 text-warning" />
-                        <span class="xdebug-btn-label">Step into</span>
+                        <IconStepInto class="size-3.5 text-warning" />
+                        <span class="xdebug-btn-label @max-3xl:hidden">Step into</span>
+                        <kbd class="xdebug-kbd @max-3xl:hidden">F7</kbd>
                     </button>
 
-                    <span class="mx-0.5 h-4 w-px bg-base-content/10"></span>
-
                     <button
-                        class="xdebug-btn"
+                        type="button"
+                        class="xdebug-btn border-l border-base-content/12"
                         @click="stop"
                         :disabled="!paused || running"
                         data-tippy-content="Stop (F2)"
                     >
-                        <IconStop class="w-4 text-error" />
-                        <span class="xdebug-btn-label">Stop</span>
+                        <IconStop class="size-3.5 text-error" />
+                        <span class="xdebug-btn-label @max-3xl:hidden">Stop</span>
+                        <kbd class="xdebug-kbd @max-3xl:hidden">F2</kbd>
                     </button>
                 </div>
 
                 <div
-                    class="flex min-w-0 items-center gap-2 text-base-content/70"
+                    class="inline-flex h-6 min-w-0 items-center gap-1.5 rounded-full border px-2.5 font-mono text-ld-xs"
+                    :class="
+                        running
+                            ? 'border-info/30 bg-info/12 text-info'
+                            : paused
+                              ? 'border-warning/30 bg-warning/12 text-warning'
+                              : 'border-success/25 bg-success/10 text-success'
+                    "
                     :title="`${xDebugStore.current.client_host}:${xDebugStore.current.client_port}`"
                 >
                     <span
-                        class="size-2 shrink-0 rounded-full"
+                        class="size-1.5 shrink-0 rounded-full"
                         :class="running ? 'bg-info animate-pulse' : paused ? 'bg-warning' : 'bg-success animate-pulse'"
                     ></span>
-                    <span class="truncate">{{ statusLabel }}</span>
+                    <span class="truncate">{{
+                        paused ? `Paused · ${relativeFileName.split(/[\\/]/).pop()}:${currentLine}` : statusLabel
+                    }}</span>
                 </div>
 
-                <button
-                    class="btn btn-ghost btn-xs ml-auto font-normal text-base-content/70"
-                    @click="disconnect"
-                >
-                    Disconnect
-                </button>
+                <div class="ml-auto flex shrink-0 items-center gap-1.5">
+                    <button
+                        type="button"
+                        class="inline-flex h-7 shrink-0 items-center whitespace-nowrap rounded-md border border-base-content/15 bg-base-content/[0.03] px-2.5 text-ld-xs font-medium text-base-content/70 hover:bg-base-content/[0.07] hover:text-base-content cursor-pointer transition-colors"
+                        @click="openSetupWizard"
+                    >
+                        Setup Wizard
+                    </button>
+                    <button
+                        type="button"
+                        class="inline-flex h-7 shrink-0 items-center whitespace-nowrap rounded-md border border-base-content/15 bg-base-content/[0.03] px-2.5 text-ld-xs font-medium text-base-content/70 hover:border-error/35 hover:bg-error/10 hover:text-error cursor-pointer transition-colors"
+                        @click="disconnect"
+                    >
+                        Disconnect
+                    </button>
+                </div>
             </div>
 
             <div class="flex min-h-0 flex-1 flex-col text-xs">
-                <input
-                    type="text"
-                    v-show="paused"
-                    @keydown.enter="evaluateExpression"
-                    v-model="evaluate"
-                    placeholder="Evaluate expression (Enter)"
-                    class="input shrink-0 placeholder-opacity-75 text-xs tracking-wider border-base-content/10 rounded-none input-sm w-full"
-                />
-
+                <!-- Waiting / Listening state -->
                 <div
                     v-if="!paused"
                     class="flex min-h-0 flex-1 overflow-auto px-4 py-6"
                 >
-                    <div class="m-auto flex w-full max-w-md select-none flex-col items-center gap-6 text-sm">
-                        <div class="flex flex-col items-center gap-2">
+                    <div class="m-auto flex w-full max-w-md select-none flex-col items-center gap-5 text-sm">
+                        <div class="flex flex-col items-center gap-2 text-center">
                             <SvgXDebug />
+                            <div class="text-ld-lg font-semibold text-base-content">Waiting for Xdebug connection</div>
                             <span class="text-xs text-base-content/50">
                                 <span
-                                    class="link"
+                                    class="text-info hover:underline cursor-pointer"
                                     @click="openXDebugLink"
                                     >xdebug.org</span
                                 >
-                                · unofficial feature
+                                · listening on
+                                <code class="rounded bg-base-content/8 px-1.5 py-px font-mono text-ld-xs text-base-content/80"
+                                    >{{ xDebugStore.current.client_host }}:{{ xDebugStore.current.client_port }}</code
+                                >
                             </span>
                         </div>
 
                         <ol
-                            class="w-full space-y-4 rounded-lg border border-base-content/10 bg-base-content/5 p-5 leading-relaxed text-base-content/70"
+                            class="w-full space-y-3.5 rounded-lg border border-base-content/10 bg-base-200/80 p-4 text-ld-md leading-relaxed text-base-content/70"
                         >
                             <li class="flex gap-3">
                                 <span
-                                    class="flex size-5 shrink-0 items-center justify-center rounded-full bg-base-content/10 text-xs font-semibold text-base-content"
+                                    class="flex size-5 shrink-0 items-center justify-center rounded-full bg-base-content/10 font-mono text-ld-xs font-semibold text-base-content"
                                     >1</span
                                 >
                                 <div class="space-y-1">
-                                    <p class="font-medium text-base-content">Pause your code</p>
+                                    <p class="font-semibold text-base-content">Pause your code</p>
                                     <p>
                                         {{ i18n.t('doc.add') }}
                                         <code
-                                            class="rounded bg-base-content/10 px-1 font-mono text-xs text-base-content"
+                                            class="rounded border border-base-content/10 bg-base-content/[0.05] px-1.5 py-px font-mono text-ld-xs text-base-content"
                                             >xdebug_break()</code
                                         >
                                         {{ i18n.t('doc.in_any_line_of_code') }}, or set a breakpoint in PhpStorm (read
                                         from
                                         <code
-                                            class="rounded bg-base-content/10 px-1 font-mono text-xs text-base-content"
+                                            class="rounded border border-base-content/10 bg-base-content/[0.05] px-1.5 py-px font-mono text-ld-xs text-base-content"
                                             >.idea/workspace.xml</code
                                         >).
                                     </p>
@@ -463,66 +522,93 @@ onBeforeUnmount(() => {
                             </li>
                             <li class="flex gap-3">
                                 <span
-                                    class="flex size-5 shrink-0 items-center justify-center rounded-full bg-base-content/10 text-xs font-semibold text-base-content"
+                                    class="flex size-5 shrink-0 items-center justify-center rounded-full bg-base-content/10 font-mono text-ld-xs font-semibold text-base-content"
                                     >2</span
                                 >
                                 <div class="space-y-1">
-                                    <p class="font-medium text-base-content">Start the request with Xdebug</p>
+                                    <p class="font-semibold text-base-content">Start the request with Xdebug</p>
                                     <p>
                                         Append
                                         <code
-                                            class="rounded bg-base-content/10 px-1 font-mono text-xs text-base-content"
+                                            class="rounded border border-base-content/10 bg-base-content/[0.05] px-1.5 py-px font-mono text-ld-xs text-base-content"
                                             >?XDEBUG_TRIGGER=1</code
                                         >
-                                        to the URL, or set
-                                        <code
-                                            class="rounded bg-base-content/10 px-1 font-mono text-xs text-base-content"
-                                            >xdebug.start_with_request=yes</code
-                                        >.
+                                        to the URL, or click Debug in the JetBrains browser extension.
                                     </p>
                                 </div>
                             </li>
                         </ol>
 
-                        <div class="flex flex-col items-center gap-2 text-xs text-base-content/60">
-                            <div class="flex flex-wrap justify-center gap-x-4 gap-y-2">
-                                <span><kbd class="kbd kbd-xs">F5</kbd> Continue</span>
-                                <span><kbd class="kbd kbd-xs">F8</kbd> Step over</span>
-                                <span><kbd class="kbd kbd-xs">F7</kbd> Step into</span>
-                                <span><kbd class="kbd kbd-xs">F2</kbd> Stop</span>
+                        <div class="flex flex-col items-center gap-2 text-ld-xs text-base-content/55">
+                            <div class="flex flex-wrap justify-center gap-x-3.5 gap-y-1.5">
+                                <span
+                                    ><kbd
+                                        class="mr-1 rounded border border-base-content/15 bg-base-200 px-1.5 py-0.5 font-mono text-ld-2xs text-base-content"
+                                        >F5</kbd
+                                    >Continue</span
+                                >
+                                <span
+                                    ><kbd
+                                        class="mr-1 rounded border border-base-content/15 bg-base-200 px-1.5 py-0.5 font-mono text-ld-2xs text-base-content"
+                                        >F8</kbd
+                                    >Step over</span
+                                >
+                                <span
+                                    ><kbd
+                                        class="mr-1 rounded border border-base-content/15 bg-base-200 px-1.5 py-0.5 font-mono text-ld-2xs text-base-content"
+                                        >F7</kbd
+                                    >Step into</span
+                                >
+                                <span
+                                    ><kbd
+                                        class="mr-1 rounded border border-base-content/15 bg-base-200 px-1.5 py-0.5 font-mono text-ld-2xs text-base-content"
+                                        >F2</kbd
+                                    >Stop</span
+                                >
                             </div>
-                            <span class="text-base-content/50">Click a line number to toggle a breakpoint.</span>
+                            <span class="text-base-content/40">Click a line number to toggle a breakpoint.</span>
                         </div>
                     </div>
                 </div>
 
+                <!-- Active Debugging Split Pane -->
                 <div
                     v-else
                     class="xdebug flex min-h-0 w-full flex-1"
                 >
                     <SplitPanes
                         orientation="vertical"
-                        :initial-split="60"
+                        :initial-split="58"
                     >
                         <template #pane-a>
                             <div
-                                class="flex h-8 shrink-0 items-center border-x border-b border-base-content/10 px-3 text-base-content/70"
+                                class="flex h-[2.125rem] shrink-0 items-center justify-between gap-2 border-b border-base-content/10 bg-base-200/45 px-3 text-ld-xs text-base-content/70"
                                 :title="`${currentFileName}:${currentLine}`"
                             >
-                                <span class="truncate">{{ relativeFileName }}</span>
-                                <span class="shrink-0 text-base-content/40">:{{ currentLine }}</span>
+                                <span class="truncate font-mono text-base-content/90"
+                                    >{{ relativeFileName }}<span class="text-base-content/40">:{{ currentLine }}</span></span
+                                >
+                                <span class="hidden sm:inline shrink-0 text-ld-xs text-base-content/40"
+                                    >Click line # for breakpoint · Click $var to evaluate</span
+                                >
                             </div>
 
-                            <div
-                                class="pane-code-container min-h-0 flex-1 border-x border-base-content/10 overflow-auto"
-                            >
+                            <div class="pane-code-container min-h-0 flex-1 overflow-auto py-1.5">
                                 <div
                                     v-for="(html, index) in highlightedLines"
                                     :key="`${index}-${currentFileName}`"
-                                    class="flex text-sm font-normal items-center hover:!bg-red-500/10 px-3 group/line"
-                                    :class="{ 'bg-red-500/20': index + 1 === currentLine }"
+                                    class="flex items-center px-2 font-mono text-ld-md leading-[1.65] hover:bg-base-content/[0.04] group/line"
+                                    :class="{
+                                        'bg-warning/14 shadow-[inset_2px_0_0_var(--color-warning)]':
+                                            index + 1 === currentLine
+                                    }"
                                     :id="index + 1 === currentLine ? 'trace-line' : null"
                                 >
+                                    <span
+                                        class="w-3 shrink-0 text-ld-2xs text-warning select-none"
+                                        aria-hidden="true"
+                                        >{{ index + 1 === currentLine ? '▶' : '' }}</span
+                                    >
                                     <DumpLink
                                         class="flex font-normal h-full text-xs cursor-pointer"
                                         :label="String(index + 1)"
@@ -541,7 +627,7 @@ onBeforeUnmount(() => {
                                     />
 
                                     <span
-                                        class="language-php tracking-wide whitespace-pre hljs h-full"
+                                        class="language-php whitespace-pre hljs h-full"
                                         v-html="withVariables(html)"
                                         @click="handleCodeClick"
                                         @mouseup="handleSelectText"
@@ -552,13 +638,58 @@ onBeforeUnmount(() => {
 
                         <template #pane-b>
                             <div
-                                class="flex h-8 shrink-0 items-center gap-1.5 border-b border-base-content/10 px-3 text-base-content/70"
+                                class="flex h-[2.125rem] shrink-0 items-center gap-1 border-b border-base-content/10 bg-base-200/45 px-2.5"
                             >
-                                Variables
-                                <span class="text-base-content/40">{{ variables.length }}</span>
+                                <button
+                                    type="button"
+                                    class="inline-flex items-center gap-1.5 rounded-ld-sm border px-2 py-0.5 text-ld-xs font-medium cursor-pointer transition-colors"
+                                    :class="
+                                        inspectorTab === 'variables'
+                                            ? 'border-base-content/15 bg-base-content/10 text-base-content'
+                                            : 'border-transparent text-base-content/55 hover:bg-base-content/[0.05] hover:text-base-content'
+                                    "
+                                    @click="inspectorTab = 'variables'"
+                                >
+                                    <span>Variables</span>
+                                    <span class="font-mono text-ld-2xs opacity-65">{{ variables.length }}</span>
+                                </button>
+                                <button
+                                    type="button"
+                                    class="inline-flex items-center gap-1.5 rounded-ld-sm border px-2 py-0.5 text-ld-xs font-medium cursor-pointer transition-colors"
+                                    :class="
+                                        inspectorTab === 'evaluate'
+                                            ? 'border-base-content/15 bg-base-content/10 text-base-content'
+                                            : 'border-transparent text-base-content/55 hover:bg-base-content/[0.05] hover:text-base-content'
+                                    "
+                                    @click="inspectorTab = 'evaluate'"
+                                >
+                                    <span>Evaluate</span>
+                                    <span
+                                        v-if="evalHistory.length"
+                                        class="font-mono text-ld-2xs opacity-65"
+                                        >{{ evalHistory.length }}</span
+                                    >
+                                </button>
+                                <button
+                                    type="button"
+                                    class="inline-flex items-center gap-1.5 rounded-ld-sm border px-2 py-0.5 text-ld-xs font-medium cursor-pointer transition-colors"
+                                    :class="
+                                        inspectorTab === 'breakpoints'
+                                            ? 'border-base-content/15 bg-base-content/10 text-base-content'
+                                            : 'border-transparent text-base-content/55 hover:bg-base-content/[0.05] hover:text-base-content'
+                                    "
+                                    @click="inspectorTab = 'breakpoints'"
+                                >
+                                    <span>Breakpoints</span>
+                                    <span class="font-mono text-ld-2xs opacity-65">{{ breakpoints.length }}</span>
+                                </button>
                             </div>
 
-                            <div class="xdebug-variables min-h-0 flex-1 overflow-auto text-sm">
+                            <!-- Variables Tab -->
+                            <div
+                                v-if="inspectorTab === 'variables'"
+                                class="xdebug-variables min-h-0 flex-1 overflow-auto p-2 font-mono text-xs"
+                            >
                                 <div
                                     v-for="property in variables"
                                     :key="property.name"
@@ -567,34 +698,132 @@ onBeforeUnmount(() => {
                                         :class="{
                                             'cursor-pointer': property.numchildren > 0,
                                             'flex-wrap': !property.numchildren,
-                                            'bg-gray-800 !border-[#d19a66]': openVariables[property.name]
+                                            'bg-base-content/[0.05] border-l-warning': openVariables[property.name]
                                         }"
-                                        class="flex border-l-4 border-transparent hover:bg-gray-700 items-center px-1 py-2 pl-3"
+                                        class="flex items-center gap-1.5 rounded-md border-l-2 border-transparent px-2 py-1.5 hover:bg-base-content/[0.04] transition-colors"
                                         @click="property.numchildren > 0 && toggleVariable(property.name)"
                                     >
+                                        <span class="w-3 text-center text-ld-2xs text-base-content/40 select-none">{{
+                                            property.numchildren > 0 ? (openVariables[property.name] ? '▾' : '▸') : ''
+                                        }}</span>
                                         <span
-                                            :class="{ 'opacity-60 line-through': property.type === 'uninitialized' }"
-                                            class="variable-name mr-2"
+                                            :class="{ 'opacity-50 line-through': property.type === 'uninitialized' }"
+                                            class="variable-name"
                                             >{{ property.name }}</span
                                         >
-                                        <span class="classname">
-                                            <span class="truncate">{{
-                                                ' {' + (property.classname ?? property.type) + '}'
-                                            }}</span>
-                                            <span v-if="formatValue(property) !== null">
-                                                =
-                                                <span class="text-secondary">{{ formatValue(property) }}</span>
-                                            </span>
+                                        <span class="min-w-0 truncate text-ld-xs text-base-content/45">
+                                            {{ '{' + (property.classname ?? property.type) + '}' }}
+                                        </span>
+                                        <span
+                                            v-if="formatValue(property) !== null"
+                                            class="truncate"
+                                        >
+                                            <span class="text-base-content/35">= </span>
+                                            <span class="text-success">{{ formatValue(property) }}</span>
                                         </span>
                                     </div>
 
-                                    <div v-if="openVariables[property.name]">
+                                    <div
+                                        v-if="openVariables[property.name]"
+                                        class="ml-4 border-l border-base-content/10 pl-2"
+                                    >
                                         <XDebugPropertyNode
                                             v-for="child in property.children"
                                             :key="child.fullname"
                                             :property="child"
                                         />
                                     </div>
+                                </div>
+                            </div>
+
+                            <!-- Inline Evaluate Tab (no blocking modal!) -->
+                            <div
+                                v-else-if="inspectorTab === 'evaluate'"
+                                class="min-h-0 flex-1 overflow-auto p-2.5 flex flex-col gap-2"
+                            >
+                                <div class="flex items-center gap-1.5">
+                                    <input
+                                        type="text"
+                                        v-model="evaluate"
+                                        @keydown.enter="evaluateExpression"
+                                        placeholder="Evaluate PHP expression (Enter)"
+                                        class="flex-1 min-w-0 h-7 px-2.5 rounded-md border border-base-content/15 bg-base-200 font-mono text-xs text-base-content outline-none focus:border-primary"
+                                    />
+                                    <button
+                                        type="button"
+                                        class="h-7 px-2.5 rounded-md border border-primary/35 bg-primary/12 text-ld-xs font-medium text-primary hover:bg-primary/20 cursor-pointer transition-colors"
+                                        :disabled="!evaluate.trim()"
+                                        @click="evaluateExpression"
+                                    >
+                                        Run
+                                    </button>
+                                </div>
+
+                                <div
+                                    v-if="evalHistory.length === 0"
+                                    class="py-6 text-center text-ld-xs text-base-content/45"
+                                >
+                                    Type an expression above or click any <span class="font-mono text-info">$variable</span> in the code.
+                                </div>
+
+                                <div
+                                    v-for="item in evalHistory"
+                                    :key="item.id"
+                                    class="rounded-lg border border-base-content/10 bg-base-200/75 p-2.5 font-mono text-ld-xs"
+                                >
+                                    <div class="mb-1 text-base-content/55">› {{ item.title }}</div>
+                                    <div
+                                        v-if="item.loading"
+                                        class="text-base-content/40"
+                                    >
+                                        Evaluating…
+                                    </div>
+                                    <div
+                                        v-else-if="item.error"
+                                        class="text-error break-all"
+                                    >
+                                        {{ item.error }}
+                                    </div>
+                                    <div
+                                        v-else
+                                        class="overflow-x-auto"
+                                    >
+                                        <XDebugPropertyNode
+                                            v-for="property in item.tree"
+                                            :key="property.fullname ?? property.name"
+                                            :property="property"
+                                        />
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Breakpoints Tab -->
+                            <div
+                                v-else
+                                class="min-h-0 flex-1 overflow-auto p-2.5 space-y-1 font-mono text-ld-xs"
+                            >
+                                <div
+                                    v-if="breakpoints.length === 0"
+                                    class="py-6 text-center font-sans text-base-content/45"
+                                >
+                                    No breakpoints set. Click a line number in the code to add one.
+                                </div>
+                                <div
+                                    v-for="bp in breakpoints"
+                                    :key="breakpointKey(bp)"
+                                    class="flex items-center justify-between gap-2 rounded-md border border-base-content/8 bg-base-200/60 px-2.5 py-1.5"
+                                >
+                                    <span class="flex items-center gap-2 min-w-0">
+                                        <span class="size-2 rounded-full bg-error shrink-0"></span>
+                                        <span class="truncate text-base-content/85">{{ shortBreakpointLabel(bp) }}</span>
+                                    </span>
+                                    <button
+                                        type="button"
+                                        class="shrink-0 rounded border border-base-content/12 px-1.5 py-0.5 font-sans text-ld-2xs text-base-content/60 hover:border-error/35 hover:bg-error/10 hover:text-error cursor-pointer transition-colors"
+                                        @click="removeBreakpointItem(bp)"
+                                    >
+                                        Remove
+                                    </button>
                                 </div>
                             </div>
                         </template>
@@ -604,53 +833,23 @@ onBeforeUnmount(() => {
         </div>
 
         <dialog
-            id="modal_property_get"
-            class="modal modal-middle"
-        >
-            <div class="modal-box !rounded-md w-9/12 max-w-4xl space-y-3">
-                <div class="flex gap-3 text-sm select-none">
-                    <span class="variable-name text-base">{{ modal.title }}</span>
-                </div>
-
-                <p
-                    v-if="modal.error"
-                    class="text-error text-xs"
-                >
-                    {{ modal.error }}
-                </p>
-
-                <div class="w-full text-xs overflow-auto -mt-1">
-                    <XDebugPropertyNode
-                        v-for="property in modal.tree"
-                        :key="property.fullname ?? property.name"
-                        :property="property"
-                    />
-                </div>
-            </div>
-            <form
-                method="dialog"
-                class="modal-backdrop"
-            >
-                <button>close</button>
-            </form>
-        </dialog>
-
-        <dialog
             id="modal_error"
             class="modal modal-middle"
         >
-            <div class="modal-box !rounded-md text-sm w-9/12 max-w-4xl space-y-3">
-                <h3 class="text-error">Error</h3>
-                <div class="w-full overflow-auto -mt-1 break-all">
+            <div class="modal-box rounded-lg! border border-base-content/15 bg-base-200 text-sm w-9/12 max-w-2xl space-y-3">
+                <h3 class="font-semibold text-error">Error</h3>
+                <div class="w-full overflow-auto font-mono text-xs break-all text-base-content/85">
                     {{ error }}
                 </div>
 
-                <span class="alert alert-warning">Did you select the right project?</span>
+                <div class="rounded-md border border-warning/30 bg-warning/10 px-3 py-2 text-xs text-warning">
+                    Did you select the right project?
+                </div>
 
                 <div class="modal-action">
                     <form method="dialog">
                         <button
-                            class="btn"
+                            class="btn btn-sm"
                             @click="disconnect"
                         >
                             Close
@@ -666,45 +865,43 @@ onBeforeUnmount(() => {
 @reference "./../../styles.css";
 
 .variable-name {
-    @apply text-[#61aeee];
+    @apply text-info font-medium;
 }
 
 .xdebug-btn {
-    @apply inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md px-2 py-1 text-base-content/80 transition-colors;
+    @apply inline-flex items-center justify-center gap-1.5 whitespace-nowrap px-2.5 text-ld-xs font-medium text-base-content/80 transition-colors cursor-pointer;
 }
 
-@media (max-width: 560px) {
-    .xdebug-btn-label {
-        display: none;
-    }
+.xdebug-kbd {
+    @apply font-mono text-ld-2xs text-base-content/40;
 }
 
 .xdebug-btn:hover:not(:disabled) {
-    @apply bg-base-content/10;
+    @apply bg-base-content/[0.06] text-base-content;
 }
 
 .xdebug-btn:disabled {
-    @apply cursor-not-allowed opacity-40;
+    @apply cursor-not-allowed opacity-35;
 }
 
-/* Opaque tooltip theme so glass/vibrancy does not bleed through and wash out the text */
+/* Theme-aware opaque tooltip */
 .tippy-box[data-theme~='ld'] {
-    background-color: #1a1f29;
-    color: #e5e7eb;
-    border: 1px solid rgba(255, 255, 255, 0.12);
+    background-color: var(--color-base-300);
+    color: var(--color-base-content);
+    border: 1px solid color-mix(in oklab, var(--color-base-content) 14%, transparent);
     border-radius: 6px;
     font-size: 11px;
     line-height: 1.4;
     padding: 1px 3px;
-    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55);
+    box-shadow: 0 8px 24px rgb(0 0 0 / 0.35);
     word-break: break-all;
 }
 
 .tippy-box[data-theme~='ld'] > .tippy-arrow {
-    color: #1a1f29;
+    color: var(--color-base-300);
 }
 
 .tippy-box[data-theme~='ld'] > .tippy-svg-arrow {
-    fill: #1a1f29;
+    fill: var(--color-base-300);
 }
 </style>

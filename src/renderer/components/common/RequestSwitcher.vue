@@ -2,22 +2,29 @@
 import { computed, nextTick, onMounted, onUnmounted, ref, useId, watch } from 'vue';
 import dayjs from 'dayjs';
 import relativeTime from 'dayjs/plugin/relativeTime';
-import { ChevronLeftIcon, ChevronRightIcon } from '@heroicons/vue/20/solid';
-import { MagnifyingGlassIcon } from '@heroicons/vue/24/outline';
-import { formatDuration, httpMethodColor } from '@/components/laravel/profile/profileHelpers';
+import { ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon } from '@heroicons/vue/20/solid';
+import { formatDuration, httpMethodText } from '@/components/laravel/profile/profileHelpers';
 
 dayjs.extend(relativeTime);
 
 type Item = {
     id: string;
     method: string | null;
+    /** job, xhr, livewire or inertia; empty for a page load. */
+    kind?: string;
+    /** Jobs sit under the request that queued them. */
+    depth?: number;
     label: string;
     date: string | dayjs.Dayjs | null;
     count: number;
     duration: number;
 };
 
-const props = defineProps<{ items: Item[]; countLabel: string }>();
+const props = defineProps<{ items: Item[]; countKey: string; variant?: 'default' | 'pill' }>();
+const methodClass = (method?: string | null) =>
+    ({ GET: 'text-info', POST: 'text-success', PUT: 'text-warning', PATCH: 'text-warning', DELETE: 'text-error' })[
+        String(method ?? '').toUpperCase()
+    ] ?? 'text-secondary';
 const selected = defineModel<string | null>();
 
 const uid = useId();
@@ -43,9 +50,6 @@ const filtered = computed(() => {
 watch(search, () => (active.value = 0));
 
 const isSlow = (ms: number) => ms >= 100;
-
-const columns =
-    'grid grid-cols-[3.5rem_minmax(0,1fr)_auto_3.5rem_4.5rem] @lg:grid-cols-[2rem_3.5rem_minmax(0,1fr)_auto_4rem_3.5rem_4.5rem] gap-2';
 
 const step = (delta: number) => {
     const target = props.items[position.value + delta];
@@ -99,58 +103,93 @@ onUnmounted(() => document.removeEventListener('click', onDocumentClick));
 <template>
     <div
         ref="rootRef"
-        class="flex items-center min-w-0 -ml-1.5"
+        class="flex items-center min-w-0"
+        :class="{ '-ml-1.5': variant !== 'pill' }"
     >
         <button
-            type="button"
-            :aria-label="$t('switcher.previous')"
-            :title="$t('switcher.previous')"
-            :disabled="position >= items.length - 1"
-            class="grid place-items-center w-6 h-7 shrink-0 rounded-md text-base-content/45 hover:bg-base-content/[0.06] hover:text-base-content cursor-pointer disabled:opacity-30 disabled:pointer-events-none"
-            @click="step(1)"
-        >
-            <ChevronLeftIcon class="size-3.5" />
-        </button>
-
-        <button
+            v-if="variant === 'pill'"
             ref="triggerRef"
             type="button"
             aria-haspopup="listbox"
             :aria-expanded="open"
-            class="flex items-center gap-2 h-7 px-1.5 min-w-0 rounded-md hover:bg-base-content/[0.06] cursor-pointer"
-            :class="{ 'bg-base-content/[0.06]': open }"
+            class="flex items-center gap-2 h-7 px-2 min-w-0 max-w-[18.75rem] overflow-hidden rounded-md border border-base-content/15 text-xs cursor-pointer hover:bg-base-content/[0.06]"
+            :class="open ? 'bg-base-content/[0.06]' : 'bg-base-100'"
             @click="toggle"
         >
-            <span class="truncate text-[13px] font-semibold text-base-content/90">
-                {{ [current?.method, current?.label].filter(Boolean).join(' ') }}
+            <span
+                class="shrink-0 font-mono text-ld-xs"
+                :class="current?.kind === 'job' ? 'text-secondary' : methodClass(current?.method)"
+                >{{ current?.kind === 'job' ? 'JOB' : current?.method }}</span
+            >
+            <span class="truncate text-base-content/90">{{ current?.label }}</span>
+            <span class="shrink-0 flex items-center gap-1 whitespace-nowrap tabular-nums text-base-content/55">
+                <slot />
             </span>
-            <span class="@max-md:hidden shrink-0 text-xs text-base-content/35 tabular-nums">
-                {{ items.length - position }}/{{ items.length }}
-            </span>
+            <ChevronDownIcon class="size-3 shrink-0 text-base-content/45" />
         </button>
 
-        <button
-            type="button"
-            :aria-label="$t('switcher.next')"
-            :title="$t('switcher.next')"
-            :disabled="position <= 0"
-            class="grid place-items-center w-6 h-7 shrink-0 rounded-md text-base-content/45 hover:bg-base-content/[0.06] hover:text-base-content cursor-pointer disabled:opacity-30 disabled:pointer-events-none"
-            @click="step(-1)"
-        >
-            <ChevronRightIcon class="size-3.5" />
-        </button>
+        <template v-else>
+            <button
+                type="button"
+                :aria-label="$t('switcher.previous')"
+                :title="$t('switcher.previous')"
+                :disabled="position >= items.length - 1"
+                class="grid place-items-center w-6 h-7 shrink-0 rounded-md text-base-content/45 hover:bg-base-content/[0.06] hover:text-base-content cursor-pointer disabled:opacity-30 disabled:pointer-events-none"
+                @click="step(1)"
+            >
+                <ChevronLeftIcon class="size-3.5" />
+            </button>
 
-        <div class="flex items-center gap-2 shrink-0 pl-1 text-xs text-base-content/45 tabular-nums whitespace-nowrap">
-            <slot />
-        </div>
+            <button
+                ref="triggerRef"
+                type="button"
+                aria-haspopup="listbox"
+                :aria-expanded="open"
+                class="flex items-center gap-2 h-7 px-1.5 min-w-0 rounded-md hover:bg-base-content/[0.06] cursor-pointer"
+                :class="{ 'bg-base-content/[0.06]': open }"
+                @click="toggle"
+            >
+                <span class="truncate text-ld-md font-semibold text-base-content/90">
+                    {{ [current?.kind === 'job' ? 'job' : current?.method, current?.label].filter(Boolean).join(' ') }}
+                </span>
+                <span class="@max-md:hidden shrink-0 text-xs text-base-content/35 tabular-nums">
+                    {{ items.length - position }}/{{ items.length }}
+                </span>
+            </button>
+
+            <button
+                type="button"
+                :aria-label="$t('switcher.next')"
+                :title="$t('switcher.next')"
+                :disabled="position <= 0"
+                class="grid place-items-center w-6 h-7 shrink-0 rounded-md text-base-content/45 hover:bg-base-content/[0.06] hover:text-base-content cursor-pointer disabled:opacity-30 disabled:pointer-events-none"
+                @click="step(-1)"
+            >
+                <ChevronRightIcon class="size-3.5" />
+            </button>
+
+            <div
+                class="flex items-center gap-2 shrink-0 pl-1 text-xs text-base-content/45 tabular-nums whitespace-nowrap"
+            >
+                <slot />
+            </div>
+        </template>
 
         <div
             v-if="open"
-            class="@container absolute left-2 top-full z-50 mt-1 flex flex-col w-[min(560px,calc(100%-1rem))] p-2 rounded-xl border border-base-content/10 bg-base-200 shadow-xl"
+            data-ld-part="request-switcher"
+            class="absolute left-2 top-full z-50 mt-1 flex flex-col w-[min(35rem,calc(100%-1rem))] p-1 rounded-lg border border-base-content/10 bg-base-200 shadow-lg"
             @keydown="onKeydown"
         >
-            <label class="input input-sm flex items-center gap-2 w-full h-8 mb-1">
-                <MagnifyingGlassIcon class="size-3.5 opacity-50" />
+            <label
+                data-ld-part="search"
+                class="flex items-center gap-2 h-8 px-2 mb-1 border-b border-base-content/10"
+            >
+                <span
+                    aria-hidden="true"
+                    class="font-mono text-primary"
+                    >›</span
+                >
                 <input
                     ref="inputRef"
                     v-model="search"
@@ -160,19 +199,10 @@ onUnmounted(() => document.removeEventListener('click', onDocumentClick));
                     :aria-controls="`${uid}-list`"
                     :aria-expanded="true"
                     :aria-activedescendant="filtered[active] ? `${uid}-${active}` : undefined"
-                    class="grow text-xs"
+                    class="grow min-w-0 bg-transparent text-xs outline-none placeholder:text-base-content/40"
                     :placeholder="$t('switcher.filter', { n: items.length })"
                 />
             </label>
-
-            <div
-                aria-hidden="true"
-                class="px-2 h-5 items-center text-[10px] text-base-content/35"
-                :class="columns"
-            >
-                <span class="col-start-4 @lg:col-start-6 text-right truncate">{{ countLabel }}</span>
-                <span class="text-right">{{ $t('switcher.duration') }}</span>
-            </div>
 
             <ul
                 :id="`${uid}-list`"
@@ -185,46 +215,62 @@ onUnmounted(() => document.removeEventListener('click', onDocumentClick));
                     :id="`${uid}-${index}`"
                     :key="item.id"
                     role="option"
+                    data-ld-part="request-row"
+                    :data-active="index === active || undefined"
                     :aria-selected="item.id === selected"
-                    class="items-center h-8 px-2 rounded-md text-xs cursor-pointer"
-                    :class="[
-                        columns,
-                        index === active ? 'bg-base-content/10' : '',
-                        item.id === selected ? 'text-primary' : 'text-base-content/80'
-                    ]"
+                    class="px-2 py-1 rounded-md text-xs cursor-pointer"
+                    :class="index === active ? 'bg-base-content/[0.07]' : ''"
+                    :style="item.depth ? { paddingLeft: `${0.5 + item.depth}rem` } : undefined"
                     @mouseenter="active = index"
                     @click="choose(item.id)"
                 >
-                    <span class="@max-lg:hidden font-mono text-base-content/40 tabular-nums">#{{ item.n }}</span>
-                    <span>
+                    <div class="flex items-baseline gap-2 min-w-0">
+                        <span
+                            v-if="item.depth"
+                            aria-hidden="true"
+                            class="-mr-1 font-mono text-base-content/30"
+                            >└</span
+                        >
                         <span
                             v-if="item.method"
-                            class="px-1.5 py-0.5 rounded font-mono text-[10px] font-semibold"
-                            :class="httpMethodColor(item.method)"
+                            class="shrink-0 font-mono text-ld-xs font-semibold"
+                            :class="httpMethodText(item.method)"
                         >
                             {{ item.method }}
                         </span>
-                    </span>
-                    <span class="truncate">{{ item.label }}</span>
-                    <span class="flex items-center gap-1">
+                        <span
+                            v-if="item.kind"
+                            class="shrink-0 font-mono text-ld-xs text-secondary"
+                            data-ld-part="request-kind"
+                            >{{ item.kind }}</span
+                        >
+                        <span
+                            class="truncate"
+                            :class="item.id === selected ? 'text-primary' : 'text-base-content/85'"
+                            >{{ item.label }}</span
+                        >
+                        <span
+                            class="ml-auto shrink-0 font-mono tabular-nums"
+                            :class="isSlow(item.duration) ? 'text-warning' : 'text-base-content/60'"
+                        >
+                            {{ formatDuration(item.duration) }}
+                        </span>
+                    </div>
+                    <div
+                        class="flex items-center gap-1.5 mt-0.5 font-mono text-ld-2xs text-base-content/45 tabular-nums"
+                    >
+                        <span>#{{ item.n }}</span>
+                        <template v-if="item.date">
+                            <span aria-hidden="true">·</span>
+                            <span :title="dayjs(item.date).fromNow()">{{ dayjs(item.date).format('HH:mm:ss') }}</span>
+                        </template>
+                        <span aria-hidden="true">·</span>
+                        <span>{{ $t(countKey, item.count) }}</span>
                         <slot
                             name="flags"
                             :item="item"
                         />
-                    </span>
-                    <span
-                        class="@max-lg:hidden font-mono text-base-content/50 tabular-nums"
-                        :title="item.date ? dayjs(item.date).fromNow() : undefined"
-                    >
-                        {{ item.date ? dayjs(item.date).format('HH:mm:ss') : '' }}
-                    </span>
-                    <span class="font-mono text-right text-base-content/60 tabular-nums">{{ item.count }}</span>
-                    <span
-                        class="font-mono text-right tabular-nums"
-                        :class="{ 'text-warning': isSlow(item.duration) }"
-                    >
-                        {{ formatDuration(item.duration) }}
-                    </span>
+                    </div>
                 </li>
                 <li
                     v-if="filtered.length === 0"
@@ -234,7 +280,7 @@ onUnmounted(() => document.removeEventListener('click', onDocumentClick));
                 </li>
             </ul>
 
-            <p class="mt-1 px-2 text-[10px] text-base-content/35">{{ $t('switcher.hint') }}</p>
+            <p class="mt-1 px-2 text-ld-2xs text-base-content/35">{{ $t('switcher.hint') }}</p>
         </div>
     </div>
 </template>

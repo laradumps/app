@@ -1,0 +1,249 @@
+<script lang="ts">
+import type { RequestRecord } from './request-tree';
+
+export const KINDS: Partial<Record<RequestRecord['kind'], string>> = { ajax: 'xhr', fetch: 'fetch', asset: 'asset', livewire: 'livewire', inertia: 'inertia', redirect: '302', job: 'job', command: 'artisan', schedule: 'schedule', test: 'test' };
+export const methodOf = (r: RequestRecord) => (r.kind === 'job' ? 'JOB' : r.method);
+export const pathOf = (r: RequestRecord) => (r.kind === 'job' ? r.path.split('\\').pop() || r.path : r.path);
+export const methodColor = (method: string) => (method === 'GET' ? 'text-(--lens-get)' : 'text-(--lens-post)');
+</script>
+
+<script setup lang="ts">
+import { computed, nextTick, onMounted, ref, watch } from 'vue';
+
+const props = defineProps<{
+    requests: RequestRecord[];
+    selectedId: string | null;
+    counts: Record<string, Partial<Record<string, number>>>;
+    nPlusOne: Set<string>;
+    mode: 'popover' | 'panel';
+    unread?: Set<string>;
+    newCount?: number;
+}>();
+
+const emit = defineEmits<{
+    (e: 'select', id: string): void;
+    (e: 'close'): void;
+    (e: 'menu', id: string, x: number, y: number): void;
+    (e: 'read-all'): void;
+    (e: 'latest'): void;
+}>();
+
+const filter = ref('');
+const sortBy = ref<'latest' | 'peak'>('latest');
+const cursor = ref(0);
+const list = ref<HTMLElement | null>(null);
+const input = ref<HTMLInputElement | null>(null);
+
+const formatDuration = (ms: number) => (ms >= 1000 ? `${(ms / 1000).toFixed(2)}s` : `${ms.toFixed(2)}ms`);
+const formatTime = (at: number) => (at ? new Date(at * 1000).toLocaleTimeString([], { hour12: false }) : '');
+const queriesLabel = (id: string) => {
+    const n = props.counts[id]?.queries ?? 0;
+    return `${n} ${n === 1 ? 'query' : 'queries'}`;
+};
+
+const rows = computed(() => {
+    // Annotate redirect chains chronologically: a 3xx redirect followed within 5s by a GET/page request.
+    const annotated = props.requests.map((r, i) => {
+        const prev = i > 0 ? props.requests[i - 1] : null;
+        const isRedirect = r.kind === 'redirect' || (r.status >= 300 && r.status < 400);
+        const fromRedirect =
+            Boolean(prev) &&
+            (prev!.kind === 'redirect' || (prev!.status >= 300 && prev!.status < 400)) &&
+            Math.abs((r.started_at || 0) - (prev!.started_at || 0)) <= 5;
+        return { r, n: i + 1, isRedirect, fromRedirect };
+    });
+    const filtered = annotated.reverse().filter(({ r, n }) => {
+        const term = filter.value.trim().toLowerCase();
+        return !term || `#${n} ${r.status} ${methodOf(r)} ${KINDS[r.kind] ?? ''} ${r.path}`.toLowerCase().includes(term);
+    });
+    if (sortBy.value === 'peak') {
+        return [...filtered].sort((a, b) => (b.r.duration_ms || 0) - (a.r.duration_ms || 0) || b.n - a.n);
+    }
+    return filtered;
+});
+
+const selectedIndex = () => rows.value.findIndex(({ r }) => r.id === props.selectedId);
+const highlighted = (i: number, id: string) => (props.mode === 'panel' ? id === props.selectedId : i === cursor.value);
+
+const scrollIntoView = () => nextTick(() => list.value?.querySelector('[data-current="true"]')?.scrollIntoView({ block: 'nearest' }));
+
+watch([filter, sortBy], () => (cursor.value = 0));
+watch(
+    () => props.selectedId,
+    () => props.mode === 'panel' && scrollIntoView()
+);
+
+onMounted(() => {
+    cursor.value = Math.max(0, selectedIndex());
+    if (props.mode === 'popover') input.value?.focus();
+    scrollIntoView();
+});
+
+const onKey = (e: KeyboardEvent) => {
+    if (e.key === 'Escape') {
+        if (props.mode === 'popover') {
+            e.stopPropagation();
+            emit('close');
+        } else if (filter.value) {
+            e.stopPropagation();
+            filter.value = '';
+        }
+        return;
+    }
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp' && e.key !== 'Enter') return;
+    e.preventDefault();
+    if (e.key === 'Enter') {
+        const row = rows.value[props.mode === 'panel' ? Math.max(0, selectedIndex()) : cursor.value];
+        if (row) emit('select', row.r.id);
+        return;
+    }
+    const from = props.mode === 'panel' ? selectedIndex() : cursor.value;
+    const next = Math.min(rows.value.length - 1, Math.max(0, from + (e.key === 'ArrowDown' ? 1 : -1)));
+    if (props.mode === 'panel') {
+        const row = rows.value[next];
+        if (row) emit('select', row.r.id);
+    } else {
+        cursor.value = next;
+        scrollIntoView();
+    }
+};
+</script>
+
+<template>
+    <div class="flex-1 min-h-0 flex flex-col">
+        <div class="shrink-0 flex items-center gap-1.5 h-10 px-3 border-b border-line">
+            <label class="flex-1 min-w-0 flex items-center gap-2">
+                <svg
+                    class="w-3 h-3 shrink-0 text-muted"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    aria-hidden="true"
+                >
+                    <path d="M9 6l6 6-6 6" />
+                </svg>
+                <input
+                    ref="input"
+                    v-model="filter"
+                    :placeholder="`Filter ${requests.length} requests`"
+                    aria-label="Filter requests"
+                    class="flex-1 min-w-0 border-0 outline-none bg-transparent text-(--lens-strong) placeholder:text-muted"
+                    @keydown="onKey"
+                />
+            </label>
+            <button
+                type="button"
+                class="shrink-0 inline-flex items-center gap-1 px-1.5 py-0.5 rounded border text-ld-xs font-medium cursor-pointer transition-colors"
+                :class="
+                    sortBy === 'peak'
+                        ? 'bg-(--lens-selected) text-(--lens-strong) border-(--lens-line-strong)'
+                        : 'border-transparent text-muted hover:text-(--lens-strong) hover:border-line'
+                "
+                :aria-pressed="sortBy === 'peak'"
+                :title="sortBy === 'peak' ? 'Sorted by peak duration (click for latest)' : 'Sort by peak duration (slowest first)'"
+                @click="sortBy = sortBy === 'peak' ? 'latest' : 'peak'"
+            >
+                <svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M3 17l6-6 4 4 8-8" />
+                    <path d="M17 7h4v4" />
+                </svg>
+                <span>Peak</span>
+            </button>
+        </div>
+        <div
+            ref="list"
+            class="flex-1 min-h-0 overflow-auto outline-none"
+            :class="mode === 'popover' ? 'max-h-100' : ''"
+            role="listbox"
+            aria-label="Requests"
+            :tabindex="mode === 'panel' ? 0 : undefined"
+            @keydown="onKey"
+        >
+            <div
+                v-if="newCount"
+                class="sticky top-2 z-10 flex justify-center h-0 overflow-visible"
+            >
+                <button
+                    type="button"
+                    class="h-6 px-2.5 rounded-full bg-(--lens-accent) text-(--lens-warn-content) text-ld-xs font-semibold shadow-[0_4px_12px_rgba(0,0,0,0.25)] cursor-pointer hover:brightness-105"
+                    data-lens-part="new-requests"
+                    :title="`${newCount} new ${newCount === 1 ? 'request' : 'requests'} since you picked this one. Show the latest`"
+                    @click="emit('latest')"
+                >
+                    ↑ {{ newCount }} new
+                </button>
+            </div>
+            <button
+                v-for="({ r, n, isRedirect, fromRedirect }, i) in rows"
+                :key="r.id"
+                type="button"
+                role="option"
+                tabindex="-1"
+                class="flex items-center gap-2 w-full px-3.5 py-2 border-b border-(--lens-divider) text-left font-mono text-xs cursor-pointer transition-opacity"
+                :class="[
+                    highlighted(i, r.id) ? 'bg-(--lens-selected) shadow-[inset_2px_0_0_var(--lens-accent)]' : 'hover:bg-(--lens-inset)',
+                    isRedirect ? 'shadow-[inset_2px_0_0_var(--lens-warn)]' : '',
+                    !unread?.has(r.id) && r.id !== selectedId ? 'opacity-60 hover:opacity-100' : ''
+                ]"
+                :aria-selected="r.id === selectedId"
+                :data-current="highlighted(i, r.id)"
+                :data-unread="unread?.has(r.id) ? 'true' : undefined"
+                :title="`#${n} · ${r.status} ${r.path} · ${formatTime(r.started_at)} · ${queriesLabel(r.id)}${nPlusOne.has(r.id) ? ' · N+1' : ''}`"
+                @mousemove="mode === 'popover' && (cursor = i)"
+                @click="emit('select', r.id)"
+                @contextmenu.prevent="emit('menu', r.id, $event.clientX, $event.clientY)"
+            >
+                <span
+                    v-if="fromRedirect && sortBy === 'latest'"
+                    class="shrink-0 text-(--lens-warn) text-ld-xs"
+                    >↳</span
+                >
+                <span
+                    class="shrink-0 w-[2.375rem] text-ld-2xs font-semibold"
+                    :class="methodColor(methodOf(r))"
+                    >{{ methodOf(r) }}</span
+                >
+                <span
+                    v-if="!isRedirect && KINDS[r.kind]"
+                    class="shrink-0 text-ld-xs text-(--lens-kind)"
+                    data-lens-part="kind"
+                    >{{ KINDS[r.kind] }}</span
+                >
+                <span
+                    class="flex-1 min-w-0 truncate"
+                    :class="[r.status >= 400 ? 'text-error' : 'text-(--lens-strong)', unread?.has(r.id) ? 'font-semibold' : '']"
+                    >{{ pathOf(r) }}</span
+                >
+                <span
+                    v-if="nPlusOne.has(r.id)"
+                    class="shrink-0 size-1.5 rounded-full bg-(--lens-warn)"
+                    aria-label="N+1"
+                ></span>
+                <span
+                    class="shrink-0 text-ld-xs tabular-nums"
+                    :class="r.status >= 400 ? 'text-error' : isRedirect ? 'text-(--lens-warn)' : 'text-muted'"
+                    >{{ r.kind === 'job' ? '' : r.status || '' }}</span
+                >
+                <span class="shrink-0 w-13 text-right text-ld-xs text-muted tabular-nums">{{ formatDuration(r.duration_ms) }}</span>
+            </button>
+            <p
+                v-if="rows.length === 0"
+                class="px-3.5 py-2 text-muted"
+            >
+                {{ requests.length ? 'No requests match.' : 'No requests recorded yet.' }}
+            </p>
+        </div>
+        <div class="shrink-0 flex items-center gap-2 px-3 py-1.5 border-t border-line text-ld-xs text-muted">
+            <span class="min-w-0 truncate">{{ mode === 'popover' ? '↑↓ navigate · Enter open · Esc close · right-click for more' : '↑↓ open the next request · right-click for more' }}</span>
+            <button
+                v-if="unread?.size"
+                type="button"
+                class="ml-auto shrink-0 text-(--lens-strong) hover:underline cursor-pointer"
+                @click="emit('read-all')"
+            >
+                Mark {{ unread.size }} read
+            </button>
+        </div>
+    </div>
+</template>

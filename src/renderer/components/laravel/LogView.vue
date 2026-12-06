@@ -1,71 +1,54 @@
 <script setup lang="ts">
-import { computed, ref, watch, nextTick } from 'vue';
+import { isViewer } from '../../../shared/platform';
+import { computed, ref, watch, nextTick, onMounted } from 'vue';
 import dayjs from 'dayjs';
-import relativeTime from 'dayjs/plugin/relativeTime';
-dayjs.extend(relativeTime);
 import {
-    FunnelIcon,
     PlayIcon,
     ClipboardDocumentIcon,
     CheckIcon,
-    CogIcon,
     ChevronDownIcon,
-    ArrowTopRightOnSquareIcon,
-    ArrowPathIcon
+    ArrowPathIcon,
+    FolderOpenIcon,
+    ExclamationTriangleIcon,
+    DocumentMinusIcon,
+    EllipsisHorizontalIcon
 } from '@heroicons/vue/24/outline';
 
 import { Log, useLogStore } from '@/store/logs';
+import { useTailLogStore, DiscoveredLogFile } from '@/store/tail-log';
 import ViewToolbar from '@/components/common/ViewToolbar.vue';
-import IconButton from '@/components/common/IconButton.vue';
 import PauseBanner from '@/components/common/PauseBanner.vue';
-import FilterChip from '@/components/common/FilterChip.vue';
 import MenuRow from '@/components/navbar/MenuRow.vue';
-import CodeSnippet from '@/components/CodeSnippet.vue';
-import RelatedJobButton from '@/components/shared/RelatedJobButton.vue';
-import { useColorStore } from '@/store/colors';
-import { useRowExpand } from '@/composables/useRowExpand';
-import EmptyState from '@/components/common/EmptyState.vue';
-import { useGlobalSearchStore } from '@/store/global-search';
+import { useColorStore } from '@ui/stores/colors';
+import ThemeBuddyGroups from '@/components/theme/ThemeBuddyGroups.vue';
+import { useThemeLayout } from '@ui/composables/useThemeLayout';
+import { useScreenStore } from '@/store/screen';
+import { useRowExpand } from '@ui/composables/useRowExpand';
+import EmptyState from '@ui/components/EmptyState.vue';
+import { useGlobalSearchStore } from '@ui/stores/global-search';
 import IconPause from '@/components/Icons/IconPause.vue';
 import { usePauseLogsStore } from '@/store/pauses';
-import DumpQuery from '@/components/laravel/DumpQuery.vue';
-import DumpLink from '@/components/dumps/DumpLink.vue';
-import { generateLink } from '@/utils/ideHandler';
+import DumpQuery from '@ui/dumps/DumpQuery.vue';
+import DumpLink from '@ui/dumps/DumpLink.vue';
+import CodeSnippetPanel from '@/components/laravel/CodeSnippet.vue';
 import { copyLogToMarkdown } from '@/utils/logToMarkdown';
-import { levelClasses } from '@/utils/logLevel';
-import { useSettingsStore } from '@/store/settings';
-import { useCurrentProject } from '@/store/current-project';
+import { isDumpTree } from '@ui/utils/dumpTree';
+import { matchesLogSearch } from '@ui/utils/searchMatchers';
+import { levelClasses, levelBucket, LEVEL_BUCKETS, type LevelBucket } from '@ui/utils/logLevel';
+import { useSettingsStore } from '@ui/stores/settings';
+import { useCurrentProject } from '@ui/stores/current-project';
+import { useConfirm } from '@/composables/useConfirm';
+import { useI18n } from 'vue-i18n';
 
 const logStore = useLogStore();
+const tailLogStore = useTailLogStore();
 const colorStore = useColorStore();
 const globalSearchStore = useGlobalSearchStore();
 const pauseLogsStore = usePauseLogsStore();
 const settingsStore = useSettingsStore();
 const currentProjectStore = useCurrentProject();
-
-const forceUpdate = ref(0);
-const expandedLogId = ref<string | null>(null);
-const { isOpen, toggle: toggleLogExpand, onRowKeydown } = useRowExpand(expandedLogId);
-const levelFilter = ref<string[]>([]);
-const copiedLogId = ref<string | null>(null);
-const expandedRequestLogIds = ref<Set<string>>(new Set());
-const collapsedGroups = ref<Record<string, boolean>>({});
-
-const toggleGroup = (timeKey: string) => {
-    collapsedGroups.value[timeKey] = !collapsedGroups.value[timeKey];
-};
-
-const toggleRequestSection = (logId: string) => {
-    const s = expandedRequestLogIds.value;
-
-    if (s.has(logId)) {
-        s.delete(logId);
-    } else {
-        s.add(logId);
-    }
-
-    expandedRequestLogIds.value = new Set(s);
-};
+const confirmAction = useConfirm();
+const { t } = useI18n();
 
 const props = defineProps<{
     items?: Record<string, Log>;
@@ -74,242 +57,208 @@ const props = defineProps<{
     hideHeader?: boolean;
 }>();
 
-const sourceLogs = computed(() => {
-    if (props.inScreenWindow) {
-        return props.items || {};
+const isTail = computed({
+    get: () => !props.inScreenWindow && Boolean(settingsStore.settings?.tail_log_enabled),
+    set: (tail: boolean) => {
+        if (!settingsStore.settings || tail === isTail.value) return;
+        settingsStore.settings.tail_log_enabled = tail;
+        settingsStore.update();
     }
+});
+const store = computed(() => (isTail.value ? tailLogStore : logStore));
 
-    return logStore.logs;
+const expandedLogId = ref<string | null>(null);
+const { isOpen, toggle: toggleLogExpand, onRowKeydown } = useRowExpand(expandedLogId);
+const levelFilter = ref<LevelBucket | null>(null);
+const copiedLogId = ref<string | null>(null);
+const detailTab = ref<Record<string, 'context' | 'request'>>({});
+const activeDetailTab = (log: Log): 'context' | 'request' => {
+    const saved = detailTab.value[log.log_id];
+    if (saved) return saved;
+    if (contextOf(log)) return 'context';
+    if (hasRequest(log)) return 'request';
+    return 'context';
+};
+const setDetailTab = (id: string, tab: 'context' | 'request') => {
+    detailTab.value[id] = tab;
+};
+
+const sourceLogs = computed<Record<string, Log>>(() => {
+    if (props.inScreenWindow) return props.items || {};
+    return isTail.value ? tailLogStore.entries : logStore.logs;
 });
 
-const totalLogs = computed(() => Object.values(sourceLogs.value).length);
+const totalLogs = computed(() => Object.keys(sourceLogs.value).length);
 
-const levelCounts = computed(() => {
-    return Object.values(sourceLogs.value).reduce(
+const bucketCounts = computed(() =>
+    Object.values(sourceLogs.value).reduce(
         (acc, log) => {
-            acc[log.level] = (acc[log.level] || 0) + 1;
+            acc[levelBucket(log.level)]++;
             return acc;
         },
-        {} as Record<string, number>
-    );
-});
+        { error: 0, warning: 0, info: 0, debug: 0 } as Record<LevelBucket, number>
+    )
+);
+
+const { layout } = useThemeLayout();
+const screenStore = useScreenStore();
+
+const levelsInSidebar = computed(
+    () =>
+        layout.value.sidebar === 'buddies' &&
+        screenStore.screen === 'logs' &&
+        !props.inScreenWindow &&
+        !isViewer &&
+        !isTail.value
+);
+
+const seq = (log: Log) => Number(String(log.log_id).split('_').pop()) || 0;
 
 const logs = computed(() => {
-    forceUpdate.value;
+    const term = globalSearchStore.search.toLowerCase();
 
-    const items = sourceLogs.value;
-
-    return Object.values(items)
-        .filter((log: Log) => {
-            if (colorStore.colors.length > 0) {
-                return colorStore.colors.includes(colorStore.match(log.color));
-            }
-            return true;
-        })
-        .filter((log: Log) => {
-            const searchTerm = globalSearchStore.search.toLowerCase();
-            const messageMatch = log.message ? String(log.message).toLowerCase().includes(searchTerm) : false;
-            const levelMatch = log.level ? String(log.level).toLowerCase().includes(searchTerm) : false;
-            const contextZero =
-                Array.isArray(log.context) && log.context.length > 0
-                    ? String(log.context[0])
-                    : typeof log.context === 'string'
-                      ? log.context
-                      : '';
-            const contextMatch = contextZero.toLowerCase().includes(searchTerm);
-
-            return messageMatch || levelMatch || contextMatch;
-        })
-        .filter((log: Log) => {
-            return levelFilter.value.length === 0 || levelFilter.value.includes(log.level);
-        })
-        .sort((a, b) => {
-            const dateA = a.created_at ? new Date(a.created_at).getTime() : 0;
-            const dateB = b.created_at ? new Date(b.created_at).getTime() : 0;
-            return dateB - dateA;
-        });
+    return Object.values(sourceLogs.value)
+        .filter(
+            (log) => !(colorStore.colors.length > 0 && !levelsInSidebar.value) || colorStore.colors.includes(log.color)
+        )
+        .filter((log) => matchesLogSearch(log, term))
+        .filter((log) => levelFilter.value === null || levelBucket(log.level) === levelFilter.value)
+        .sort(
+            (a, b) => new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime() || seq(b) - seq(a)
+        );
 });
 
 const visibleLimit = ref(logStore.pageSize);
 const listRef = ref<HTMLElement | null>(null);
-const listTopRef = ref<HTMLElement | null>(null);
-const listBottomRef = ref<HTMLElement | null>(null);
-
 const visibleLogs = computed(() => logs.value.slice(0, visibleLimit.value));
-
 const hasMore = computed(() => logs.value.length > visibleLimit.value);
 
-const scrollListTo = (el: HTMLElement | null, block: 'start' | 'end') => {
+const scrollList = (to: 'top' | 'bottom') => {
     const scroller = listRef.value;
-    if (!scroller || !el) {
-        return;
-    }
-
-    const top = block === 'start' ? 0 : scroller.scrollHeight - scroller.clientHeight;
-    scroller.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+    if (!scroller) return;
+    scroller.scrollTo({ top: to === 'top' ? 0 : scroller.scrollHeight, behavior: 'smooth' });
 };
 
 const loadMore = async () => {
     visibleLimit.value += logStore.pageSize;
     await nextTick();
-    scrollListTo(listBottomRef.value, 'end');
+    scrollList('bottom');
 };
 
 const loadNewEntries = async () => {
-    logStore.loadIncoming(true);
+    store.value.loadIncoming(true);
     visibleLimit.value = logStore.pageSize;
     await nextTick();
-    scrollListTo(listTopRef.value, 'start');
+    scrollList('top');
 };
 
-watch(
-    [levelFilter, () => globalSearchStore.search],
-    () => {
-        visibleLimit.value = logStore.pageSize;
-    },
-    { deep: true }
-);
+watch([levelFilter, () => globalSearchStore.search, isTail], () => {
+    visibleLimit.value = logStore.pageSize;
+});
+
+watch(isTail, () => {
+    expandedLogId.value = null;
+});
 
 const displayLastLog = computed<boolean>({
-    get: () => {
-        return settingsStore.settings?.display_last_log ?? false;
-    },
+    get: () => settingsStore.settings?.display_last_log ?? false,
     set: (val: boolean) => {
         if (!settingsStore.settings) return;
         settingsStore.settings.display_last_log = val;
         settingsStore.update();
-        if (!val) {
-            expandedLogId.value = null;
-        }
+        if (!val) expandedLogId.value = null;
     }
 });
 
 watch(
+    () => store.value.incomingCount,
+    (count) => {
+        if (count > 0 && displayLastLog.value && !props.inScreenWindow) loadNewEntries();
+    },
+    { immediate: true }
+);
+
+watch(
     logs,
     (newLogs, oldLogs) => {
-        if (newLogs && newLogs.length > 0) {
-            const newestLogId = newLogs[0].log_id;
-
-            const shouldDisplayLast = settingsStore.settings?.display_last_log ?? false;
-            if (shouldDisplayLast) {
-                if (!oldLogs || oldLogs.length === 0 || (oldLogs.length > 0 && newestLogId !== oldLogs[0].log_id)) {
-                    expandedLogId.value = newestLogId;
-                }
-            }
+        const newestLogId = newLogs[0]?.log_id;
+        if (newestLogId && displayLastLog.value && newestLogId !== oldLogs?.[0]?.log_id) {
+            expandedLogId.value = newestLogId;
         }
 
-        if (expandedLogId.value && (!newLogs || !newLogs.some((log) => log.log_id === expandedLogId.value))) {
+        if (expandedLogId.value && !newLogs.some((log) => log.log_id === expandedLogId.value)) {
             expandedLogId.value = null;
         }
     },
     { immediate: true }
 );
 
-watch(expandedLogId, (newId) => {
-    if (newId === null) {
-        return;
-    }
-
-    nextTick(() => {
-        const findLog = logs.value.find((log) => log.log_id === newId);
-        if (!findLog || !findLog.context) return;
-        const sfDumpId = findLog.context[1];
-
-        const sfDump = document.getElementById(`sf-dump-${sfDumpId}`);
-
-        if (sfDump && !sfDump.hasAttribute('has-dump-js')) {
-            sfDump.setAttribute('has-dump-js', 'true');
-            window.Sfdump(`sf-dump-${sfDumpId}`);
-        }
-    });
-});
-
-const selectedLevel = (level: string) => {
-    const index = levelFilter.value.indexOf(level);
-    if (index > -1) {
-        levelFilter.value.splice(index, 1);
-    } else {
-        levelFilter.value.push(level);
-    }
-};
-
-const handleConfigChanged = (section: string, key: string, value: boolean) => {
-    if (!props.yamlConfig || !currentProjectStore.projectInfo?.path) {
+const handleConfigChanged = (section: string, values: Record<string, boolean>) => {
+    const projectPath = currentProjectStore.projectInfo?.path;
+    if (!props.yamlConfig || !projectPath) {
         console.warn('Cannot update YAML config: missing yamlConfig or project path');
         return;
     }
 
-    const projectPath = currentProjectStore.projectInfo.path;
-
-    window.ipcRenderer.send('storage.update-section', {
-        path: projectPath,
-        section: section,
-        values: { [key]: value }
-    });
+    window.ipcRenderer.send('storage.update-section', { path: projectPath, section, values });
 };
-
-const yamlObservers = computed(() => {
-    const observers = props.yamlConfig?.observers;
-    if (!observers || !observers.hasOwnProperty('logs')) return [];
-
-    return [
-        {
-            key: 'logs',
-            label: 'Enable Logs',
-            enabled: observers.logs === true
-        }
-    ];
-});
 
 const yamlLogLevels = computed(() => {
-    const logSection = props.yamlConfig?.logs;
-    if (!logSection) return [];
+    const logSection = props.yamlConfig?.app?.observers?.logs;
+    if (!logSection || typeof logSection !== 'object') return [];
 
-    return Object.entries(logSection).map(([key, value]) => ({
-        key: key,
-        label: key.charAt(0).toUpperCase() + key.slice(1).replace(/_/g, ' '),
-        enabled: value === true
-    }));
+    return Object.entries(logSection)
+        .filter(([key]) => key !== 'enabled')
+        .map(([key, value]) => ({
+            key,
+            label: key.charAt(0).toUpperCase() + key.slice(1).replace(/_/g, ' '),
+            enabled: value === true
+        }));
 });
 
-const toggleYamlControl = (section: string, key: string, currentValue: boolean) => {
-    const newValue = !currentValue;
-    handleConfigChanged(section, key, newValue);
-};
+const LEVEL_DOT_ORDER = ['bg-error', 'bg-warning', 'bg-info', 'bg-success', 'bg-base-content/40'];
+const levelBuddies = computed(() => {
+    const counts: Record<string, number> = {};
+    for (const log of Object.values(sourceLogs.value)) counts[log.level] = (counts[log.level] || 0) + 1;
 
-const groupedLogsByRelativeTime = computed(() => {
-    const groups: Record<string, Log[]> = {};
-    for (const log of visibleLogs.value) {
-        const timeKey = dayjs(log.created_at).fromNow();
-        if (!groups[timeKey]) {
-            groups[timeKey] = [];
-        }
-        groups[timeKey].push(log);
+    const byDot = new Map<string, typeof yamlLogLevels.value>();
+    for (const control of yamlLogLevels.value) {
+        const dot = levelClasses(control.key).dot;
+        byDot.set(dot, [...(byDot.get(dot) ?? []), control]);
     }
-    return groups;
+
+    return [...byDot.entries()]
+        .sort(([a], [b]) => LEVEL_DOT_ORDER.indexOf(a) - LEVEL_DOT_ORDER.indexOf(b))
+        .map(([dot, controls]) => ({
+            id: dot,
+            label: controls.map((control) => control.label).join(' · '),
+            count: controls.reduce((sum, control) => sum + (counts[control.key] || 0), 0),
+            on: controls.some((control) => control.enabled),
+            dot
+        }));
 });
+const toggleLevelBuddy = (dot: string) => {
+    const controls = yamlLogLevels.value.filter((control) => levelClasses(control.key).dot === dot);
+    const observe = !controls.some((control) => control.enabled);
+    handleConfigChanged('app.observers.logs', Object.fromEntries(controls.map((control) => [control.key, observe])));
+};
 
 const copyToMarkdown = async (log: Log) => {
     try {
         await copyLogToMarkdown(log);
         copiedLogId.value = log.log_id;
-
-        setTimeout(() => {
-            copiedLogId.value = null;
-        }, 2000);
+        setTimeout(() => (copiedLogId.value = null), 2000);
     } catch (error) {
         console.error('Failed to copy:', error);
     }
 };
 
 const clear = () => {
-    if (pauseLogsStore.is_paused) {
-        pauseLogsStore.toggle();
-    }
+    if (!isTail.value && pauseLogsStore.is_paused) pauseLogsStore.toggle();
 
     expandedLogId.value = null;
-    expandedRequestLogIds.value = new Set();
-    logStore.clear();
+    detailTab.value = {};
+    store.value.clear();
     visibleLimit.value = logStore.pageSize;
 };
 
@@ -318,523 +267,757 @@ const showOrigin = (log: Log) => {
     return class_name !== 'empty' && !(class_name === 'unknown' && String(line) === '0');
 };
 
-const canCopyToMarkdown = computed(() => {
-    return (log: Log) => {
-        const hasCode = log.code_snippet && log.code_snippet.length > 0;
-        if (!hasCode) return false;
+const rawContext = (log: Log): any => (Array.isArray(log.context) ? log.context[0] : log.context);
 
-        const contextZero = log.context && log.context.length > 0 ? String(log.context[0]) : '';
-        const emptySfDumpPattern = /<pre[^>]*>\s*\[\]\s*<\/pre>/i;
-        const containsEmptySfDump = emptySfDumpPattern.test(contextZero);
+const isEmptyTree = (context: any) =>
+    isDumpTree(context) && context.ld !== null && (context.ld as any).t === 'a' && !(context.ld as any).n;
 
-        return !containsEmptySfDump;
-    };
+const contextOf = (log: Log) => {
+    const context = rawContext(log);
+    return context && !isEmptyTree(context) ? context : null;
+};
+
+const canCopy = (log: Log) => Boolean(log.code_snippet?.length) && !isEmptyTree(rawContext(log));
+
+const hasRequest = (log: Log) =>
+    Boolean(
+        log.requests &&
+        ((log.requests as any).headers ||
+            (log.requests as any).body ||
+            Object.keys((log.requests as any)?.routeContext || {}).length > 0 ||
+            (log.queries && log.queries.length > 0))
+    );
+
+const fileName = computed(() => tailLogStore.filePath.split(/[\\/]/).pop() || '');
+
+const refreshFiles = () => tailLogStore.refreshFiles(currentProjectStore.projectInfo?.path);
+
+const blurMenu = () => (document.activeElement as HTMLElement)?.blur();
+
+const selectFile = (filePath: string) => {
+    blurMenu();
+    if (!filePath || filePath === tailLogStore.filePath) return;
+    tailLogStore.setMeta({ filePath });
+    window.ipcRenderer.send('tail-log:start', { filePath, projectPath: currentProjectStore.projectInfo?.path });
+};
+
+const shortDir = (file: DiscoveredLogFile) => {
+    const home = currentProjectStore.projectInfo?.path ?? '';
+    return home && file.dir.startsWith(home) ? file.dir.slice(home.length).replace(/^[\\/]/, '') || '.' : file.dir;
+};
+
+const pickFile = () => {
+    window.ipcRenderer.send('tail-log:pick-file');
+    blurMenu();
+};
+
+const clearFile = async () => {
+    if (await confirmAction(t('confirm.empty_log_title'), t('confirm.empty_log_message'))) {
+        window.ipcRenderer.send('tail-log:clear-file');
+    }
+};
+
+onMounted(() => {
+    if (isTail.value) refreshFiles();
 });
+
+const BUCKET_DOT: Record<LevelBucket, string> = {
+    error: 'bg-error',
+    warning: 'bg-warning',
+    info: 'bg-info',
+    debug: 'bg-base-content/35'
+};
+
+const BUCKET_BADGE: Record<LevelBucket, string> = {
+    error: 'bg-error/14 text-error',
+    warning: 'bg-warning/14 text-warning',
+    info: 'bg-info/14 text-info',
+    debug: 'bg-base-content/[0.05] text-base-content/55 border border-base-content/10'
+};
+
+const BUCKET_ROW: Record<LevelBucket, string> = {
+    error: 'bg-error/[0.05] hover:bg-error/[0.085]',
+    warning: 'bg-warning/[0.045] hover:bg-warning/[0.08]',
+    info: 'hover:bg-base-content/[0.025]',
+    debug: 'hover:bg-base-content/[0.025]'
+};
+
+const BUCKET_OPEN_BORDER: Record<LevelBucket, string> = {
+    error: 'shadow-[inset_2px_0_0_var(--color-error)]',
+    warning: 'shadow-[inset_2px_0_0_var(--color-warning)]',
+    info: 'shadow-[inset_2px_0_0_var(--ld-accent,var(--color-primary))]',
+    debug: 'shadow-[inset_2px_0_0_var(--ld-accent,var(--color-primary))]'
+};
+
+const BUCKET_ACTIVE_PILL: Record<LevelBucket, string> = {
+    error: 'bg-error/18 text-error',
+    warning: 'bg-warning/18 text-warning',
+    info: 'bg-info/18 text-info',
+    debug: 'bg-base-content/12 text-base-content'
+};
+
+const chipClass = (bucket: LevelBucket | null) => [
+    'inline-flex shrink-0 items-center justify-center gap-1 h-5 px-1.5 rounded-[3px] text-ld-xs font-medium leading-none whitespace-nowrap tabular-nums cursor-pointer transition-colors',
+    levelFilter.value === bucket
+        ? bucket === null
+            ? 'bg-base-content/14 text-base-content'
+            : BUCKET_ACTIVE_PILL[bucket]
+        : [
+              'hover:bg-base-content/[0.06] hover:text-base-content',
+              bucket !== null && bucketCounts.value[bucket] === 0 ? 'text-base-content/35' : 'text-base-content/75'
+          ]
+];
+
+const bucketLabel = (bucket: LevelBucket) => bucket.charAt(0).toUpperCase() + bucket.slice(1);
+
+const sourceButton = (active: boolean) => [
+    'inline-flex items-center justify-center h-full px-2 text-ld-xs font-medium leading-none whitespace-nowrap cursor-pointer not-first:border-l not-first:border-base-content/12 transition-colors',
+    active
+        ? 'bg-base-content/12 text-base-content'
+        : 'text-base-content/60 hover:bg-base-content/[0.06] hover:text-base-content'
+];
+
+const toolButton = (active: boolean) => [
+    'inline-flex items-center justify-center gap-1.5 h-6 min-w-6 px-1.5 rounded-ld-sm border text-ld-xs cursor-pointer transition-colors disabled:opacity-30 disabled:pointer-events-none',
+    active
+        ? 'border-warning/35 bg-warning/15 text-warning'
+        : 'border-base-content/12 bg-base-content/[0.02] text-base-content/60 hover:bg-base-content/[0.06] hover:text-base-content'
+];
 </script>
 
 <template>
     <div class="flex flex-col h-full max-h-full min-h-0 min-w-0 overflow-hidden">
-        <div class="flex flex-col h-full min-h-0">
-            <!-- Actions Bar -->
-            <ViewToolbar
-                :can-clear="totalLogs > 0"
-                @clear="clear"
-                v-if="!hideHeader"
-                class="relative z-20 shrink-0 bg-base-200"
-                :count="logs.length"
-                noun="log"
-            >
-                <template #chips>
-                    <FilterChip
-                        v-for="lvl in levelFilter"
-                        :key="lvl"
-                        :label="lvl"
-                        @remove="selectedLevel(lvl)"
-                    />
-                </template>
-
-                <template #filter>
-                    <!-- Filter Levels -->
-                    <div class="dropdown dropdown-bottom dropdown-end">
-                        <IconButton
-                            tabindex="0"
-                            role="button"
-                            label="Filter"
-                            :active="levelFilter.length > 0"
-                        >
-                            <FunnelIcon
-                                v-if="levelFilter.length === 0"
-                                class="w-4"
-                            />
-                            <FunnelIcon
-                                v-else
-                                class="w-4 text-primary"
-                            />
-                        </IconButton>
-                        <div
-                            tabindex="0"
-                            role="menu"
-                            aria-label="Filter"
-                            class="dropdown-content mt-2 z-[200] w-56 max-h-[70vh] overflow-y-auto p-1 rounded-lg border border-base-content/10 bg-base-100 shadow-xl"
-                        >
-                            <MenuRow
-                                v-for="level in [
-                                    'debug',
-                                    'info',
-                                    'notice',
-                                    'warning',
-                                    'error',
-                                    'critical',
-                                    'alert',
-                                    'emergency'
-                                ]"
-                                :key="level"
-                                role="menuitemcheckbox"
-                                :aria-checked="levelFilter.includes(level)"
-                                :label="level.charAt(0).toUpperCase() + level.slice(1)"
-                                :value="levelCounts[level] || 0"
-                                @click="selectedLevel(level)"
-                            >
-                                <CheckIcon
-                                    class="size-4 text-primary"
-                                    :class="{ invisible: !levelFilter.includes(level) }"
-                                />
-                            </MenuRow>
-                        </div>
-                    </div>
-                </template>
-
-                <template #right>
-                    <!-- Auto Expand Toggle -->
-                    <div class="flex items-center gap-1.5 px-1">
-                        <label
-                            for="toggle-display-last"
-                            class="text-xs text-base-content/50 select-none cursor-pointer"
-                            >Auto expand</label
-                        >
-                        <input
-                            id="toggle-display-last"
-                            type="checkbox"
-                            class="toggle toggle-xs toggle-success"
-                            v-model="displayLastLog"
-                            data-tippy-content="Auto expand newest log"
-                        />
-                    </div>
-
-                    <!-- YAML Configuration Dropdown -->
-                    <div class="dropdown dropdown-bottom dropdown-end">
-                        <IconButton
-                            tabindex="0"
-                            role="button"
-                            label="Settings"
-                            variant="base"
-                        >
-                            <CogIcon class="w-4" />
-                        </IconButton>
-                        <div
-                            tabindex="0"
-                            role="menu"
-                            :aria-label="$t('settings.settings')"
-                            class="dropdown-content mt-2 z-[200] w-56 max-h-[70vh] overflow-y-auto p-1 rounded-lg border border-base-content/10 bg-base-100 shadow-xl"
-                        >
-                            <template v-if="yamlLogLevels.length > 0">
-                                <p class="px-2 pt-1 pb-0.5 text-[0.7rem] text-base-content/45">Levels to observe</p>
-                                <MenuRow
-                                    v-for="control in yamlLogLevels"
-                                    :key="control.key"
-                                    toggle
-                                    :label="control.label"
-                                    :model-value="control.enabled"
-                                    @update:model-value="toggleYamlControl('logs', control.key, control.enabled)"
-                                />
-                            </template>
-                        </div>
-                    </div>
-
-                    <div class="w-px h-4 bg-base-content/10 mx-0.5"></div>
-
-                    <!-- Pause -->
-                    <IconButton
-                        :label="pauseLogsStore.is_paused ? $t('resume') : $t('pause')"
-                        variant="base"
-                        @click="pauseLogsStore.toggle()"
-                    >
-                        <PlayIcon
-                            v-if="pauseLogsStore.is_paused"
-                            class="w-4 text-warning"
-                        />
-                        <IconPause
-                            v-else
-                            class="w-4"
-                        />
-                    </IconButton>
-                </template>
-            </ViewToolbar>
-
-            <!-- Pause Banner -->
-            <PauseBanner
-                :paused="pauseLogsStore.is_paused"
-                class="relative z-20"
+        <Teleport
+            v-if="levelsInSidebar"
+            defer
+            to="#ld-buddy-levels"
+        >
+            <ThemeBuddyGroups
+                switches
+                :online="levelBuddies.filter((buddy) => buddy.on)"
+                :offline="levelBuddies.filter((buddy) => !buddy.on)"
+                @toggle="toggleLevelBuddy"
             />
+        </Teleport>
 
-            <!-- New entries -->
-            <button
-                v-if="!inScreenWindow && logStore.incomingCount > 0"
-                @click="loadNewEntries"
-                class="w-full shrink-0 text-[11px] text-primary px-3 py-1.5 flex items-center justify-center gap-1.5 hover:underline"
-            >
-                <ArrowPathIcon class="w-3 h-3" />
-                <span>{{ $t('load_new_entries', { count: logStore.incomingCount }) }}</span>
-            </button>
-
-            <div
-                ref="listRef"
-                class="flex-1 min-h-0 overflow-y-auto overflow-x-hidden"
-            >
-                <div
-                    v-if="logs.length > 0"
-                    class="pb-3"
-                >
-                    <div ref="listTopRef"></div>
-                    <table
-                        class="table table-fixed w-full log-table"
-                        data-row-list
-                    >
-                        <thead class="ld-thead">
-                            <tr>
-                                <th class="w-[120px]">{{ $t('level') }}</th>
-                                <th>{{ $t('message') }}</th>
-                                <th class="w-[190px] text-right">{{ $t('origin') }}</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <template
-                                v-for="(logsOnTime, timeKey) in groupedLogsByRelativeTime"
-                                :key="timeKey"
-                            >
-                                <!-- Time Group Header -->
-                                <tr class="ld-group">
-                                    <td colspan="3">
-                                        <button
-                                            type="button"
-                                            class="ld-group-label"
-                                            :aria-expanded="!collapsedGroups[timeKey]"
-                                            @click="toggleGroup(timeKey)"
-                                        >
-                                            {{ timeKey }}
-                                            <ChevronDownIcon
-                                                class="ld-group-chevron"
-                                                :class="{ 'is-collapsed': collapsedGroups[timeKey] }"
-                                            />
-                                        </button>
-                                    </td>
-                                </tr>
-
-                                <!-- Logs -->
-                                <template
-                                    v-for="log in logsOnTime"
-                                    v-if="!collapsedGroups[timeKey]"
-                                    :key="`log-group-${log.log_id}`"
-                                >
-                                    <!-- Log Row -->
-                                    <tr
-                                        :data-log-id="log.log_id"
-                                        :data-row-id="log.log_id"
-                                        :id="`ld-anchor-${log.log_id}`"
-                                        tabindex="0"
-                                        :aria-expanded="isOpen(log.log_id)"
-                                        class="ld-row"
-                                        :class="{ 'is-open': isOpen(log.log_id) }"
-                                        @click="toggleLogExpand(log.log_id)"
-                                        @keydown="onRowKeydown($event, log.log_id)"
-                                    >
-                                        <!-- Level badge -->
-                                        <td class="whitespace-nowrap">
-                                            <span
-                                                class="inline-flex items-center gap-2 text-xs font-medium whitespace-nowrap capitalize"
-                                                :class="levelClasses(log.level).text"
-                                            >
-                                                <span
-                                                    class="size-1.5 shrink-0 rounded-full"
-                                                    :class="levelClasses(log.level).dot"
-                                                ></span>
-                                                {{ log.level }}
-                                            </span>
-                                        </td>
-                                        <!-- Message (single line) -->
-                                        <td class="text-[13px]">
-                                            <div class="flex items-center justify-between gap-2 min-w-0">
-                                                <span
-                                                    class="truncate min-w-0"
-                                                    :title="log.message"
-                                                    >{{ log.message }}</span
-                                                >
-                                                <div class="flex items-center gap-2 shrink-0">
-                                                    <RelatedJobButton
-                                                        v-if="log.related_job"
-                                                        :related-job="log.related_job"
-                                                        :origin-id="log.log_id"
-                                                    />
-                                                    <span
-                                                        class="font-mono text-[11px] text-base-content/35 whitespace-nowrap"
-                                                    >
-                                                        {{ dayjs(log.created_at).format('HH:mm:ss') }}
-                                                    </span>
-                                                </div>
-                                            </div>
-                                        </td>
-                                        <!-- Origin -->
-                                        <td class="text-xs truncate text-right">
-                                            <div class="flex justify-end min-w-0">
-                                                <DumpLink
-                                                    v-if="showOrigin(log)"
-                                                    :ide-handler="log.ide_handle"
-                                                    truncate
-                                                    middle-truncate
-                                                    :max-length="24"
-                                                    class="opacity-70 hover:opacity-100"
-                                                />
-                                                <span
-                                                    v-else
-                                                    class="opacity-40"
-                                                    >—</span
-                                                >
-                                            </div>
-                                        </td>
-                                    </tr>
-
-                                    <!-- Expanded Content -->
-                                    <tr
-                                        v-if="isOpen(log.log_id)"
-                                        class="ld-row-detail"
-                                    >
-                                        <td
-                                            colspan="3"
-                                            class="!py-3"
-                                        >
-                                            <div
-                                                class="mb-3 rounded-lg border border-base-content/10 bg-base-100 overflow-hidden"
-                                            >
-                                                <div
-                                                    class="text-xs p-2.5 leading-relaxed font-mono break-words whitespace-pre-wrap max-h-60 overflow-y-auto"
-                                                    v-text="log.message"
-                                                ></div>
-                                                <div
-                                                    v-if="showOrigin(log) || canCopyToMarkdown(log)"
-                                                    class="flex items-center gap-2 pl-2.5 pr-1 h-8 border-t border-base-content/[0.06] bg-base-content/[0.02]"
-                                                >
-                                                    <a
-                                                        v-if="showOrigin(log)"
-                                                        :href="generateLink(log.ide_handle)"
-                                                        class="flex items-center gap-1.5 min-w-0 text-[11px] font-mono text-base-content/60 hover:text-base-content"
-                                                        :title="`${$t('origin')}: ${log.ide_handle.real_path || log.ide_handle.class_name}:${log.ide_handle.line}`"
-                                                        @click.stop
-                                                    >
-                                                        <ArrowTopRightOnSquareIcon class="w-3.5 h-3.5 shrink-0" />
-                                                        <span class="truncate"
-                                                            >{{ log.ide_handle.class_name }}:{{
-                                                                log.ide_handle.line
-                                                            }}</span
-                                                        >
-                                                    </a>
-                                                    <button
-                                                        v-if="canCopyToMarkdown(log)"
-                                                        class="btn btn-xs btn-ghost gap-1.5 ml-auto shrink-0 font-normal text-base-content/60"
-                                                        @click.stop="copyToMarkdown(log)"
-                                                    >
-                                                        <CheckIcon
-                                                            v-if="copiedLogId === log.log_id"
-                                                            class="w-3.5 text-success"
-                                                        />
-                                                        <ClipboardDocumentIcon
-                                                            v-else
-                                                            class="w-3.5"
-                                                        />
-                                                        {{ $t('copy_to_markdown') }}
-                                                    </button>
-                                                </div>
-                                            </div>
-
-                                            <!-- Stack Trace -->
-                                            <div v-if="log.code_snippet && log.code_snippet.length > 0">
-                                                <CodeSnippet
-                                                    :code_snippet="log.code_snippet"
-                                                    :ide_handle="log.ide_handle"
-                                                />
-                                            </div>
-
-                                            <!-- Payload -->
-                                            <div v-else-if="log.context && log.context.length > 0">
-                                                <div class="px-1">
-                                                    <div v-safe-html="log.context[0]"></div>
-                                                </div>
-                                            </div>
-
-                                            <!-- Request / Routing / Queries — collapsible toggle -->
-                                            <div
-                                                v-if="
-                                                    log.requests &&
-                                                    (log.requests.headers ||
-                                                        log.requests.body ||
-                                                        Object.keys(log.requests?.routeContext || {}).length > 0 ||
-                                                        (log.queries && log.queries.length > 0))
-                                                "
-                                                class="mt-3"
-                                            >
-                                                <!-- Toggle button -->
-                                                <button
-                                                    class="flex items-center gap-1.5 text-xs text-base-content/50 hover:text-base-content/80 transition-colors"
-                                                    @click.stop="toggleRequestSection(log.log_id)"
-                                                >
-                                                    <ChevronDownIcon
-                                                        class="w-3.5 h-3.5 transition-transform duration-200"
-                                                        :class="{ 'rotate-180': expandedRequestLogIds.has(log.log_id) }"
-                                                    />
-                                                    <span>Request</span>
-                                                </button>
-
-                                                <!-- Collapsible content -->
-                                                <div
-                                                    v-if="expandedRequestLogIds.has(log.log_id)"
-                                                    class="mt-3 space-y-4"
-                                                >
-                                                    <!-- Headers -->
-                                                    <div
-                                                        v-if="
-                                                            log.requests.headers &&
-                                                            Object.keys(log.requests.headers).length > 0
-                                                        "
-                                                        class="space-y-1"
-                                                    >
-                                                        <span class="font-semibold ml-1 text-xs">Headers</span>
-                                                        <div
-                                                            class="overflow-x-auto rounded-md border border-base-content/10 bg-base-200"
-                                                        >
-                                                            <table class="table table-sm">
-                                                                <tbody>
-                                                                    <tr
-                                                                        v-for="(value, key) in log.requests.headers"
-                                                                        :key="key"
-                                                                    >
-                                                                        <th class="whitespace-nowrap">{{ key }}</th>
-                                                                        <td class="break-all">
-                                                                            <code
-                                                                                class="overflow-y-hidden scrollbar-hidden max-h-32 overflow-x-scroll scrollbar-hidden-x"
-                                                                                >{{ value }}</code
-                                                                            >
-                                                                        </td>
-                                                                    </tr>
-                                                                </tbody>
-                                                            </table>
-                                                        </div>
-                                                    </div>
-
-                                                    <!-- Body -->
-                                                    <div
-                                                        v-if="log.requests.body"
-                                                        class="space-y-1"
-                                                    >
-                                                        <span class="font-semibold ml-1 text-xs">Body</span>
-                                                        <div
-                                                            class="overflow-x-auto rounded-md border border-base-content/10 bg-base-200"
-                                                        >
-                                                            <pre
-                                                                class="scrollbar-hidden mx-5 my-3 overflow-y-hidden text-xs lg:text-sm"
-                                                            ><code class="overflow-y-hidden scrollbar-hidden overflow-x-scroll scrollbar-hidden-x">{{ log.requests.body }}</code></pre>
-                                                        </div>
-                                                    </div>
-
-                                                    <!-- Routing -->
-                                                    <div
-                                                        v-if="Object.keys(log.requests?.routeContext || {}).length > 0"
-                                                        class="space-y-1"
-                                                    >
-                                                        <span class="font-semibold ml-1 text-xs">Routing</span>
-                                                        <div
-                                                            class="overflow-x-auto rounded-md border border-base-content/10 bg-base-200"
-                                                        >
-                                                            <table class="table table-sm">
-                                                                <tbody>
-                                                                    <tr v-if="log.requests.routeContext?.controller">
-                                                                        <th>Controller</th>
-                                                                        <td>
-                                                                            {{ log.requests.routeContext.controller }}
-                                                                        </td>
-                                                                    </tr>
-                                                                    <tr v-if="log.requests.routeContext?.middleware">
-                                                                        <th>Middleware</th>
-                                                                        <td>
-                                                                            {{ log.requests.routeContext.middleware }}
-                                                                        </td>
-                                                                    </tr>
-                                                                    <tr v-if="log.requests.routeContext?.routeName">
-                                                                        <th>Route name</th>
-                                                                        <td>
-                                                                            {{ log.requests.routeContext.routeName }}
-                                                                        </td>
-                                                                    </tr>
-                                                                </tbody>
-                                                            </table>
-                                                        </div>
-                                                    </div>
-
-                                                    <!-- Queries -->
-                                                    <div
-                                                        v-if="log.queries && log.queries.length > 0"
-                                                        class="space-y-2"
-                                                    >
-                                                        <span class="font-semibold ml-1 text-xs">Queries</span>
-                                                        <div
-                                                            v-for="(query, queryIndex) in log.queries"
-                                                            :key="queryIndex"
-                                                            class="border border-base-content/10 rounded p-2 bg-base-200"
-                                                        >
-                                                            <DumpQuery :query="query" />
-                                                        </div>
-                                                    </div>
-                                                </div>
-                                            </div>
-                                        </td>
-                                    </tr>
-                                </template>
-                            </template>
-                        </tbody>
-                    </table>
-
+        <ViewToolbar
+            v-if="!hideHeader"
+            :can-clear="totalLogs > 0"
+            :on-clear="clear"
+            :clear-button="false"
+            dense
+            class="shrink-0"
+        >
+            <template #title>
+                <div class="flex items-center gap-1.5 shrink-0">
                     <div
-                        v-if="hasMore"
-                        class="py-3 flex justify-center"
+                        v-if="!inScreenWindow"
+                        role="group"
+                        :aria-label="$t('tail_log.source')"
+                        class="inline-flex h-6 shrink-0 rounded-ld-sm border border-base-content/12 bg-base-content/[0.02] overflow-hidden"
+                        data-ld-action="source"
                     >
                         <button
-                            @click="loadMore"
-                            class="btn btn-ghost btn-xs text-base-content/70"
+                            type="button"
+                            :aria-pressed="!isTail"
+                            :class="sourceButton(!isTail)"
+                            @click="isTail = false"
                         >
-                            {{ $t('load_more', { count: logs.length - visibleLogs.length }) }}
+                            {{ $t('tail_log.from_app') }}
+                        </button>
+                        <button
+                            type="button"
+                            :aria-pressed="isTail"
+                            :class="sourceButton(isTail)"
+                            :title="tailLogStore.filePath || undefined"
+                            @click="isTail = true"
+                        >
+                            Tail File
                         </button>
                     </div>
-                    <div ref="listBottomRef"></div>
+
+                    <div
+                        v-if="isTail"
+                        class="dropdown dropdown-bottom dropdown-start inline-flex items-center shrink-0"
+                    >
+                        <button
+                            tabindex="0"
+                            type="button"
+                            :aria-label="$t('tail_log.log_files')"
+                            :title="tailLogStore.filePath || $t('tail_log.log_files')"
+                            class="inline-flex items-center gap-1.5 h-6 max-w-36 px-2 rounded-ld-sm border border-base-content/12 bg-base-content/[0.02] font-mono text-ld-xs font-medium leading-none text-base-content/90 hover:bg-base-content/[0.06] cursor-pointer transition-colors"
+                            @click="refreshFiles()"
+                        >
+                            <span
+                                aria-hidden="true"
+                                class="size-1.5 rounded-full bg-success shrink-0"
+                            ></span>
+                            <span class="truncate">{{ fileName || 'laravel.log' }}</span>
+                            <ChevronDownIcon class="size-3 text-base-content/45 shrink-0" />
+                        </button>
+                        <div
+                            tabindex="0"
+                            role="menu"
+                            :aria-label="$t('tail_log.log_files')"
+                            class="dropdown-content mt-2 z-[200] w-72 max-h-[60vh] overflow-y-auto p-1.5 rounded-ld-lg border border-base-content/15 bg-base-300 shadow-2xl"
+                        >
+                            <div class="flex items-center justify-between px-2.5 pt-0.5 pb-1">
+                                <span
+                                    class="text-ld-2xs font-semibold uppercase tracking-[0.06em] text-base-content/40"
+                                    >{{ $t('tail_log.log_files') }}</span
+                                >
+                                <button
+                                    type="button"
+                                    class="grid place-items-center size-5 rounded text-base-content/50 hover:bg-base-content/10 hover:text-base-content cursor-pointer"
+                                    :aria-label="$t('tail_log.rescan')"
+                                    @click.stop="refreshFiles()"
+                                >
+                                    <ArrowPathIcon
+                                        class="size-3"
+                                        :class="{ 'animate-spin': tailLogStore.loadingFiles }"
+                                    />
+                                </button>
+                            </div>
+                            <p
+                                v-if="!tailLogStore.loadingFiles && tailLogStore.availableFiles.length === 0"
+                                class="px-2.5 py-3 text-center text-xs text-base-content/45"
+                            >
+                                {{ $t('tail_log.no_log_files_found') }}
+                            </p>
+                            <button
+                                v-for="file in tailLogStore.availableFiles"
+                                :key="file.path"
+                                type="button"
+                                role="menuitemradio"
+                                :aria-checked="file.path === tailLogStore.filePath"
+                                :title="file.path"
+                                class="flex items-center justify-between gap-2 w-full px-2.5 py-1.5 rounded-md text-xs text-base-content/90 hover:bg-base-content/8 cursor-pointer transition-colors"
+                                @click="selectFile(file.path)"
+                            >
+                                <span class="flex items-center gap-2 min-w-0">
+                                    <CheckIcon
+                                        class="size-3.5 text-primary shrink-0"
+                                        :class="{ invisible: file.path !== tailLogStore.filePath }"
+                                    />
+                                    <span class="truncate font-mono text-ld-xs">{{ file.name }}</span>
+                                </span>
+                                <span class="shrink-0 font-mono text-ld-2xs text-base-content/40">{{
+                                    shortDir(file)
+                                }}</span>
+                            </button>
+                            <div class="my-1.5 h-px bg-base-content/10"></div>
+                            <button
+                                type="button"
+                                role="menuitem"
+                                class="flex items-center gap-2 w-full px-2.5 py-1.5 rounded-md text-xs text-base-content/85 hover:bg-base-content/8 hover:text-base-content cursor-pointer transition-colors"
+                                @click="pickFile()"
+                            >
+                                <FolderOpenIcon class="size-3.5 text-base-content/55 shrink-0" />
+                                <span>{{ $t('tail_log.choose_another_file') }}</span>
+                            </button>
+                        </div>
+                    </div>
                 </div>
+            </template>
+
+            <template #chips>
+                <div
+                    role="group"
+                    :aria-label="$t('level')"
+                    class="inline-flex items-center h-6 p-0.5 gap-0.5 rounded-ld-sm border border-base-content/12 bg-base-content/[0.02] shrink-0"
+                >
+                    <button
+                        type="button"
+                        :aria-pressed="levelFilter === null"
+                        :title="`${$t('tail_log.all')} (${totalLogs})`"
+                        :class="chipClass(null)"
+                        @click="levelFilter = null"
+                    >
+                        <span>{{ $t('tail_log.all') }}</span>
+                        <span class="font-mono text-ld-2xs opacity-75">{{ totalLogs }}</span>
+                    </button>
+                    <button
+                        v-for="bucket in LEVEL_BUCKETS"
+                        :key="bucket"
+                        type="button"
+                        :aria-pressed="levelFilter === bucket"
+                        :aria-label="`${bucketLabel(bucket)}: ${bucketCounts[bucket]}`"
+                        :title="`${bucketLabel(bucket)} (${bucketCounts[bucket]})`"
+                        :class="chipClass(bucket)"
+                        @click="levelFilter = levelFilter === bucket ? null : bucket"
+                    >
+                        <span
+                            aria-hidden="true"
+                            class="size-2 rounded-full shrink-0 transition-opacity"
+                            :class="[
+                                BUCKET_DOT[bucket],
+                                levelFilter !== bucket && bucketCounts[bucket] === 0 ? 'opacity-45' : ''
+                            ]"
+                        ></span>
+                        <span class="font-mono text-ld-2xs">{{ bucketCounts[bucket] }}</span>
+                    </button>
+                </div>
+            </template>
+
+            <template #right>
+                <span
+                    v-if="!isTail"
+                    class="hidden @3xl:inline shrink-0 font-mono text-ld-xs text-base-content/50 tabular-nums whitespace-nowrap"
+                >
+                    <strong class="font-semibold text-base-content/85">{{ logs.length }}</strong>
+                    {{ logs.length === 1 ? 'entry' : 'entries' }}
+                </span>
+                <button
+                    v-if="!isViewer"
+                    type="button"
+                    :disabled="isTail"
+                    :aria-label="pauseLogsStore.is_paused ? $t('resume') : $t('pause')"
+                    :title="pauseLogsStore.is_paused ? $t('resume') : $t('pause')"
+                    :class="toolButton(!isTail && pauseLogsStore.is_paused)"
+                    data-ld-action="pause"
+                    @click="pauseLogsStore.toggle()"
+                >
+                    <PlayIcon
+                        v-if="!isTail && pauseLogsStore.is_paused"
+                        class="size-3.5 text-warning"
+                    />
+                    <IconPause
+                        v-else
+                        class="size-3.5"
+                    />
+                </button>
 
                 <div
-                    v-else
-                    class="flex items-center justify-center h-full min-h-[12rem] pointer-events-none"
+                    class="dropdown dropdown-bottom dropdown-end inline-flex items-center shrink-0"
+                    data-ld-action="options"
                 >
-                    <EmptyState screen="logs" />
+                    <button
+                        tabindex="0"
+                        type="button"
+                        aria-label="Log options"
+                        title="Log options & observed levels"
+                        :class="toolButton(false)"
+                        @click.stop
+                    >
+                        <EllipsisHorizontalIcon class="size-3.5" />
+                    </button>
+
+                    <div
+                        tabindex="0"
+                        role="menu"
+                        aria-label="Log options"
+                        class="dropdown-content mt-2 z-[200] w-60 max-h-[70vh] overflow-y-auto p-1.5 rounded-ld-lg border border-base-content/15 bg-base-300 shadow-2xl"
+                    >
+                        <button
+                            type="button"
+                            role="menuitemcheckbox"
+                            :aria-checked="displayLastLog"
+                            class="flex items-center justify-between gap-3 w-full px-2.5 py-1.5 rounded-md text-xs text-base-content/90 hover:bg-base-content/8 cursor-pointer transition-colors"
+                            @click.stop="displayLastLog = !displayLastLog"
+                        >
+                            <span>Auto expand newest log</span>
+                            <span
+                                aria-hidden="true"
+                                class="relative inline-flex items-center shrink-0 w-7 h-4 rounded-full transition-colors"
+                                :class="displayLastLog ? 'bg-primary' : 'bg-base-content/20'"
+                            >
+                                <span
+                                    class="size-3 rounded-full bg-white shadow-xs transition-transform"
+                                    :class="displayLastLog ? 'translate-x-3.5' : 'translate-x-0.5'"
+                                ></span>
+                            </span>
+                        </button>
+
+                        <button
+                            v-if="isTail && tailLogStore.filePath"
+                            type="button"
+                            role="menuitem"
+                            class="flex items-center gap-2 w-full px-2.5 py-1.5 mt-0.5 rounded-md text-xs text-error hover:bg-error/12 cursor-pointer transition-colors"
+                            @click="clearFile()"
+                        >
+                            <DocumentMinusIcon class="size-3.5 shrink-0" />
+                            <span class="truncate">{{ $t('tail_log.clear_log_file_contents') }}</span>
+                        </button>
+
+                        <template v-if="!isTail && !isViewer && !levelsInSidebar && yamlLogLevels.length > 0">
+                            <div class="my-1.5 h-px bg-base-content/10"></div>
+                            <p
+                                class="px-2.5 pt-0.5 pb-1 text-ld-2xs font-semibold uppercase tracking-[0.06em] text-base-content/40"
+                            >
+                                laradumps.yaml · app.observers.logs
+                            </p>
+                            <button
+                                v-for="control in yamlLogLevels"
+                                :key="control.key"
+                                type="button"
+                                role="menuitemcheckbox"
+                                :aria-checked="control.enabled"
+                                class="flex items-center justify-between gap-3 w-full px-2.5 py-1.5 rounded-md text-xs text-base-content/90 hover:bg-base-content/8 cursor-pointer transition-colors"
+                                @click.stop="
+                                    handleConfigChanged('app.observers.logs', { [control.key]: !control.enabled })
+                                "
+                            >
+                                <span class="truncate">{{ control.label }}</span>
+                                <span
+                                    aria-hidden="true"
+                                    class="relative inline-flex items-center shrink-0 w-7 h-4 rounded-full transition-colors"
+                                    :class="control.enabled ? 'bg-primary' : 'bg-base-content/20'"
+                                >
+                                    <span
+                                        class="size-3 rounded-full bg-white shadow-xs transition-transform"
+                                        :class="control.enabled ? 'translate-x-3.5' : 'translate-x-0.5'"
+                                    ></span>
+                                </span>
+                            </button>
+                        </template>
+                    </div>
                 </div>
+            </template>
+        </ViewToolbar>
+
+        <PauseBanner
+            v-if="!isTail"
+            :paused="pauseLogsStore.is_paused"
+            class="relative z-20"
+        />
+
+        <div
+            v-if="isTail && tailLogStore.error"
+            class="flex items-center gap-2 text-xs text-warning bg-warning/10 border-b border-warning/20 px-4 py-2"
+        >
+            <ExclamationTriangleIcon class="w-4 shrink-0" />
+            <span class="truncate">{{ tailLogStore.error.message }}</span>
+        </div>
+
+        <button
+            v-if="!inScreenWindow && store.incomingCount > 0"
+            type="button"
+            class="w-full shrink-0 text-ld-xs text-primary px-3 py-1.5 border-b border-base-content/[0.08] bg-primary/[0.05] flex items-center justify-center gap-1.5 hover:bg-primary/[0.1] cursor-pointer transition-colors"
+            @click="loadNewEntries"
+        >
+            <ArrowPathIcon class="w-3 h-3" />
+            <span>{{ $t('load_new_entries', { count: store.incomingCount }) }}</span>
+        </button>
+
+        <div
+            ref="listRef"
+            class="flex-1 min-h-0 overflow-y-auto overflow-x-hidden"
+        >
+            <template v-if="logs.length > 0">
+                <ol
+                    class="list-none m-0 p-0 text-ld-md"
+                    data-row-list
+                    :aria-label="$t('message')"
+                >
+                    <li
+                        v-for="log in visibleLogs"
+                        :key="log.log_id"
+                        class="border-b border-base-content/[0.08] transition-colors"
+                        :class="[
+                            BUCKET_ROW[levelBucket(log.level)],
+                            isOpen(log.log_id) ? BUCKET_OPEN_BORDER[levelBucket(log.level)] : ''
+                        ]"
+                    >
+                        <div
+                            :id="`ld-anchor-${log.log_id}`"
+                            :data-log-id="log.log_id"
+                            :data-row-id="log.log_id"
+                            tabindex="0"
+                            :aria-expanded="isOpen(log.log_id)"
+                            class="ld-log-row grid items-center gap-2.5 px-3.5 py-2.5 cursor-pointer focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary"
+                            @click="toggleLogExpand(log.log_id)"
+                            @keydown="onRowKeydown($event, log.log_id)"
+                        >
+                            <span
+                                class="inline-flex items-center justify-center w-fit h-5 px-1.5 rounded-ld-sm font-mono text-ld-2xs font-semibold uppercase tracking-[0.04em]"
+                                :class="BUCKET_BADGE[levelBucket(log.level)]"
+                                :data-log-level="String(log.level || '').toLowerCase()"
+                                >{{ log.level }}</span
+                            >
+
+                            <div class="min-w-0 flex flex-col gap-0.5">
+                                <div class="flex items-center gap-1.5 min-w-0">
+                                    <span
+                                        class="truncate font-medium"
+                                        :class="
+                                            levelBucket(log.level) === 'debug'
+                                                ? 'text-base-content/60'
+                                                : 'text-base-content/95'
+                                        "
+                                        :title="log.message"
+                                        >{{ log.message }}</span
+                                    >
+                                </div>
+                                <div
+                                    v-if="log.channel || showOrigin(log)"
+                                    class="flex items-center gap-1.5 min-w-0 font-mono text-ld-xs text-base-content/40"
+                                >
+                                    <span
+                                        v-if="log.channel"
+                                        class="shrink-0"
+                                        >{{ log.channel }}</span
+                                    >
+                                    <span
+                                        v-if="log.channel && showOrigin(log)"
+                                        aria-hidden="true"
+                                        >·</span
+                                    >
+                                    <DumpLink
+                                        v-if="showOrigin(log)"
+                                        :ide-handler="log.ide_handle"
+                                        truncate
+                                        middle-truncate
+                                        :max-length="36"
+                                        class="text-info/85 hover:text-info hover:underline"
+                                    />
+                                </div>
+                            </div>
+
+                            <span class="font-mono text-ld-xs text-base-content/40 tabular-nums whitespace-nowrap">{{
+                                dayjs(log.created_at).format('HH:mm:ss')
+                            }}</span>
+                        </div>
+
+                        <div
+                            v-if="isOpen(log.log_id)"
+                            class="px-3.5 pt-0.5 pb-3.5 flex flex-col gap-2.5"
+                        >
+                            <div
+                                class="grid gap-2.5"
+                                :class="
+                                    contextOf(log) || hasRequest(log)
+                                        ? 'grid-cols-1 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]'
+                                        : 'grid-cols-1'
+                                "
+                            >
+                                <div
+                                    class="min-w-0 overflow-hidden px-3 py-2.5 rounded-lg border border-base-content/10 bg-base-200/80"
+                                >
+                                    <div class="flex items-center justify-between gap-2 mb-2">
+                                        <span
+                                            class="text-ld-2xs font-semibold uppercase tracking-wider text-base-content/40"
+                                            >Message &amp; Stack Trace</span
+                                        >
+                                        <DumpLink
+                                            v-if="showOrigin(log)"
+                                            :ide-handler="log.ide_handle"
+                                            truncate
+                                            :max-length="32"
+                                            class="font-mono text-ld-xs text-info hover:underline"
+                                        />
+                                    </div>
+
+                                    <div
+                                        class="font-mono text-xs leading-[1.55] font-semibold text-base-content whitespace-pre-wrap break-words"
+                                        v-text="log.message"
+                                    ></div>
+
+                                    <CodeSnippetPanel
+                                        v-if="log.code_snippet?.length"
+                                        :key="log.log_id"
+                                        class="mt-2.5"
+                                        :code-snippet="log.code_snippet"
+                                        :ide-handle="log.ide_handle"
+                                        :level-bucket="levelBucket(log.level)"
+                                        :project-path="currentProjectStore.projectInfo?.path"
+                                    />
+                                </div>
+
+                                <div
+                                    v-if="contextOf(log) || hasRequest(log)"
+                                    class="min-w-0 max-h-80 overflow-auto px-3 py-2.5 rounded-lg border border-base-content/10 bg-base-200/80"
+                                >
+                                    <div class="flex items-center justify-between gap-2 mb-2">
+                                        <span
+                                            class="text-ld-2xs font-semibold uppercase tracking-wider text-base-content/40"
+                                            >Details</span
+                                        >
+                                        <div class="flex items-center gap-1">
+                                            <button
+                                                v-if="contextOf(log)"
+                                                type="button"
+                                                class="px-2 py-0.5 rounded-ld-sm border text-ld-xs font-medium cursor-pointer transition-colors"
+                                                :class="
+                                                    activeDetailTab(log) === 'context'
+                                                        ? 'border-base-content/20 bg-base-content/10 text-base-content'
+                                                        : 'border-base-content/10 text-base-content/55 hover:text-base-content'
+                                                "
+                                                @click="setDetailTab(log.log_id, 'context')"
+                                            >
+                                                {{ $t('tail_log.context') }}
+                                            </button>
+                                            <button
+                                                v-if="hasRequest(log)"
+                                                type="button"
+                                                class="px-2 py-0.5 rounded-ld-sm border text-ld-xs font-medium cursor-pointer transition-colors"
+                                                :class="
+                                                    activeDetailTab(log) === 'request'
+                                                        ? 'border-base-content/20 bg-base-content/10 text-base-content'
+                                                        : 'border-base-content/10 text-base-content/55 hover:text-base-content'
+                                                "
+                                                @click="setDetailTab(log.log_id, 'request')"
+                                            >
+                                                Request
+                                            </button>
+                                        </div>
+                                    </div>
+
+                                    <div
+                                        v-if="contextOf(log) && activeDetailTab(log) === 'context'"
+                                        class="text-xs font-mono"
+                                        :aria-label="$t('tail_log.context')"
+                                    >
+                                        <div v-safe-html="contextOf(log)"></div>
+                                    </div>
+
+                                    <div
+                                        v-else-if="hasRequest(log) && activeDetailTab(log) === 'request'"
+                                        class="space-y-3 text-xs"
+                                    >
+                                        <div
+                                            v-if="Object.keys(log.requests?.routeContext || {}).length > 0"
+                                            class="space-y-1"
+                                        >
+                                            <span
+                                                class="text-ld-2xs font-semibold uppercase tracking-wider text-base-content/40"
+                                                >Routing</span
+                                            >
+                                            <div class="space-y-1 font-mono text-ld-xs">
+                                                <div
+                                                    v-if="log.requests.routeContext?.routeName"
+                                                    class="flex justify-between gap-2 px-2 py-1 rounded bg-base-content/[0.04]"
+                                                >
+                                                    <span class="text-base-content/45">route</span>
+                                                    <span class="text-base-content text-right break-all">{{
+                                                        log.requests.routeContext.routeName
+                                                    }}</span>
+                                                </div>
+                                                <div
+                                                    v-if="log.requests.routeContext?.controller"
+                                                    class="flex justify-between gap-2 px-2 py-1 rounded bg-base-content/[0.04]"
+                                                >
+                                                    <span class="text-base-content/45">controller</span>
+                                                    <span class="text-base-content text-right break-all">{{
+                                                        log.requests.routeContext.controller
+                                                    }}</span>
+                                                </div>
+                                                <div
+                                                    v-if="log.requests.routeContext?.middleware"
+                                                    class="flex justify-between gap-2 px-2 py-1 rounded bg-base-content/[0.04]"
+                                                >
+                                                    <span class="text-base-content/45">middleware</span>
+                                                    <span class="text-base-content text-right break-all">{{
+                                                        log.requests.routeContext.middleware
+                                                    }}</span>
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        <div
+                                            v-if="log.requests.headers && Object.keys(log.requests.headers).length > 0"
+                                            class="space-y-1"
+                                        >
+                                            <span
+                                                class="text-ld-2xs font-semibold uppercase tracking-wider text-base-content/40"
+                                                >Headers</span
+                                            >
+                                            <div class="space-y-1 font-mono text-ld-xs">
+                                                <div
+                                                    v-for="(value, key) in log.requests.headers"
+                                                    :key="key"
+                                                    class="flex justify-between gap-2 px-2 py-1 rounded bg-base-content/[0.04]"
+                                                >
+                                                    <span class="text-base-content/45 shrink-0">{{ key }}</span>
+                                                    <span class="text-base-content text-right break-all">{{
+                                                        value
+                                                    }}</span>
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        <div
+                                            v-if="log.requests.body"
+                                            class="space-y-1"
+                                        >
+                                            <span
+                                                class="text-ld-2xs font-semibold uppercase tracking-wider text-base-content/40"
+                                                >Body</span
+                                            >
+                                            <pre
+                                                class="overflow-x-auto rounded bg-base-content/[0.04] px-2.5 py-1.5 font-mono text-ld-xs text-base-content"
+                                            ><code>{{ log.requests.body }}</code></pre>
+                                        </div>
+
+                                        <div
+                                            v-if="log.queries && log.queries.length > 0"
+                                            class="space-y-1.5"
+                                        >
+                                            <span
+                                                class="text-ld-2xs font-semibold uppercase tracking-wider text-base-content/40"
+                                                >Queries</span
+                                            >
+                                            <div
+                                                v-for="(query, queryIndex) in log.queries"
+                                                :key="queryIndex"
+                                                class="rounded bg-base-content/[0.04] p-2"
+                                            >
+                                                <DumpQuery :query="query" />
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div
+                                v-if="canCopy(log)"
+                                class="flex items-center justify-end"
+                            >
+                                <button
+                                    type="button"
+                                    class="inline-flex items-center gap-1.5 h-6 px-2.5 rounded-ld-sm border border-base-content/15 bg-base-content/[0.04] text-ld-xs font-medium text-base-content/80 hover:bg-base-content/10 hover:text-base-content cursor-pointer transition-colors"
+                                    @click="copyToMarkdown(log)"
+                                >
+                                    <CheckIcon
+                                        v-if="copiedLogId === log.log_id"
+                                        class="size-3 text-success"
+                                    />
+                                    <ClipboardDocumentIcon
+                                        v-else
+                                        class="size-3"
+                                    />
+                                    <span>{{ copiedLogId === log.log_id ? 'Copied!' : $t('copy_to_markdown') }}</span>
+                                </button>
+                            </div>
+                        </div>
+                    </li>
+                </ol>
+
+                <div
+                    v-if="hasMore"
+                    class="py-3 flex justify-center"
+                >
+                    <button
+                        type="button"
+                        class="btn btn-ghost btn-xs text-base-content/70"
+                        @click="loadMore"
+                    >
+                        {{ $t('load_more', { count: logs.length - visibleLogs.length }) }}
+                    </button>
+                </div>
+            </template>
+
+            <div
+                v-else
+                class="flex items-center justify-center h-full min-h-[12rem] pointer-events-none"
+            >
+                <EmptyState :screen="isTail ? 'tail_logs' : 'logs'" />
             </div>
         </div>
     </div>
 </template>
 
 <style scoped>
-@reference "./../../styles.css";
-
-:deep(.log-table > tbody > tr > :where(th, td)) {
-    @apply p-1.5 px-2;
-}
-
-:deep(.log-table) {
-    border-collapse: separate;
-    border-spacing: 0;
+.ld-log-row {
+    grid-template-columns: 74px minmax(0, 1fr) auto;
 }
 </style>

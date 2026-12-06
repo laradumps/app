@@ -1,6 +1,6 @@
 import { Ref, ref } from 'vue';
 import { defineStore } from 'pinia';
-import { ConnectionConfig } from '@/types/ssh.type';
+import { ConnectionConfig } from '../../shared/types/ssh';
 
 export const useSSHStore = defineStore('ssh', () => {
     let storedConnections: ConnectionConfig[] = [];
@@ -11,6 +11,7 @@ export const useSSHStore = defineStore('ssh', () => {
     const connections: Ref<ConnectionConfig[]> = ref(storedConnections);
     const connecting = ref(false);
     const connected = ref(false);
+    const listenId = ref<number | null>(null);
 
     const getConnection = (id: number): ConnectionConfig | undefined => {
         return connections.value.find((connection: ConnectionConfig) => connection.id === id);
@@ -47,6 +48,8 @@ export const useSSHStore = defineStore('ssh', () => {
 
     return {
         connections,
+        listenId,
+        connected,
         setConnecting,
         connecting,
         remove,

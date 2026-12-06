@@ -1,12 +1,22 @@
 import { defineStore } from 'pinia';
 import { ref } from 'vue';
 
+export type SplitDragPreview = {
+    screenName: string;
+    label: string;
+    zone: 'right' | 'bottom' | null;
+    x: number;
+    y: number;
+};
+
 export const useSplitPanesStore = defineStore('split-panes', () => {
     const splitConfig = ref<{
         active: boolean;
         orientation: 'vertical' | 'horizontal';
         screenName: string;
     } | null>(null);
+
+    const dragPreview = ref<SplitDragPreview | null>(null);
 
     const setSplit = (screenName: string, orientation: 'vertical' | 'horizontal') => {
         splitConfig.value = {
@@ -22,6 +32,7 @@ export const useSplitPanesStore = defineStore('split-panes', () => {
 
     return {
         splitConfig,
+        dragPreview,
         setSplit,
         clearSplit
     };

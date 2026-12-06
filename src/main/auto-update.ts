@@ -2,28 +2,51 @@ import { autoUpdater, UpdateInfo } from 'electron-updater';
 import { BrowserWindow, ipcMain, app, shell } from 'electron';
 import { download } from 'electron-dl';
 import fs from 'fs';
+import path from 'path';
 import { getSettings } from './settings';
-import { channelForBeta, selectDmgFile } from './update-channel';
+import { selectDmgFile, updateChannelConfig, type UpdateChannelConfig } from '../shared/update-channel';
+
+const updateDir = (): string => path.join(app.getPath('temp'), 'laradumps-update');
+const UPDATE_CHECK_INTERVAL_MS = 4 * 60 * 60 * 1000;
 
 let globalUpdateInfo: UpdateInfo;
 let mainWindow: BrowserWindow;
+let updateDownloaded = false;
+let checkTimer: ReturnType<typeof setInterval> | null = null;
+let pendingRestore4x = false;
+let initialized = false;
 
-export const applyUpdateChannel = (beta: boolean): void => {
-    const config = channelForBeta(beta);
-    autoUpdater.allowPrerelease = config.allowPrerelease;
+export const applyUpdateChannel = (
+    options: {
+        betaChannel?: boolean;
+        restoreStable?: boolean;
+        version?: string | null;
+    } = {}
+): UpdateChannelConfig => {
+    const config = updateChannelConfig({
+        betaChannel: options.betaChannel ?? getSettings().beta_channel,
+        restoreStable: options.restoreStable,
+        version: options.version ?? app.getVersion()
+    });
     autoUpdater.channel = config.channel;
+    autoUpdater.allowPrerelease = config.allowPrerelease;
+    autoUpdater.allowDowngrade = config.allowDowngrade;
+    return config;
 };
 
 export const init = async (window: BrowserWindow) => {
     mainWindow = window;
+    applyUpdateChannel();
+
+    if (initialized) return;
+    initialized = true;
 
     if (process.platform === 'darwin') {
         process.env.ELECTRON_BUILDER_ALLOW_UNRESOLVED_DEPENDENCIES = 'true';
     }
 
     autoUpdater.autoDownload = false;
-    autoUpdater.autoInstallOnAppQuit = false;
-    applyUpdateChannel(Boolean(getSettings().beta_channel));
+    autoUpdater.autoInstallOnAppQuit = true;
 
     autoUpdater.on('checking-for-update', () => {
         console.log('[AutoUpdater] Checking for updates...');
@@ -31,49 +54,89 @@ export const init = async (window: BrowserWindow) => {
 
     autoUpdater.on('update-available', async (updateInfo: UpdateInfo): Promise<void> => {
         console.log('[AutoUpdater] Update available:', updateInfo.version);
+        if (pendingRestore4x) {
+            pendingRestore4x = false;
+            if (!/^4\./.test(String(updateInfo.version ?? ''))) {
+                mainWindow.webContents.send('autoUpdater:error', 'No 4.x release was found on the latest channel.');
+                return;
+            }
+        }
         globalUpdateInfo = updateInfo;
-        window.webContents.send('autoUpdater:update-available', updateInfo);
+        mainWindow.webContents.send('autoUpdater:update-available', updateInfo);
     });
 
     autoUpdater.on('update-not-available', () => {
         console.log('[AutoUpdater] No updates available');
-        window.webContents.send('autoUpdater:update-not-available');
+        pendingRestore4x = false;
+        mainWindow.webContents.send('autoUpdater:update-not-available');
     });
 
     autoUpdater.on('error', (err) => {
         console.error('[AutoUpdater] Error:', err.message);
-        window.webContents.send('autoUpdater:error', err.message);
+        pendingRestore4x = false;
+        mainWindow.webContents.send('autoUpdater:error', err.message);
     });
 
     autoUpdater.on('download-progress', (progress) => {
         console.log('[AutoUpdater] Download progress:', progress.percent);
-        window.webContents.send('autoUpdater:download-progress', progress);
+        mainWindow.webContents.send('autoUpdater:download-progress', progress);
     });
 
     autoUpdater.on('update-downloaded', async (info: UpdateInfo): Promise<void> => {
         console.log('[AutoUpdater] Update downloaded');
-        window.webContents.send('autoUpdater:update-downloaded', info);
+        updateDownloaded = true;
+        mainWindow.webContents.send('autoUpdater:update-downloaded', info);
     });
 
-    ipcMain.on('main:check-for-updates', async (_event, payload?: { beta?: boolean }): Promise<void> => {
-        if (typeof payload?.beta === 'boolean') {
-            applyUpdateChannel(payload.beta);
+    if (app.isPackaged && !process.windowsStore && !process.env.SNAP && !checkTimer) {
+        checkTimer = setInterval(() => {
+            if (!updateDownloaded) void autoUpdater.checkForUpdates().catch(() => undefined);
+        }, UPDATE_CHECK_INTERVAL_MS);
+        checkTimer.unref();
+    }
+
+    ipcMain.on(
+        'main:check-for-updates',
+        async (_event, options?: { beta?: boolean; restore4x?: boolean }): Promise<void> => {
+            const restoreStable = Boolean(options?.restore4x);
+            applyUpdateChannel({
+                betaChannel: options?.beta,
+                restoreStable,
+                version: app.getVersion()
+            });
+            pendingRestore4x = restoreStable;
+
+            if (!app.isPackaged && !autoUpdater.forceDevUpdateConfig) {
+                pendingRestore4x = false;
+                mainWindow.webContents.send('autoUpdater:error', 'Update checks require a packaged app build.');
+                return;
+            }
+
+            try {
+                await autoUpdater.checkForUpdates();
+            } catch (err) {
+                pendingRestore4x = false;
+                console.error('[AutoUpdater] Check failed:', err instanceof Error ? err.message : String(err));
+            }
         }
-        try {
-            await autoUpdater.checkForUpdates();
-        } catch (err) {
-            const message = err instanceof Error ? err.message : String(err);
-            mainWindow.webContents.send('autoUpdater:error', message);
-        }
-    });
+    );
 
     ipcMain.on('main:download-update', async (): Promise<void> => {
         console.log('[AutoUpdater] User requested download');
 
         if (process.platform === 'darwin') {
             await downloadUpdateMacOS();
+        } else if (process.platform === 'linux' && !process.env.APPIMAGE) {
+            await shell.openExternal('https://github.com/laradumps/app/releases/latest');
+            mainWindow.webContents.send('autoUpdater:error', 'Opened releases page for manual download');
         } else {
-            await autoUpdater.downloadUpdate();
+            try {
+                await autoUpdater.downloadUpdate();
+            } catch (err) {
+                const message = err instanceof Error ? err.message : String(err);
+                console.error('[AutoUpdater] Download failed:', message);
+                mainWindow.webContents.send('autoUpdater:error', message);
+            }
         }
     });
 
@@ -81,12 +144,13 @@ export const init = async (window: BrowserWindow) => {
         console.log('[AutoUpdater] User requested install');
 
         if (process.platform === 'darwin') {
-            const downloadPath = app.getPath('downloads');
-            const files = globalUpdateInfo.files;
+            const downloadPath = updateDir();
+            const files = globalUpdateInfo.files || [];
             const dmgFile = selectDmgFile(files, process.arch);
 
             if (dmgFile) {
-                const dmgPath = `${downloadPath}/${dmgFile.url}`;
+                const fileName = path.basename(dmgFile.url.split('?')[0]);
+                const dmgPath = path.join(downloadPath, fileName);
                 if (fs.existsSync(dmgPath)) {
                     await shell.openPath(dmgPath);
                     setTimeout(() => app.quit(), 1000);
@@ -102,7 +166,7 @@ const downloadUpdateMacOS = async (): Promise<void> => {
     if (!globalUpdateInfo) return;
 
     const baseURL = 'https://github.com/laradumps/app/releases/download/';
-    const tag = (globalUpdateInfo as any).tag;
+    const tag = (globalUpdateInfo as any).tag || `v${globalUpdateInfo.version}`;
     const files = globalUpdateInfo.files || [];
 
     const dmgFile = selectDmgFile(files, process.arch);
@@ -112,11 +176,13 @@ const downloadUpdateMacOS = async (): Promise<void> => {
         return;
     }
 
-    const downloadURL = `${baseURL}${tag}/${dmgFile.url}`;
+    const downloadURL = dmgFile.url.startsWith('http') ? dmgFile.url : `${baseURL}${tag}/${dmgFile.url}`;
     console.log('[AutoUpdater] Downloading from:', downloadURL);
 
     try {
         await download(mainWindow, downloadURL, {
+            directory: updateDir(),
+            overwrite: true,
             onProgress: (progress) => {
                 mainWindow.webContents.send('autoUpdater:download-progress', {
                     percent: progress.percent * 100,
@@ -126,6 +192,7 @@ const downloadUpdateMacOS = async (): Promise<void> => {
             },
             onCompleted: () => {
                 console.log('[AutoUpdater] Download completed');
+                updateDownloaded = true;
                 mainWindow.webContents.send('autoUpdater:update-downloaded', globalUpdateInfo);
             }
         });

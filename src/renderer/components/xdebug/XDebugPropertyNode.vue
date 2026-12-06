@@ -1,29 +1,36 @@
 <template>
-    <div class="ml-2">
-        <div class="property-node p-1">
+    <div class="ml-1">
+        <div class="property-node">
             <div
-                class="flex gap-1 items-center text-gray-400 cursor-pointer whitespace-pre-wrap"
+                class="flex gap-1.5 items-center text-base-content/75 cursor-pointer whitespace-pre-wrap"
                 @click="toggle"
             >
-                <button v-if="['array', 'object'].includes(property.type)">
+                <button
+                    v-if="['array', 'object'].includes(property.type)"
+                    type="button"
+                    class="grid place-items-center size-4 text-base-content/45 hover:text-base-content"
+                >
                     <IconArrowRight v-if="!expanded" />
                     <IconArrowDown v-else />
                 </button>
 
-                <button
+                <span
                     v-else
-                    class="min-w-4 size-4 cursor-default"
-                ></button>
+                    class="min-w-4 size-4"
+                ></span>
 
-                <IconListBullet v-show="property.type === 'array'" />
+                <IconListBullet
+                    v-show="property.type === 'array'"
+                    class="text-base-content/45"
+                />
 
-                <div>
+                <div class="font-mono text-xs leading-snug">
                     <span class="variable-name">{{ property.name }}</span>
 
                     <span v-if="value !== null">
-                        =
+                        <span class="text-base-content/35"> = </span>
                         <span
-                            class="text-secondary"
+                            class="text-success"
                             style="white-space: break-spaces"
                             >{{ value }}</span
                         ></span
@@ -89,19 +96,19 @@ watch(
 @reference "./../../styles.css";
 
 .property-node {
-    @apply p-1.5 text-sm rounded-md whitespace-nowrap;
+    @apply px-1.5 py-1 text-xs rounded-md whitespace-nowrap hover:bg-base-content/[0.04] transition-colors;
 }
 
 .children {
-    @apply px-4;
+    @apply ml-3 pl-2.5 border-l border-base-content/10;
 }
 
 .variable-name {
-    @apply text-[#61aeee];
+    @apply text-info font-medium;
 }
 
 .classname {
-    @apply text-base-content/50 text-xs;
+    @apply text-base-content/45 text-ld-xs;
 }
 .property-node * {
     flex-shrink: 0;

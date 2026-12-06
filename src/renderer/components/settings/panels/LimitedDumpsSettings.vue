@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { useSettingsStore } from '@/store/settings';
+import { useSettingsStore } from '@ui/stores/settings';
 import { useSettingsSave } from '@/composables/useSettingsSave';
-import { DEFAULT_SETTINGS } from '@/default-settings';
+import { DEFAULT_SETTINGS } from '../../../../shared/settings/defaults';
 import SettingsRow from '../SettingsRow.vue';
 import SegmentedInput from '@/components/common/SegmentedInput.vue';
 
@@ -13,18 +13,14 @@ const { t } = useI18n();
 
 type NumericSetting =
     | 'limit_dumps'
-    | 'limit_laravel_queries'
     | 'limit_laravel_logs'
-    | 'limit_laravel_jobs'
     | 'tail_log_max_size_mb'
     | 'memory_soft_mb'
     | 'memory_hard_mb';
 
 const limits = computed<{ key: NumericSetting; label: string }[]>(() => [
     { key: 'limit_dumps', label: t('settings.dumps') },
-    { key: 'limit_laravel_queries', label: t('settings.limit_queries') },
-    { key: 'limit_laravel_logs', label: t('settings.limit_logs') },
-    { key: 'limit_laravel_jobs', label: t('settings.limit_jobs') }
+    { key: 'limit_laravel_logs', label: t('settings.limit_logs') }
 ]);
 
 const dumpOrderOptions = computed(() => ({
@@ -136,7 +132,6 @@ const saveNumber = (event: Event, key: NumericSetting) => {
         <SettingsRow
             :label="$t('settings.scroll_direction')"
             :hint="$t('settings.hints.scroll_direction')"
-            :divider="false"
         >
             <SegmentedInput
                 v-model="settingsStore.settings.scroll_direction"

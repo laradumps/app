@@ -1,6 +1,8 @@
 .DS_Store
 node_modules
 dist
+dist-viewer
+dist-lens
 laravel-app
 test.php
 stats.json
@@ -8,9 +10,9 @@ release
 desktop.ini
 devtools
 
-# local env files
-.env.local
-.env.*.local
+# local env files; per-environment overlays (LD_ENV) too, only the .example templates are tracked
+.env.*
+!.env.*.example
 
 # Log files
 npm-debug.log*

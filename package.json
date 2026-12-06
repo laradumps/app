@@ -1,6 +1,6 @@
 {
     "name": "laradumps",
-    "version": "4.20.0",
+    "version": "5.0.0",
     "private": false,
     "description": "LaraDumps is a friendly app designed to boost your PHP coding and debugging experience. https://github.com/laradumps/app",
     "author": "Luan Freitas <luanfreitas10@protonmail.com>",
@@ -9,13 +9,16 @@
     "scripts": {
         "dev": "concurrently \"vite\" \"node build.js --dev && electron .\"",
         "build": "vite build && node build.js --prod",
+        "build:lens": "node build-lens.js",
+        "watch:lens": "node watch-lens.js",
+        "test": "node --experimental-strip-types --test \"src/**/*.test.js\" \"src/**/*.test.ts\"",
         "build-win": "npm run build && electron-builder --win",
-        "build-mac": "npm run build && electron-builder --mac --universal",
+        "build-mac": "npm run build && electron-builder --mac --arm64 --x64",
         "build-linux": "npm run build && electron-builder --linux AppImage",
         "build-snap": "npm run build && electron-builder --linux snap",
         "build-appx": "npm run build && electron-builder --win appx --x64 --publish never",
         "publish-win": "npm run build && electron-builder --publish always --win",
-        "publish-mac": "npm run build && electron-builder --publish always --mac --universal",
+        "publish-mac": "npm run build && electron-builder --publish always --mac --arm64 --x64",
         "publish-linux": "npm run build && electron-builder --publish always --linux AppImage",
         "publish-snap": "npm run build && electron-builder --publish always --linux snap",
         "format": "prettier . --write"
@@ -23,52 +26,52 @@
     "dependencies": {
         "@heroicons/vue": "^2.2.0",
         "@highlightjs/vue-plugin": "^2.1.0",
-        "@modelcontextprotocol/sdk": "^1.32.1",
+        "@modelcontextprotocol/sdk": "^1.32.2",
+        "@noble/post-quantum": "^0.7.1",
         "@tailwindcss/vite": "^4.3.5",
         "auto-launch": "^5.0.6",
         "chart.js": "^4.6.1",
-        "chokidar": "^4.0.3",
-        "cors": "^2.8.6",
+        "chokidar": "^6.0.0",
         "dayjs": "^1.11.23",
-        "dompurify": "^3.5.0",
-        "electron-dl": "^4.0.0",
+        "dompurify": "^3.4.17",
+        "electron-dl": "^5.0.0",
         "electron-localshortcut": "^3.2.1",
         "electron-store": "^12.0.0",
-        "electron-updater": "6.8.9",
-        "express": "^5.2.1",
+        "electron-updater": "6.8.11",
+        "express": "^5.3.0",
         "highlight.js": "^11.12.0",
         "hotkeys-js": "^4.1.2",
-        "humanize-duration": "^3.35.0",
+        "humanize-duration": "^3.35.1",
         "is-wsl": "^3.1.1",
         "js-confetti": "^0.13.1",
-        "js-yaml": "^4.3.2",
+        "js-yaml": "^5.5.0",
         "pinia": "^4.1.0",
-        "sql-formatter": "^15.8.1",
+        "sql-formatter": "^15.9.0",
         "ssh2": "^1.17.0",
         "tippy.js": "^6.3.7",
-        "vue": "3.5.44",
-        "vue-i18n": "11.4.25",
+        "vue": "3.5.45",
+        "vue-i18n": "11.4.18",
         "vue-json-pretty": "^2.6.0",
-        "vue-router": "^5.2.0",
+        "vue-router": "^5.5.0",
         "xml2js": "^0.6.2",
         "zod": "^4.6.7"
     },
     "devDependencies": {
         "@types/express": "^5.0.6",
         "@types/humanize-duration": "^3.27.4",
-        "@types/node": "^26.1.1",
-        "@types/ssh2": "^1.15.5",
+        "@types/node": "^26.6.6",
+        "@types/ssh2": "^1.15.6",
         "@types/xml2js": "^0.4.14",
-        "@vitejs/plugin-vue": "6.0.9",
+        "@vitejs/plugin-vue": "6.0.10",
         "concurrently": "^10.0.7",
-        "daisyui": "^5.5.23",
-        "electron": "^43.8.4",
-        "electron-builder": "26.15.3",
-        "esbuild": "^0.28.1",
+        "daisyui": "^5.7.50",
+        "electron": "^45.3.0",
+        "electron-builder": "26.18.0",
+        "esbuild": "^0.28.2",
         "prettier": "3.9.10",
-        "tailwindcss": "^4.3.3",
-        "typescript": "^6.0.3",
-        "vite": "^8.3.4"
+        "tailwindcss": "^4.3.5",
+        "typescript": "^7.0.2",
+        "vite": "^8.3.7"
     },
     "ts-standard": {
         "project": "./tsconfig.json"
@@ -83,13 +86,37 @@
     "build": {
         "appId": "com.laradumps.app",
         "productName": "LaraDumps",
+        "protocols": [
+            {
+                "name": "LaraDumps",
+                "schemes": [
+                    "laradumps"
+                ]
+            }
+        ],
         "npmRebuild": false,
         "asarUnpack": [
             "dist/mcp-server.js"
         ],
         "files": [
-            "**/*",
+            "dist/**/*",
+            "!dist/settings.json",
+            "src/img/icon@2x.png",
+            "package.json",
             "!node_modules${/*}"
+        ],
+        "electronLanguages": [
+            "en",
+            "pt-BR",
+            "es",
+            "ar",
+            "fa",
+            "id",
+            "it",
+            "ko",
+            "tr",
+            "zh-CN",
+            "sq"
         ],
         "extraResources": [
             "build/*"
@@ -120,6 +147,7 @@
         "nsis": {
             "oneClick": false,
             "allowToChangeInstallationDirectory": true,
+            "differentialPackage": true,
             "installerSidebar": "./src/img/installerSidebar.bmp",
             "installerIcon": "./src/img/icon.ico"
         },
@@ -137,12 +165,17 @@
         "linux": {
             "executableName": "laradumps",
             "description": "LaraDumps a friendly app designed to boost your PHP coding and debugging experience. https://github.com/laradumps/app",
-            "icon": "./build/icon.icns",
+            "icon": "./build/icon.png",
             "target": [
                 "AppImage"
             ],
             "desktop": {
-                "entry": "build/linux/laradumps.desktop"
+                "entry": {
+                    "Name": "LaraDumps",
+                    "Comment": "LaraDumps a friendly app designed to boost your PHP coding and debugging experience. https://laradumps.dev",
+                    "Categories": "Development;",
+                    "MimeType": "x-scheme-handler/laradumps;"
+                }
             },
             "maintainer": "Luan Freitas",
             "category": "Development"
@@ -157,15 +190,7 @@
             ]
         },
         "deb": {
-            "packageCategory": "Development",
-            "depends": [
-                "gconf2",
-                "gconf-service",
-                "libnotify4",
-                "libappindicator1",
-                "libxtst6",
-                "libnss3"
-            ]
+            "packageCategory": "Development"
         },
         "mac": {
             "darkModeSupport": true
@@ -174,18 +199,22 @@
             "title": "${productName} ${version}",
             "icon": "./build/icon.icns",
             "background": "./src/img/install_dmg.png",
+            "iconSize": 80,
             "contents": [
                 {
-                    "x": 110,
-                    "y": 150
+                    "x": 148,
+                    "y": 196
                 },
                 {
-                    "x": 240,
-                    "y": 150,
+                    "x": 392,
+                    "y": 196,
                     "type": "link",
                     "path": "/Applications"
                 }
             ]
         }
+    },
+    "overrides": {
+        "minimatch@>=7.0.0 <11.0.1": "^11.0.1"
     }
 }

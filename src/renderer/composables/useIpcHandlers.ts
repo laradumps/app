@@ -1,19 +1,23 @@
 import { computed } from 'vue';
 import type { IpcRendererEvent } from 'electron';
 import { useScreenStore } from '@/store/screen';
-import { useSettingsStore } from '@/store/settings';
+import { useSettingsStore } from '@ui/stores/settings';
 import { useSplitPanesStore } from '@/store/split-panes';
-import { useCurrentProject } from '@/store/current-project';
+import { useCurrentProject } from '@ui/stores/current-project';
 import { useXDebug } from '@/store/xdebug';
-import { usePayloadStore } from '@/store/payload';
+import { usePayloadStore } from '@ui/stores/payload';
 import { ipc } from '@/ipc/client';
 import type { IpcReceiveChannel } from '@/types/ipc';
 import { useScreenNavigation } from '@/composables/useScreenNavigation';
 import { useDumpDispatch } from '@/composables/useDumpDispatch';
+import { useDumpSelection } from '@ui/composables/useDumpSelection';
+import { createFrameQueue } from '@/utils/frameQueue';
 
 type IpcHandler = (event: IpcRendererEvent, ...args: any[]) => void;
 
-const HOME_SCREEN = { screen_name: 'home', raise_in: 0, visible: true, pinned: false, new_window: false };
+const DRAIN_GC_BYTES = 64 * 1024 * 1024;
+
+const HOME_SCREEN ={ screen_name: 'home', raise_in: 0, visible: true, pinned: false, new_window: false };
 
 export function useIpcHandlers() {
     const nav = useScreenNavigation();
@@ -32,8 +36,37 @@ export function useIpcHandlers() {
 
     const dumpsBagFiltered = computed(() => payloadStore.dumpsBagFiltered);
 
+    let heapAfterGc = 0;
+    const collectGarbage = () => {
+        const memory = (performance as any).memory;
+        const gc = (window as any).gc;
+        if (!memory || !gc || memory.usedJSHeapSize - heapAfterGc < DRAIN_GC_BYTES) return;
+        gc();
+        heapAfterGc = memory.usedJSHeapSize;
+    };
+
+    const frameQueue = createFrameQueue(collectGarbage);
+    const DUMP_HANDLERS: Record<string, IpcHandler> = Object.fromEntries(
+        Object.entries({ dump: dumps.handleDump, ...dumps.DUMP_HANDLERS }).map(([channel, handler]) => [
+            channel,
+            frameQueue.wrap(handler)
+        ])
+    );
+
+    const { selectedId } = useDumpSelection();
+
+    const revealDump = (_event: IpcRendererEvent, target: { id?: unknown; screen?: unknown }) => {
+        if (typeof target?.id !== 'string') return;
+        const id = target.id;
+        if (typeof target.screen === 'string' && !nav.inScreenWindow.value) nav.toggleScreen(target.screen, true);
+        setTimeout(() => {
+            selectedId.value = id;
+            document.getElementById(id)?.scrollIntoView({ block: 'center' });
+        }, 50);
+    };
+
     const APP_HANDLERS: Record<string, IpcHandler> = {
-        dump: dumps.handleDump,
+        'tray:reveal-dump': revealDump,
         'main:app-version.reply': handleAppVersionReply,
         'app:screen-window-enable': nav.handleAppScreenWindowEnable,
         'app:screen-window-update': nav.handleAppScreenWindowUpdate,
@@ -42,6 +75,7 @@ export function useIpcHandlers() {
         'xdebug-disconnected': nav.handleXdebugDisconnected,
         xdebug: dumps.handleXdebug,
         'saved-dumps:remove': nav.handleSavedDumpsRemove,
+        'screen-dumps:remove': nav.handleScreenDumpsRemove,
         'storage.get-environments.reply': nav.handleEnvironmentsRetrieved,
         'storage.get-yaml.reply': nav.handleYamlRetrieved,
         'storage.update-section.reply': nav.handleYamlSectionUpdated
@@ -60,7 +94,8 @@ export function useIpcHandlers() {
         nav.addScreen({ ...HOME_SCREEN });
 
         bind(APP_HANDLERS, true);
-        bind(dumps.DUMP_HANDLERS, true);
+        bind(DUMP_HANDLERS, true);
+        document.addEventListener('visibilitychange', frameQueue.flush);
 
         ipc.send('main:app-version');
         ipc.send('local-shortcut:get');
@@ -85,11 +120,14 @@ export function useIpcHandlers() {
         if (settingsStore.settings.tail_log_enabled) {
             nav.enableTailLog();
         }
+
+        ipc.send('renderer:ready');
     };
 
     const clearListeners = () => {
         bind(APP_HANDLERS, false);
-        bind(dumps.DUMP_HANDLERS, false);
+        bind(DUMP_HANDLERS, false);
+        document.removeEventListener('visibilitychange', frameQueue.flush);
         window.removeEventListener('add-screen', nav.handleAddScreen);
     };
 
@@ -99,11 +137,7 @@ export function useIpcHandlers() {
         xdebugMode: nav.xdebugMode,
         inScreenWindow: nav.inScreenWindow,
         payloadScreen: nav.payloadScreen,
-        jobScreen: nav.jobScreen,
-        mailScreen: nav.mailScreen,
         logScreen: nav.logScreen,
-        queriesScreen: nav.queriesScreen,
-        brainScreen: nav.brainScreen,
         dumpsBagFiltered,
         // navigation actions
         toggleScreen: nav.toggleScreen,

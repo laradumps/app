@@ -1,14 +1,9 @@
 import { onMounted, onUnmounted } from 'vue';
-import { useSettingsStore } from '@/store/settings';
-import { usePayloadStore } from '@/store/payload';
-import { useJobStore } from '@/store/jobs';
+import { useSettingsStore } from '@ui/stores/settings';
+import { usePayloadStore } from '@ui/stores/payload';
 import { useLogStore } from '@/store/logs';
 import { useTailLogStore } from '@/store/tail-log';
-import { useQueriesPayloadStore } from '@/store/queries';
-import { useMailStore } from '@/store/mail';
-import { useLivewireStore } from '@/store/livewire';
 import { useProfileStore } from '@/store/profile';
-import { useTimeStore } from '@/store/time';
 
 const SAMPLE_INTERVAL_MS = 10000;
 const COOLDOWN_MS = 8000;
@@ -20,29 +15,19 @@ type Level = 'soft' | 'hard';
 const TARGETS: Record<Level, Record<string, number>> = {
     soft: {
         payload: 200,
-        jobs: 100,
         logs: 100,
         tail: 500,
-        queries: 100,
-        mail: 100,
-        livewire: 100,
-        profile: 50,
-        time: 200
+        profile: 50
     },
-    hard: { payload: 100, jobs: 50, logs: 50, tail: 200, queries: 50, mail: 50, livewire: 50, profile: 20, time: 100 }
+    hard: { payload: 100, logs: 50, tail: 200, profile: 20 }
 };
 
 export function useMemoryGuard() {
     const settingsStore = useSettingsStore();
     const payloadStore = usePayloadStore();
-    const jobStore = useJobStore();
     const logStore = useLogStore();
     const tailLogStore = useTailLogStore();
-    const queriesStore = useQueriesPayloadStore();
-    const mailStore = useMailStore();
-    const livewireStore = useLivewireStore();
     const profileStore = useProfileStore();
-    const timeStore = useTimeStore();
 
     let timer: ReturnType<typeof setInterval> | null = null;
     let cooldownUntil = 0;
@@ -57,14 +42,9 @@ export function useMemoryGuard() {
         const dropIncoming = level === 'hard';
 
         payloadStore.recycle(target.payload);
-        jobStore.recycle(target.jobs, dropIncoming);
         logStore.recycle(target.logs, dropIncoming);
         tailLogStore.recycle(target.tail, dropIncoming);
-        queriesStore.recycle(target.queries);
-        mailStore.recycle(target.mail);
-        livewireStore.recycle(target.livewire);
         profileStore.recycle(target.profile);
-        timeStore.recycle(target.time);
 
         (window as any).gc?.();
     };

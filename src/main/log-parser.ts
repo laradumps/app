@@ -25,12 +25,12 @@ export interface ParsedLog {
     context: string[];
     message: string;
     created_at: string;
-    original_content: string;
     ide_handle: TailIdeHandle;
     code_snippet: Frame[];
     color: string;
     queries: any[];
     requests: any[];
+    channel?: string;
 }
 
 // [2024-01-15 10:30:45] local.ERROR: message ...  (microseconds/timezone optional, uppercase level)
@@ -164,7 +164,6 @@ function parseGenericEntry(
         context: [context0, String(seq)],
         message,
         created_at: toIso(ts),
-        original_content: raw,
         ide_handle: emptyIdeHandle(projectPath),
         code_snippet: [],
         color: parseColor(level),
@@ -319,7 +318,6 @@ export async function parseEntry(lines: string[], seq: number, projectPath: stri
             context: ['', String(seq)],
             message: (lines[0] ?? raw).trim(),
             created_at: new Date().toISOString(),
-            original_content: raw,
             ide_handle: emptyIdeHandle(projectPath),
             code_snippet: [],
             color: 'gray',
@@ -390,11 +388,11 @@ export async function parseEntry(lines: string[], seq: number, projectPath: stri
         context: [context0, String(seq)],
         message,
         created_at: toIso(ts),
-        original_content: raw,
         ide_handle,
         code_snippet,
         color: parseColor(level),
         queries: [],
-        requests: []
+        requests: [],
+        channel: headerMatch[2]
     };
 }

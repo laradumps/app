@@ -1,0 +1,80 @@
+@theme inline {
+    --color-line: var(--lens-line);
+    --color-line-strong: var(--lens-line-strong);
+    --color-divider: var(--lens-divider);
+    --color-muted: var(--lens-muted);
+    --color-faint: var(--lens-faint);
+    --color-strong: var(--lens-strong);
+    --color-inset: var(--lens-inset);
+    --color-raised: var(--lens-raised);
+    --color-selected: var(--lens-selected);
+    --color-badge: var(--lens-badge);
+
+    --text-ld-2xs: var(--ld-text-2xs);
+    --text-ld-xs: var(--ld-text-xs);
+    --text-ld-sm: var(--ld-text-sm);
+    --text-ld-md: var(--ld-text-md);
+    --text-ld-lg: var(--ld-text-lg);
+
+    --radius-ld-xs: var(--ld-radius-xs);
+    --radius-ld-sm: var(--ld-radius-sm);
+    --radius-ld-md: var(--ld-radius-md);
+    --radius-ld-lg: var(--ld-radius-lg);
+}
+
+:root {
+    --ld-text-2xs: 0.65625rem;
+    --ld-text-xs: 0.6875rem;
+    --ld-text-sm: 0.75rem;
+    --ld-text-md: 0.8125rem;
+    --ld-text-lg: 0.9375rem;
+
+    --ld-radius-xs: 0.1875rem;
+    --ld-radius-sm: 0.3125rem;
+    --ld-radius-md: 0.5rem;
+    --ld-radius-lg: 0.625rem;
+}
+
+@utility h-fill-available {
+    height: -webkit-fill-available;
+}
+
+@layer components {
+    .ld-bar {
+        display: flex;
+        flex-wrap: wrap;
+        flex-shrink: 0;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.375rem 0.75rem;
+        min-height: 2.5rem;
+        padding: 0.375rem 0.875rem;
+        border-bottom: 1px solid var(--lens-line);
+        font-size: var(--ld-text-sm);
+    }
+
+    .ld-chip {
+        padding: 0.125rem 0.4375rem;
+        border-radius: var(--ld-radius-sm);
+        border: 1px solid var(--lens-line);
+        color: var(--lens-muted);
+        font-variant-numeric: tabular-nums;
+        cursor: pointer;
+        transition: color 0.12s ease, border-color 0.12s ease;
+    }
+
+    .ld-chip:hover {
+        color: var(--lens-strong);
+    }
+
+    .ld-chip[aria-pressed='true'] {
+        border-color: var(--color-primary);
+        color: var(--color-primary);
+    }
+
+    .ld-panel {
+        border-radius: var(--ld-radius-md);
+        border: 1px solid var(--lens-line);
+        background: var(--lens-inset);
+    }
+}

@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia';
-import { useSettingsStore } from '@/store/settings';
+import { useSettingsStore } from '@ui/stores/settings';
 
 export interface ProfileEntry {
     id: string;

@@ -1,11 +1,9 @@
 import net from 'net';
 import { EventEmitter } from 'events';
 import { BrowserWindow } from 'electron';
-import { XDebugYml } from '@/types/XDebug';
+import { XDebugYml } from '../shared/types/xdebug';
 import { Socket } from 'node:net';
 import { watcherPath } from './watcher';
-
-const isDev: boolean = process.env.NODE_ENV === 'development';
 
 class XDebugServer extends EventEmitter {
     private static instance: XDebugServer;
@@ -43,8 +41,6 @@ class XDebugServer extends EventEmitter {
             this.sockets.add(socket);
             this.mainWindow = mainWindow;
 
-            console.log('Connected to XDebug server');
-
             this.emit('connection');
 
             let buffer = Buffer.alloc(0);
@@ -58,10 +54,6 @@ class XDebugServer extends EventEmitter {
                     buffer = buffer.subarray(end + 1);
 
                     if (!packet.startsWith('<')) continue;
-
-                    if (isDev) {
-                        console.log('Receive XML data:', packet);
-                    }
 
                     mainWindow.webContents.send('xdebug-response', packet);
                 }
@@ -81,9 +73,7 @@ class XDebugServer extends EventEmitter {
             socket.on('close', endSession);
         });
 
-        this.serverSocket.listen(args.client_port, args.client_host, (): void => {
-            console.table(args);
-        });
+        this.serverSocket.listen(args.client_port, args.client_host);
 
         this.serverSocket.on('error', (err): void => {
             this.stopServer();
@@ -92,6 +82,41 @@ class XDebugServer extends EventEmitter {
 
     closeClient() {
         return this.stopServer();
+    }
+
+    async probeConnection(port: number, host = '0.0.0.0', timeoutMs = 5000): Promise<boolean> {
+        await this.stopServer();
+        return new Promise<boolean>((resolve) => {
+            let settled = false;
+            const finish = (ok: boolean, server?: net.Server) => {
+                if (settled) return;
+                settled = true;
+                clearTimeout(timer);
+                if (server) {
+                    server.close(() => resolve(ok));
+                } else {
+                    resolve(ok);
+                }
+            };
+
+            const server = net.createServer((socket) => {
+                let buf = '';
+                socket.on('data', (chunk) => {
+                    buf += chunk.toString();
+                    if (buf.includes('<init')) {
+                        socket.write('detach -i 1\0');
+                        socket.end();
+                        finish(true, server);
+                    }
+                });
+                socket.on('error', () => {});
+            });
+
+            const timer = setTimeout(() => finish(false, server), timeoutMs);
+
+            server.on('error', () => finish(false));
+            server.listen(port, host);
+        });
     }
 
     private stopServer(): Promise<void> {

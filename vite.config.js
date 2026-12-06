@@ -6,12 +6,17 @@ import tailwindcss from '@tailwindcss/vite';
 export default defineConfig({
     root: 'src/renderer/',
     base: './',
+    define: {
+        __LD_PLATFORM__: JSON.stringify(process.platform)
+    },
     plugins: [vue(), tailwindcss()],
     server: {
         port: 4999
     },
     resolve: {
         alias: {
+            '@ui': resolve(__dirname, 'src/ui'),
+            '@shared': resolve(__dirname, 'src/shared'),
             '@': resolve(__dirname, 'src/renderer')
         }
     },
