@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { InboxIcon } from '@heroicons/vue/24/outline';
-import { isKnownScreen } from '@ui/screens';
+import { emptyExample, emptyMacTitle } from '@ui/empty-examples';
 import { useNativeSkin } from '@ui/composables/useWindowsNative';
 
 const props = withDefaults(
@@ -17,37 +17,10 @@ const props = withDefaults(
     }
 );
 
-const EXAMPLES: Record<string, string> = {
-    home: 'ds($value)',
-    logs: "Log::info('Order shipped')",
-    tail_logs: "Log::info('Order shipped')",
-    mail: 'Mail::to($user)->send(new Welcome)',
-    queries: "User::where('active', true)->get()",
-    gate: "Gate::allows('update', $post)",
-    commands: 'php artisan inspire',
-    http: "Http::get('https://api.example.com')",
-    profiler: 'ds()->profile(fn () => $report->build())'
-};
-
 const nativeSkin = useNativeSkin();
-const MAC_TITLES: Record<string, string> = {
-    mail: 'No Mail',
-    queries: 'No Queries',
-    logs: 'No Logs',
-    tail_logs: 'No Log Lines',
-    profiler: 'No Profiles',
-    brain: 'No Workflows',
-    http: 'No HTTP Requests',
-    gate: 'No Gate Checks',
-    commands: 'No Commands'
-};
-const macTitle = computed(() => (nativeSkin.value ? (MAC_TITLES[props.screen] ?? 'No Dumps') : ''));
+const macTitle = computed(() => (nativeSkin.value ? emptyMacTitle(props.screen) : ''));
 
-const example = computed(
-    () =>
-        EXAMPLES[props.screen] ??
-        (props.screen && !isKnownScreen(props.screen) ? `ds($value)->toScreen('${props.screen}')` : '')
-);
+const example = computed(() => emptyExample(props.screen));
 </script>
 
 <template>

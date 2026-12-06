@@ -7,7 +7,7 @@ import MailView from '@/components/laravel/MailView.vue';
 import ProfileView from '@/components/laravel/ProfileView.vue';
 import QueriesView from '@/components/laravel/QueriesView.vue';
 import DumpList from '@/components/dumps/DumpList.vue';
-import EmptyState from '@ui/components/EmptyState.vue';
+import EmptyHero from '@/components/app/EmptyHero.vue';
 import { Payload } from '@ui/types/Payload';
 import { usePayloadStore } from '@ui/stores/payload';
 import { isKnownScreen } from '@ui/screens';
@@ -102,15 +102,8 @@ const isGenericDumpScreen = computed(
         />
     </KeepAlive>
 
-    <div
-        v-if="!activeView && !isGenericDumpScreen"
-        class="px-3"
-    >
-        <div
-            v-if="payloadStore.get(screenName).length === 0"
-            class="flex items-center justify-center h-full py-20"
-        >
-            <EmptyState :screen="screenName" />
-        </div>
-    </div>
+    <EmptyHero
+        v-if="!activeView && !isGenericDumpScreen && payloadStore.get(screenName).length === 0"
+        :screen="screenName"
+    />
 </template>

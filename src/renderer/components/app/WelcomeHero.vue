@@ -58,14 +58,8 @@ async function copy(text: string) {
             </span>
         </div>
 
-        <button
-            type="button"
-            class="ld-home-big group mt-10 flex w-full items-center gap-3 text-left font-mono cursor-pointer"
-            :aria-label="t('welcome.copy')"
-            :title="t('welcome.copy')"
-            @click="copy(SNIPPET)"
-        >
-            <span class="min-w-0"
+        <div class="ld-home-big mt-10 flex w-full items-center gap-3 font-mono">
+            <span class="min-w-0 select-text"
                 ><span class="text-base-content">ds</span><span class="text-base-content/35">(</span
                 ><span class="text-[color-mix(in_oklab,var(--color-success)_70%,var(--color-base-content))]"
                     >'hello'</span
@@ -75,10 +69,16 @@ async function copy(text: string) {
                     class="ld-home-caret"
                 ></span
             ></span>
-            <ClipboardDocumentIcon
-                class="ml-auto size-5 shrink-0 text-base-content/30 transition-colors group-hover:text-base-content"
-            />
-        </button>
+            <button
+                type="button"
+                class="ml-auto grid size-8 shrink-0 place-items-center rounded-md text-base-content/30 transition-colors hover:bg-base-content/10 hover:text-base-content cursor-pointer"
+                :aria-label="t('welcome.copy')"
+                :title="t('welcome.copy')"
+                @click="copy(SNIPPET)"
+            >
+                <ClipboardDocumentIcon class="size-5" />
+            </button>
+        </div>
 
         <h1 class="mt-6 text-base font-semibold text-base-content">
             {{ t(seenDump ? 'welcome.ready_title' : 'welcome.title') }}

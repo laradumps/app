@@ -18,7 +18,7 @@ import {
     TrashIcon,
     XMarkIcon
 } from '@heroicons/vue/24/outline';
-import EmptyState from '@ui/components/EmptyState.vue';
+import EmptyHero from '@/components/app/EmptyHero.vue';
 import ViewToolbar from '@/components/common/ViewToolbar.vue';
 import IconButton from '@ui/components/IconButton.vue';
 import PauseBanner from '@/components/common/PauseBanner.vue';
@@ -149,7 +149,8 @@ const yamlProfileOptions = computed(() => {
         .map(([key, value]) => ({ key, label: labelFor(key), enabled: value === true }));
 });
 
-const toggleProfileOption = (key: string, current: boolean) => updateYaml('app.observers.profiler', { [key]: !current });
+const toggleProfileOption = (key: string, current: boolean) =>
+    updateYaml('app.observers.profiler', { [key]: !current });
 
 const yamlCaptureOptions = computed(() => {
     const capture = profiler.value?.capture;
@@ -597,13 +598,11 @@ const menuRow =
             />
         </div>
 
-        <!-- Empty state -->
-        <div
+        <EmptyHero
             v-else
-            class="flex-1 flex items-center justify-center p-6"
-        >
-            <EmptyState screen="profiler" />
-        </div>
+            class="flex-1"
+            screen="profiler"
+        />
     </div>
 </template>
 

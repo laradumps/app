@@ -3,7 +3,7 @@ import { usePayloadStore } from '@ui/stores/payload';
 import { useScreenStore } from '@/store/screen';
 import { Payload } from '@ui/types/Payload';
 import DumpStream from '@ui/dumps/DumpStream.vue';
-import EmptyState from '@ui/components/EmptyState.vue';
+import EmptyHero from '@/components/app/EmptyHero.vue';
 import WelcomePage from '@/components/app/WelcomePage.vue';
 import ViewToolbar from '@/components/common/ViewToolbar.vue';
 import { computed, onMounted, onUnmounted, ref } from 'vue';
@@ -134,12 +134,11 @@ const stickyClass = computed(
                 :group-margin-class="groupMarginClass"
             />
 
-            <div
+            <EmptyHero
                 v-if="showEmpty"
-                class="flex flex-1 items-center justify-center w-full py-20"
-            >
-                <EmptyState :screen="listScreen" />
-            </div>
+                class="flex-1"
+                :screen="listScreen"
+            />
         </div>
 
         <div id="bottom"></div>

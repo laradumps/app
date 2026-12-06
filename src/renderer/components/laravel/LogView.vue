@@ -24,7 +24,7 @@ import ThemeBuddyGroups from '@/components/theme/ThemeBuddyGroups.vue';
 import { useThemeLayout } from '@ui/composables/useThemeLayout';
 import { useScreenStore } from '@/store/screen';
 import { useRowExpand } from '@ui/composables/useRowExpand';
-import EmptyState from '@ui/components/EmptyState.vue';
+import EmptyHero from '@/components/app/EmptyHero.vue';
 import { useGlobalSearchStore } from '@ui/stores/global-search';
 import IconPause from '@/components/Icons/IconPause.vue';
 import { usePauseLogsStore } from '@/store/pauses';
@@ -1006,12 +1006,11 @@ const toolButton = (active: boolean) => [
                 </div>
             </template>
 
-            <div
+            <EmptyHero
                 v-else
-                class="flex items-center justify-center h-full min-h-[12rem] pointer-events-none"
-            >
-                <EmptyState :screen="isTail ? 'tail_logs' : 'logs'" />
-            </div>
+                class="h-full"
+                :screen="isTail ? 'tail_logs' : 'logs'"
+            />
         </div>
     </div>
 </template>
