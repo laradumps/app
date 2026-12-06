@@ -159,7 +159,12 @@ jobs:
                   fi
 
             - name: Release Mac
-              run: npm run publish-mac
+              run: |
+                  if [ -z "${CSC_LINK}" ]; then
+                      unset CSC_LINK CSC_KEY_PASSWORD
+                      export CSC_IDENTITY_AUTO_DISCOVERY=false
+                  fi
+                  npm run publish-mac
               env:
                   GH_TOKEN: ${{ secrets.GH_TOKEN }}
                   CSC_LINK: ${{ secrets.CSC_LINK }}

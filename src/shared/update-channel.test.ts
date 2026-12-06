@@ -52,10 +52,10 @@ test('selectDmgFile matches macOS architecture and falls back safely', () => {
     assert.equal(selectDmgFile([{ url: 'LaraDumps-4.20.1.zip' }], 'arm64'), undefined);
 });
 
-test('shouldUseDmgForMacUpdate restricts DMG fallback to 4.x downgrades', () => {
+test('shouldUseDmgForMacUpdate keeps the DMG path for 4.x downgrades and unsigned prereleases', () => {
     assert.equal(shouldUseDmgForMacUpdate('4.20.1'), true);
     assert.equal(shouldUseDmgForMacUpdate(' 4.0.0 '), true);
-    assert.equal(shouldUseDmgForMacUpdate('5.0.0-beta.1'), false);
+    assert.equal(shouldUseDmgForMacUpdate('5.0.0-beta.1'), true);
     assert.equal(shouldUseDmgForMacUpdate('5.0.0'), false);
     assert.equal(shouldUseDmgForMacUpdate(undefined), false);
 });

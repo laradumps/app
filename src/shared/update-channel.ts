@@ -48,7 +48,8 @@ export function updateChannelConfig(
 }
 
 export function shouldUseDmgForMacUpdate(version: string | undefined | null): boolean {
-    return /^4\./.test((version ?? '').trim());
+    const trimmed = (version ?? '').trim();
+    return /^4\./.test(trimmed) || isPrereleaseVersion(trimmed);
 }
 
 export function selectDmgFile<T extends { url: string }>(files: T[], arch: string): T | undefined {
