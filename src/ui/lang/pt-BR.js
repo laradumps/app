@@ -292,7 +292,10 @@ export default {
         ready_title: 'Pronto para dumps',
         ready_subtitle: 'Novos dumps do seu app aparecem aqui.',
         copy: 'Copiar',
-        documentation: 'Documentação'
+        documentation: 'Documentação',
+        install: 'Instalar',
+        listening: 'Ouvindo em {address}',
+        paused: 'Pausado'
     },
     toast_copied_to_clipboard: 'Copiado para a área de transferência.',
     toast_added_to_saved: 'Adicionado aos dumps salvos.',

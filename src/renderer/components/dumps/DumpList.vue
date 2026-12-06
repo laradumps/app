@@ -100,9 +100,7 @@ onUnmounted(() => {
     window.removeEventListener('keydown', onKeydown);
 });
 const stickyClass = computed(
-    () =>
-        props.groupStickyClass ??
-        (showWelcomePage.value || nativeSkin.value ? 'sticky top-0' : 'sticky top-10')
+    () => props.groupStickyClass ?? (showWelcomePage.value || nativeSkin.value ? 'sticky top-0' : 'sticky top-10')
 );
 </script>
 
@@ -147,21 +145,8 @@ const stickyClass = computed(
         <div id="bottom"></div>
 
         <WelcomePage
-            v-if="showWelcomePage && !nativeSkin"
+            v-if="showWelcomePage"
             class="w-full flex-1"
         />
-        <EmptyState
-            v-if="showWelcomePage && nativeSkin"
-            class="flex-1"
-            title="No Dumps"
-            message="Call ds() in your PHP code to see it here."
-        >
-            <a
-                href="https://laradumps.dev"
-                :class="macNative ? 'ld-mac-button' : 'ld-win-button'"
-                >{{ macNative ? 'Open Docs' : 'Open docs' }}</a
-            >
-        </EmptyState>
     </div>
 </template>
-

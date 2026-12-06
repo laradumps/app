@@ -966,16 +966,21 @@ html[data-fluent] .ld-win-search {
     height: 32px;
     padding-inline: 10px;
     border-radius: 4px;
-    border: 1px solid color-mix(in oklab, currentColor 8%, transparent);
-    background-color: color-mix(in oklab, currentColor 5%, transparent);
-    box-shadow: inset 0 -1px 0 color-mix(in oklab, currentColor 30%, transparent);
+    border: 0;
+    background-color: color-mix(in oklab, currentColor 6%, transparent);
     font-size: var(--win-text-control);
     transition: flex-basis 160ms ease, background-color 140ms ease;
     -webkit-app-region: no-drag;
 }
+html[data-fluent] .ld-win-search:hover:not(:focus-within) {
+    background-color: color-mix(in oklab, currentColor 10%, transparent);
+}
 html[data-fluent] .ld-win-search:has([data-ld-expanded]) {
     flex: 0 3 15rem;
     min-width: 9rem;
+}
+html[data-fluent] .ld-win-search:has([data-ld-expanded]):not(:focus-within) {
+    background-color: color-mix(in oklab, var(--ld-accent, var(--color-primary)) 14%, transparent);
 }
 html[data-fluent] .ld-win-search:focus-within {
     background-color: var(--color-base-100);
@@ -1495,49 +1500,38 @@ html[data-mac-native] .ld-mac-toolbar {
 html[data-mac-native] .ld-mac-group {
     display: inline-flex;
     flex-shrink: 0;
-    align-items: stretch;
+    align-items: center;
+    gap: 2px;
     height: 28px;
-    border-radius: 8px;
-    border: 1px solid color-mix(in oklab, var(--color-base-content) 14%, transparent);
-    background-color: color-mix(in oklab, var(--color-base-100) 55%, transparent);
-    overflow: hidden;
     -webkit-app-region: no-drag;
+}
+html[data-mac-native] .ld-mac-group + .ld-mac-group::before {
+    content: '';
+    width: 1px;
+    height: 16px;
+    margin-inline: 2px 6px;
+    background-color: color-mix(in oklab, currentColor 14%, transparent);
 }
 html[data-mac-native] .ld-mac-group > button {
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: 6px;
-    min-width: 31px;
-    height: 26px;
-    padding-inline: 8px;
-    border-radius: 0;
+    min-width: 28px;
+    height: 28px;
+    padding-inline: 7px;
+    border-radius: 6px;
     font-size: 12px;
     font-weight: 500;
     color: color-mix(in oklab, var(--color-base-content) 68%, transparent);
     background: transparent;
 }
-html[data-mac-native] .ld-mac-group > button + button {
-    border-start-start-radius: 0;
-    border-end-start-radius: 0;
-    box-shadow: inset 1px 0 color-mix(in oklab, var(--color-base-content) 11%, transparent);
-}
-html[data-mac-native] .ld-mac-group > button:has(+ button) {
-    border-start-end-radius: 0;
-    border-end-end-radius: 0;
-}
-html[data-mac-native][data-theme^='ld-'] .ld-mac-group,
 html[data-mac-native][data-theme^='ld-'] .ld-mac-search {
     border-radius: var(--radius-field, 6px);
     background-color: color-mix(in oklab, currentColor 8%, transparent);
-    border: 1px solid color-mix(in oklab, currentColor 16%, transparent);
 }
 html[data-mac-native][data-theme^='ld-'] .ld-mac-group > button {
-    height: 26px;
     color: currentColor;
-}
-html[data-mac-native][data-theme^='ld-'] .ld-mac-group > button + button {
-    box-shadow: inset 1px 0 color-mix(in oklab, currentColor 14%, transparent);
 }
 html[data-mac-native][data-theme^='ld-'] .ld-mac-search input {
     height: 26px;
@@ -1545,7 +1539,7 @@ html[data-mac-native][data-theme^='ld-'] .ld-mac-search input {
 
 html[data-mac-native] .ld-mac-group > button:hover:not(:disabled) {
     color: var(--color-base-content);
-    background-color: color-mix(in oklab, var(--color-base-content) 7%, transparent);
+    background-color: color-mix(in oklab, currentColor 8%, transparent);
 }
 html[data-mac-native] .ld-mac-group > button[aria-pressed='true'] {
     color: var(--ld-accent, var(--color-primary));
@@ -1563,26 +1557,28 @@ html[data-mac-native] .ld-mac-search {
     flex: 0 0 auto;
     min-width: 0;
     height: 28px;
-    padding-inline: 10px;
-    border-radius: 8px;
-    border: 1px solid color-mix(in oklab, var(--color-base-content) 14%, transparent);
-    background-color: color-mix(in oklab, var(--color-base-100) 65%, transparent);
+    padding-inline: 10px 12px;
+    border-radius: 14px;
+    border: 0;
+    background-color: color-mix(in oklab, currentColor 6%, transparent);
     font-size: var(--mac-text-control);
-    transition: flex-basis 160ms ease, background-color 140ms ease, border-color 140ms ease;
+    transition: flex-basis 160ms ease, background-color 140ms ease;
     -webkit-app-region: no-drag;
 }
-html[data-mac-native] .ld-mac-search:hover:not(:has([data-ld-expanded])) {
-    background-color: var(--color-base-100);
+html[data-mac-native] .ld-mac-search:hover:not(:focus-within) {
+    background-color: color-mix(in oklab, currentColor 10%, transparent);
 }
 html[data-mac-native] .ld-mac-search:has([data-ld-expanded]) {
     flex: 0 1 13rem;
     min-width: 8.5rem;
-    background-color: var(--color-base-100);
+}
+html[data-mac-native] .ld-mac-search:has([data-ld-expanded]):not(:focus-within) {
+    background-color: color-mix(in oklab, var(--ld-accent, var(--color-primary)) 14%, transparent);
 }
 html[data-mac-native] .ld-mac-search:focus-within {
-    border-color: color-mix(in srgb, var(--ld-accent, var(--color-primary)) 65%, transparent);
-    outline: 2px solid color-mix(in srgb, var(--ld-accent, var(--color-primary)) 35%, transparent);
-    outline-offset: 0;
+    background-color: color-mix(in oklab, currentColor 8%, transparent);
+    outline: 2px solid color-mix(in srgb, var(--ld-accent, var(--color-primary)) 65%, transparent);
+    outline-offset: 1px;
 }
 html[data-mac-native] .ld-mac-search input {
     height: 26px;
