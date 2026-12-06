@@ -5,6 +5,7 @@ export const DEFAULT_SETTINGS: Settings = {
     theme: 'dark',
     language: 'en',
     check_for_updates: 'auto_download',
+    beta_channel: false,
     ide_handler: 'phpstorm://open?file={filepath}&line={line}',
     auto_launch: 'disabled',
     scroll_direction: 'top',
