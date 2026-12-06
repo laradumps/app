@@ -14,11 +14,24 @@ const readCookie = (): string | null => {
 const writeCookie = (json: string) => {
     try {
         const value = encodeURIComponent(json);
-        if (value.length <= COOKIE_MAX_BYTES) document.cookie = `${SETTINGS_COOKIE}=${value}; path=/; SameSite=Lax; max-age=31536000`;
+        if (value.length <= COOKIE_MAX_BYTES)
+            document.cookie = `${SETTINGS_COOKIE}=${value}; path=/; SameSite=Lax; max-age=31536000`;
     } catch {}
 };
 
-export const HIDEABLE_TABS = ['dumps', 'logs', 'queries', 'jobs', 'mail', 'brain', 'http', 'livewire', 'cache', 'artisan', 'auth'] as const;
+export const HIDEABLE_TABS = [
+    'dumps',
+    'logs',
+    'queries',
+    'jobs',
+    'mail',
+    'brain',
+    'http',
+    'livewire',
+    'cache',
+    'artisan',
+    'auth'
+] as const;
 export type HideableTab = (typeof HIDEABLE_TABS)[number];
 
 export const HIDEABLE_TAB_LABELS: Record<HideableTab, string> = {
@@ -90,7 +103,14 @@ export type LensSettings = {
     pinnedTab: string | null;
 };
 
-export const DEFAULT_SETTINGS: LensSettings = { hiddenTabs: [], darkBrightness: 100, lightWarmth: 0, tabAlert: true, tabIcons: false, pinnedTab: null };
+export const DEFAULT_SETTINGS: LensSettings = {
+    hiddenTabs: [],
+    darkBrightness: 100,
+    lightWarmth: 0,
+    tabAlert: true,
+    tabIcons: true,
+    pinnedTab: null
+};
 
 export function clampBrightness(value: unknown): number {
     const num = Number(value);
@@ -114,8 +134,9 @@ export function readSettings(): LensSettings {
             darkBrightness: clampBrightness(saved.darkBrightness ?? 100),
             lightWarmth: clampWarmth(saved.lightWarmth ?? 0),
             tabAlert: saved.tabAlert !== false,
-            tabIcons: saved.tabIcons === true,
-            pinnedTab: typeof saved.pinnedTab === 'string' && /^[\w:-]{1,80}$/.test(saved.pinnedTab) ? saved.pinnedTab : null
+            tabIcons: saved.tabIcons !== false,
+            pinnedTab:
+                typeof saved.pinnedTab === 'string' && /^[\w:-]{1,80}$/.test(saved.pinnedTab) ? saved.pinnedTab : null
         };
     } catch {
         return { ...DEFAULT_SETTINGS, hiddenTabs: [] };

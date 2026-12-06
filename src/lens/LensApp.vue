@@ -1636,6 +1636,7 @@ onUnmounted(() => {
                     <svg
                         v-if="settings.tabIcons && tabIcon(tab)"
                         class="w-3.5 h-3.5 shrink-0 opacity-75"
+                        :class="tab === 'home' ? '' : settings.pinnedTab === tab ? 'hidden' : 'group-hover:hidden'"
                         viewBox="0 0 24 24"
                         fill="none"
                         stroke="currentColor"
@@ -1650,12 +1651,13 @@ onUnmounted(() => {
                         v-if="tab !== 'home'"
                         role="button"
                         tabindex="-1"
-                        class="w-3 h-3 shrink-0 transition-opacity"
-                        :class="
+                        class="shrink-0 items-center justify-center transition-opacity"
+                        :class="[
+                            settings.tabIcons && tabIcon(tab) ? '-order-1 w-3.5 h-3.5' : 'w-3 h-3',
                             settings.pinnedTab === tab
                                 ? 'flex opacity-90 text-(--lens-accent)'
                                 : 'hidden group-hover:flex opacity-50 hover:opacity-95!'
-                        "
+                        ]"
                         :title="
                             settings.pinnedTab === tab ? 'Unpin: reloads open Home again' : 'Pin: reloads open this tab'
                         "
