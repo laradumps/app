@@ -1,6 +1,19 @@
 export interface RequestRecord {
     id: string;
-    kind: 'page' | 'redirect' | 'livewire' | 'inertia' | 'ajax' | 'fetch' | 'asset' | 'job' | 'command' | 'schedule' | 'test' | 'limit';
+    kind:
+        | 'page'
+        | 'redirect'
+        | 'livewire'
+        | 'inertia'
+        | 'ajax'
+        | 'fetch'
+        | 'api'
+        | 'asset'
+        | 'job'
+        | 'command'
+        | 'schedule'
+        | 'test'
+        | 'limit';
     method: string;
     path: string;
     route: string | null;

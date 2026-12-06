@@ -17,7 +17,9 @@ export function suggestRelation(sql: string): string | null {
     const fromMatch = /\bfrom\s+[`"']?([a-zA-Z0-9_]+)[`"']?/i.exec(sql);
     if (!fromMatch) return null;
     const table = fromMatch[1].toLowerCase();
-    const whereMatch = /\bwhere\s+(?:[`"']?[a-zA-Z0-9_]+[`"']?\.)?[`"']?([a-zA-Z0-9_]+)[`"']?\s*(?:=|in\s*\()/i.exec(sql);
+    const whereMatch = /\bwhere\s+(?:[`"']?[a-zA-Z0-9_]+[`"']?\.)?[`"']?([a-zA-Z0-9_]+)[`"']?\s*(?:=|in\s*\()/i.exec(
+        sql
+    );
     const col = whereMatch?.[1]?.toLowerCase() ?? '';
     if (!col) return null;
     // Lookup by primary key (`where id = ?`) -> belongsTo singular relation; lookup by foreign key (`where user_id = ?`) -> hasMany plural relation.
@@ -46,7 +48,7 @@ const sourceOf = (item: Payload) => {
 
 export function queryStatsOf(items: Payload[]): QueryStats {
     const runs = new Map<string, QueryGroup>();
-    const shapes = new Map<string, { group: QueryGroup; sqls: Set<string> }>();
+    const shapes = new Map<string, { group: QueryGroup; sqls: Set<string>; eloquent: boolean }>();
     const failedQueries: FailedQuery[] = [];
     let count = 0;
     let time = 0;
@@ -75,10 +77,12 @@ export function queryStatsOf(items: Payload[]): QueryStats {
             const key = `${scope}\0${queries.query.pattern}\0${item.ide_handle?.real_path ?? ''}:${item.ide_handle?.line ?? ''}`;
             const shape = shapes.get(key) ?? {
                 group: { sql: queries.query.pattern, source, runs: 0 },
-                sqls: new Set<string>()
+                sqls: new Set<string>(),
+                eloquent: true
             };
             shape.group.runs++;
             shape.sqls.add(sql);
+            shape.eloquent &&= queries.query.eloquent !== false;
             shapes.set(key, shape);
         }
     }
@@ -86,7 +90,7 @@ export function queryStatsOf(items: Payload[]): QueryStats {
     const duplicateGroups = [...runs.values()].filter((g) => g.runs > 1).sort((a, b) => b.runs - a.runs);
     const nPlusOneGroups = [...shapes.values()]
         .filter((s) => s.sqls.size > 1)
-        .map((s) => ({ ...s.group, suggestion: suggestRelation(s.group.sql) }))
+        .map((s) => ({ ...s.group, suggestion: s.eloquent ? suggestRelation(s.group.sql) : null }))
         .sort((a, b) => b.runs - a.runs);
 
     return {

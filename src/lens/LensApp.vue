@@ -27,6 +27,7 @@ import HomeTab from './tabs/HomeTab.vue';
 import DynamicScreenTab, { type DynamicScreen } from './tabs/DynamicScreenTab.vue';
 import type { WaterfallEvent } from './tabs/TimelineTab.vue';
 import LogsTab from './tabs/LogsTab.vue';
+import { mailBadgeCount } from './mail-badge';
 import JobsTab from './tabs/JobsTab.vue';
 import HttpTab from './tabs/HttpTab.vue';
 import { hasDump, jobDuration, jobStatusClasses, logTime, requestLabel, type DataTab } from './records';
@@ -683,7 +684,10 @@ const inspectSubTabs = computed(() => {
     for (const s of inspectScreens.value) {
         list.push({ id: `screen:${s.id}`, label: s.label, count: s.count || null });
     }
-    if (!effectiveHiddenTabs.value.has('auth') && (shownGates.value.length > 0 || selectedRecord.value?.auth || selectedRecord.value?.flags?.length))
+    if (
+        !effectiveHiddenTabs.value.has('auth') &&
+        (shownGates.value.length > 0 || selectedRecord.value?.auth || selectedRecord.value?.flags?.length)
+    )
         list.push({ id: 'auth', label: 'Auth', count: shownGates.value.length || null });
     if (!effectiveHiddenTabs.value.has('artisan') && shownArtisan.value.length > 0)
         list.push({ id: 'artisan', label: 'Artisan', count: shownArtisan.value.length });
@@ -786,8 +790,7 @@ const tabCount = (tab: string): number | null => {
         return sum || null;
     }
     if (tab === 'mail') {
-        const extra = mailScreens.value.reduce((total, s) => total + s.count, 0);
-        return shownMails.value.length + extra || null;
+        return mailBadgeCount(shownMails.value.length, mailScreens.value) || null;
     }
     return (
         {
@@ -1100,9 +1103,7 @@ const hiddenTabsWithData = computed(() =>
         peekedTab.value
     )
 );
-const hiddenTabsTooltip = computed(() =>
-    hiddenTabsWithData.value.map((t) => `${t.label} (${t.count})`).join(', ')
-);
+const hiddenTabsTooltip = computed(() => hiddenTabsWithData.value.map((t) => `${t.label} (${t.count})`).join(', '));
 const openHiddenTab = (id: HideableTab) => {
     peekedTab.value = id;
     if (id === 'cache') {
@@ -2260,9 +2261,7 @@ onUnmounted(() => {
                             data-ld-part="toolbar"
                             class="sticky top-0 z-80 shrink-0 flex items-center w-full h-10 pl-4 pr-2.5 gap-3 border-b border-base-content/[0.06] bg-base-200"
                         >
-                            <span
-                                class="flex-1 text-ld-md font-semibold text-base-content/90 tabular-nums select-none"
-                            >
+                            <span class="flex-1 text-ld-md font-semibold text-base-content/90 tabular-nums select-none">
                                 {{ screenDumps.length }} {{ screenDumps.length === 1 ? 'dump' : 'dumps' }}
                             </span>
                         </div>

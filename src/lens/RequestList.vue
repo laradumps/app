@@ -1,7 +1,19 @@
 <script lang="ts">
 import type { RequestRecord } from './request-tree';
 
-export const KINDS: Partial<Record<RequestRecord['kind'], string>> = { ajax: 'xhr', fetch: 'fetch', asset: 'asset', livewire: 'livewire', inertia: 'inertia', redirect: '302', job: 'job', command: 'artisan', schedule: 'schedule', test: 'test' };
+export const KINDS: Partial<Record<RequestRecord['kind'], string>> = {
+    ajax: 'xhr',
+    fetch: 'fetch',
+    api: 'api',
+    asset: 'asset',
+    livewire: 'livewire',
+    inertia: 'inertia',
+    redirect: '302',
+    job: 'job',
+    command: 'artisan',
+    schedule: 'schedule',
+    test: 'test'
+};
 export const methodOf = (r: RequestRecord) => (r.kind === 'job' ? 'JOB' : r.method);
 export const pathOf = (r: RequestRecord) => (r.kind === 'job' ? r.path.split('\\').pop() || r.path : r.path);
 export const methodColor = (method: string) => (method === 'GET' ? 'text-(--lens-get)' : 'text-(--lens-post)');
@@ -54,7 +66,9 @@ const rows = computed(() => {
     });
     const filtered = annotated.reverse().filter(({ r, n }) => {
         const term = filter.value.trim().toLowerCase();
-        return !term || `#${n} ${r.status} ${methodOf(r)} ${KINDS[r.kind] ?? ''} ${r.path}`.toLowerCase().includes(term);
+        return (
+            !term || `#${n} ${r.status} ${methodOf(r)} ${KINDS[r.kind] ?? ''} ${r.path}`.toLowerCase().includes(term)
+        );
     });
     if (sortBy.value === 'peak') {
         return [...filtered].sort((a, b) => (b.r.duration_ms || 0) - (a.r.duration_ms || 0) || b.n - a.n);
@@ -65,7 +79,8 @@ const rows = computed(() => {
 const selectedIndex = () => rows.value.findIndex(({ r }) => r.id === props.selectedId);
 const highlighted = (i: number, id: string) => (props.mode === 'panel' ? id === props.selectedId : i === cursor.value);
 
-const scrollIntoView = () => nextTick(() => list.value?.querySelector('[data-current="true"]')?.scrollIntoView({ block: 'nearest' }));
+const scrollIntoView = () =>
+    nextTick(() => list.value?.querySelector('[data-current="true"]')?.scrollIntoView({ block: 'nearest' }));
 
 watch([filter, sortBy], () => (cursor.value = 0));
 watch(
@@ -141,10 +156,23 @@ const onKey = (e: KeyboardEvent) => {
                         : 'border-transparent text-muted hover:text-(--lens-strong) hover:border-line'
                 "
                 :aria-pressed="sortBy === 'peak'"
-                :title="sortBy === 'peak' ? 'Sorted by peak duration (click for latest)' : 'Sort by peak duration (slowest first)'"
+                :title="
+                    sortBy === 'peak'
+                        ? 'Sorted by peak duration (click for latest)'
+                        : 'Sort by peak duration (slowest first)'
+                "
                 @click="sortBy = sortBy === 'peak' ? 'latest' : 'peak'"
             >
-                <svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <svg
+                    class="w-3 h-3 shrink-0"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                >
                     <path d="M3 17l6-6 4 4 8-8" />
                     <path d="M17 7h4v4" />
                 </svg>
@@ -182,7 +210,9 @@ const onKey = (e: KeyboardEvent) => {
                 tabindex="-1"
                 class="flex items-center gap-2 w-full px-3.5 py-2 border-b border-(--lens-divider) text-left font-mono text-xs cursor-pointer transition-opacity"
                 :class="[
-                    highlighted(i, r.id) ? 'bg-(--lens-selected) shadow-[inset_2px_0_0_var(--lens-accent)]' : 'hover:bg-(--lens-inset)',
+                    highlighted(i, r.id)
+                        ? 'bg-(--lens-selected) shadow-[inset_2px_0_0_var(--lens-accent)]'
+                        : 'hover:bg-(--lens-inset)',
                     isRedirect ? 'shadow-[inset_2px_0_0_var(--lens-warn)]' : '',
                     !unread?.has(r.id) && r.id !== selectedId ? 'opacity-60 hover:opacity-100' : ''
                 ]"
@@ -212,7 +242,10 @@ const onKey = (e: KeyboardEvent) => {
                 >
                 <span
                     class="flex-1 min-w-0 truncate"
-                    :class="[r.status >= 400 ? 'text-error' : 'text-(--lens-strong)', unread?.has(r.id) ? 'font-semibold' : '']"
+                    :class="[
+                        r.status >= 400 ? 'text-error' : 'text-(--lens-strong)',
+                        unread?.has(r.id) ? 'font-semibold' : ''
+                    ]"
                     >{{ pathOf(r) }}</span
                 >
                 <span
@@ -225,7 +258,9 @@ const onKey = (e: KeyboardEvent) => {
                     :class="r.status >= 400 ? 'text-error' : isRedirect ? 'text-(--lens-warn)' : 'text-muted'"
                     >{{ r.kind === 'job' ? '' : r.status || '' }}</span
                 >
-                <span class="shrink-0 w-13 text-right text-ld-xs text-muted tabular-nums">{{ formatDuration(r.duration_ms) }}</span>
+                <span class="shrink-0 w-13 text-right text-ld-xs text-muted tabular-nums">{{
+                    formatDuration(r.duration_ms)
+                }}</span>
             </button>
             <p
                 v-if="rows.length === 0"
@@ -235,7 +270,11 @@ const onKey = (e: KeyboardEvent) => {
             </p>
         </div>
         <div class="shrink-0 flex items-center gap-2 px-3 py-1.5 border-t border-line text-ld-xs text-muted">
-            <span class="min-w-0 truncate">{{ mode === 'popover' ? '↑↓ navigate · Enter open · Esc close · right-click for more' : '↑↓ open the next request · right-click for more' }}</span>
+            <span class="min-w-0 truncate">{{
+                mode === 'popover'
+                    ? '↑↓ navigate · Enter open · Esc close · right-click for more'
+                    : '↑↓ open the next request · right-click for more'
+            }}</span>
             <button
                 v-if="unread?.size"
                 type="button"
