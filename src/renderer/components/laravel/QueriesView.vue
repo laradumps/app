@@ -1,4 +1,5 @@
 <script lang="ts" setup>
+import ListTail from '@/components/app/ListTail.vue';
 import ViewToolbar from '@/components/common/ViewToolbar.vue';
 import QueriesTab from '../../../lens/tabs/QueriesTab.vue';
 import RequestPicker from '../../../lens/RequestPicker.vue';
@@ -74,7 +75,14 @@ const newCount = computed(() => {
             <QueriesTab
                 :key="selectedId ?? 'all'"
                 :items="shown"
-            />
+            >
+                <template
+                    v-if="shown.length"
+                    #tail
+                >
+                    <ListTail screen="queries" />
+                </template>
+            </QueriesTab>
         </div>
     </div>
 </template>

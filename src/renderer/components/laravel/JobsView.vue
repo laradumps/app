@@ -1,4 +1,5 @@
 <script lang="ts" setup>
+import ListTail from '@/components/app/ListTail.vue';
 import ViewToolbar from '@/components/common/ViewToolbar.vue';
 import EmptyHero from '@/components/app/EmptyHero.vue';
 import JobsTab from '../../../lens/tabs/JobsTab.vue';
@@ -31,6 +32,10 @@ const jobs = computed(() => records.value.jobs.value);
             :requests="[]"
             :selected-id="null"
             :counts="{}"
-        />
+        >
+            <template #tail>
+                <ListTail screen="jobs" />
+            </template>
+        </JobsTab>
     </div>
 </template>

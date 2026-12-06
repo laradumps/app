@@ -25,6 +25,7 @@ import { useThemeLayout } from '@ui/composables/useThemeLayout';
 import { useScreenStore } from '@/store/screen';
 import { useRowExpand } from '@ui/composables/useRowExpand';
 import EmptyHero from '@/components/app/EmptyHero.vue';
+import ListTail from '@/components/app/ListTail.vue';
 import { useGlobalSearchStore } from '@ui/stores/global-search';
 import IconPause from '@/components/Icons/IconPause.vue';
 import { usePauseLogsStore } from '@/store/pauses';
@@ -701,7 +702,7 @@ const toolButton = (active: boolean) => [
 
         <div
             ref="listRef"
-            class="flex-1 min-h-0 overflow-y-auto overflow-x-hidden"
+            class="flex-1 min-h-0 overflow-y-auto overflow-x-hidden flex flex-col"
         >
             <template v-if="logs.length > 0">
                 <ol
@@ -1004,6 +1005,10 @@ const toolButton = (active: boolean) => [
                         {{ $t('load_more', { count: logs.length - visibleLogs.length }) }}
                     </button>
                 </div>
+                <ListTail
+                    :screen="isTail ? 'tail_logs' : 'logs'"
+                    :last-at="logs[0]?.created_at ?? null"
+                />
             </template>
 
             <EmptyHero

@@ -228,7 +228,7 @@ const copyAll = () => copy(shown.value.map((r) => `${r.sql};`).join('\n\n'), 'al
             </div>
         </div>
 
-        <div class="flex-1 min-h-0 overflow-auto">
+        <div class="flex-1 min-h-0 overflow-auto flex flex-col">
             <div
                 v-for="q in shown"
                 :key="q.id"
@@ -384,6 +384,7 @@ const copyAll = () => copy(shown.value.map((r) => `${r.sql};`).join('\n\n'), 'al
                 </div>
             </div>
             <slot />
+            <slot name="tail" />
         </div>
     </div>
 </template>

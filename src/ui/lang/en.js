@@ -319,6 +319,10 @@ export default {
     load_more: 'Load more ({count})',
     empty: 'Nothing here yet',
     empty_message: 'New entries show up here as your app sends them.',
+    list_tail: {
+        waiting: 'Waiting for new entries',
+        last: 'Last entry {time}'
+    },
     copy_to_markdown: 'Copy to Markdown',
     screen_picker: {
         empty: 'Every screen is already open'

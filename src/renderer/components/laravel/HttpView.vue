@@ -1,4 +1,5 @@
 <script lang="ts" setup>
+import ListTail from '@/components/app/ListTail.vue';
 import ViewToolbar from '@/components/common/ViewToolbar.vue';
 import HttpTab from '../../../lens/tabs/HttpTab.vue';
 import RequestPicker from '../../../lens/RequestPicker.vue';
@@ -70,7 +71,14 @@ const newCount = computed(() => {
             <HttpTab
                 :key="selectedId ?? 'all'"
                 :items="shown"
-            />
+            >
+                <template
+                    v-if="shown.length"
+                    #tail
+                >
+                    <ListTail screen="http" />
+                </template>
+            </HttpTab>
         </div>
     </div>
 </template>

@@ -4,6 +4,7 @@ import { useScreenStore } from '@/store/screen';
 import { Payload } from '@ui/types/Payload';
 import DumpStream from '@ui/dumps/DumpStream.vue';
 import EmptyHero from '@/components/app/EmptyHero.vue';
+import ListTail from '@/components/app/ListTail.vue';
 import WelcomePage from '@/components/app/WelcomePage.vue';
 import ViewToolbar from '@/components/common/ViewToolbar.vue';
 import { computed, onMounted, onUnmounted, ref } from 'vue';
@@ -42,6 +43,7 @@ const showEmpty = computed(
 const showWelcomePage = computed(
     () => props.showWelcome && payloadStore.payload.length === 0 && listScreen.value === 'home'
 );
+const showTail = computed(() => props.dumpsBagFiltered.length > 0 && !showWelcomePage.value);
 const screenDumpCount = computed(() => payloadStore.get(listScreen.value).length);
 
 const macNative = useMacNative();
@@ -124,7 +126,7 @@ const stickyClass = computed(
         <div
             :class="{
                 'w-full': dumpsBagFiltered.length === 0 && listScreen !== 'home',
-                'flex flex-1 flex-col': showEmpty
+                'flex flex-1 flex-col': showEmpty || showTail
             }"
         >
             <DumpStream
@@ -137,6 +139,10 @@ const stickyClass = computed(
             <EmptyHero
                 v-if="showEmpty"
                 class="flex-1"
+                :screen="listScreen"
+            />
+            <ListTail
+                v-else-if="showTail"
                 :screen="listScreen"
             />
         </div>

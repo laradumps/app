@@ -1,4 +1,5 @@
 <script lang="ts" setup>
+import ListTail from '@/components/app/ListTail.vue';
 import ViewToolbar from '@/components/common/ViewToolbar.vue';
 import BrainView from '../../../lens/components/BrainView.vue';
 import { useKeptRecords } from '@/composables/useKeptRecords';
@@ -22,6 +23,10 @@ const workflowCount = computed(() => Object.keys(brains.value).length);
         <BrainView
             class="flex-1 min-h-0"
             :items="brains"
-        />
+        >
+            <template #tail>
+                <ListTail screen="brain" />
+            </template>
+        </BrainView>
     </div>
 </template>

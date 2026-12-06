@@ -10,6 +10,7 @@ const EXAMPLES: Record<string, string> = {
     commands: 'php artisan inspire',
     http: "Http::get('https://api.example.com')",
     jobs: 'ShipOrder::dispatch($order)',
+    brain: 'CreateOrder::run($payload)',
     profiler: 'ds()->profile(fn () => $report->build())'
 };
 

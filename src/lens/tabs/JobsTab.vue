@@ -44,7 +44,7 @@ const recordLinks = (job: LensJob) => {
 </script>
 
 <template>
-    <div class="h-full overflow-auto">
+    <div class="h-full overflow-auto flex flex-col">
         <div
             v-if="jobs.length"
             class="sticky top-0 z-10 flex gap-1 px-3 py-1.5 border-b border-line bg-base-100 text-xs"
@@ -132,5 +132,6 @@ const recordLinks = (job: LensJob) => {
                 ></div>
             </div>
         </details>
+        <slot name="tail" />
     </div>
 </template>

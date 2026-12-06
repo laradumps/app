@@ -804,7 +804,7 @@ const filterChips = computed(() => {
 
             <div
                 v-else
-                class="h-full overflow-y-auto divide-y divide-(--lens-divider)"
+                class="h-full overflow-y-auto flex flex-col divide-y divide-(--lens-divider)"
             >
                 <div
                     v-for="call in shown"
@@ -912,6 +912,7 @@ const filterChips = computed(() => {
                         </div>
                     </div>
                 </div>
+                <slot name="tail" />
             </div>
         </div>
     </div>
