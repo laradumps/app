@@ -1,5 +1,17 @@
 <script setup lang="ts">
-import { computed, inject, onBeforeUpdate, onMounted, onUnmounted, ref, useSlots, watchEffect, type Ref } from 'vue';
+import {
+    computed,
+    inject,
+    onActivated,
+    onBeforeUpdate,
+    onDeactivated,
+    onMounted,
+    onUnmounted,
+    ref,
+    useSlots,
+    watchEffect,
+    type Ref
+} from 'vue';
 import { useNativeSkin } from '@ui/composables/useWindowsNative';
 import { activeView } from '@/composables/useActiveView';
 import { TrashIcon } from '@heroicons/vue/24/outline';
@@ -60,8 +72,19 @@ onBeforeUpdate(() => {
     hasExtras.value = readExtras();
 });
 const owner = Symbol('ViewToolbar');
+const kept = ref(false);
+const release = () => {
+    if (activeView.value?.owner === owner) activeView.value = null;
+};
+onDeactivated(() => {
+    kept.value = true;
+    release();
+});
+onActivated(() => {
+    kept.value = false;
+});
 watchEffect(() => {
-    if (!screenName?.value || screenName.value !== screenStore.screen) return;
+    if (kept.value || !screenName?.value || screenName.value !== screenStore.screen) return;
     activeView.value = {
         owner,
         screen: screenName.value,
@@ -70,9 +93,7 @@ watchEffect(() => {
         canClear: Boolean(props.onClear && props.canClear)
     };
 });
-onUnmounted(() => {
-    if (activeView.value?.owner === owner) activeView.value = null;
-});
+onUnmounted(release);
 </script>
 
 <template>
@@ -93,9 +114,7 @@ onUnmounted(() => {
             <span
                 v-if="count !== undefined && !nativeSkin"
                 class="shrink-0 tabular-nums whitespace-nowrap select-none"
-                :class="
-                    $slots.title ? 'text-xs text-base-content/40' : 'text-ld-md font-semibold text-base-content/90'
-                "
+                :class="$slots.title ? 'text-xs text-base-content/40' : 'text-ld-md font-semibold text-base-content/90'"
             >
                 {{ countLabel }}
             </span>
