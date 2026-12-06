@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue';
-import { useSettingsStore } from '@/store/settings';
+import { useSettingsStore } from '@ui/stores/settings';
 import { useMcpStore } from '@/store/mcp';
-import { useToastStore } from '@/store/toast';
+import { useToastStore } from '@ui/stores/toast';
 import { useSettingsSave } from '@/composables/useSettingsSave';
 import McpToolsTable from './McpToolsTable.vue';
 
@@ -18,27 +18,15 @@ const activeTab = ref<'setup' | 'tools'>('setup');
 const tools = [
     { name: 'get_logs', description: 'Get all logs' },
     { name: 'get_log_details', description: 'Get full details of a specific log by ID' },
-    { name: 'get_queries', description: 'Get SQL queries' },
-    { name: 'get_jobs', description: 'Get jobs' },
-    { name: 'get_brains', description: "Get collected 'Brains' data" },
     { name: 'get_dumps', description: 'Get all dumps' },
     { name: 'get_project_info', description: 'Get current project information' },
-    { name: 'get_mails', description: 'List captured emails (metadata only)' },
-    {
-        name: 'get_mail',
-        description: 'Get a single email by message_id, with selectable parts (text/html/attachments/...)'
-    },
-    { name: 'get_livewire_components', description: 'Get all Livewire components' },
-    { name: 'search_dumps', description: 'Search across all dumps, queries, logs, and mails' },
+    { name: 'search_dumps', description: 'Search across dumps and logs' },
     { name: 'analyze_last_exception', description: 'Analyze the most recent exception or error log (Prompt)' },
-    { name: 'summarize_logs', description: 'Summarize the recent application logs (Prompt)' },
-    { name: 'optimize_latest_query', description: 'Analyze and optimize the latest SQL query (Prompt)' }
+    { name: 'summarize_logs', description: 'Summarize the recent application logs (Prompt)' }
 ];
 
 const actions = [
     { name: 'clear_dumps', description: 'Clears all dumps' },
-    { name: 'clear_jobs', description: 'Clears all jobs' },
-    { name: 'clear_mails', description: 'Clears all emails' },
     { name: 'clear_logs', description: 'Clears all logs' },
     { name: 'confetti', description: 'Fires a confetti animation on the main application screen' },
     { name: 'toggle_env', description: 'Enable, disable or toggle a environment/watcher for the current project.' }
@@ -87,7 +75,7 @@ const copyMcpConfig = () => {
     <div class="flex flex-col gap-3">
         <div
             role="tablist"
-            class="tabs tabs-box bg-base-200/50 !px-0"
+            class="tabs tabs-box bg-base-200/50 gap-1"
         >
             <input
                 type="radio"
@@ -128,7 +116,7 @@ const copyMcpConfig = () => {
                     <legend class="fieldset-legend">Limit Payload objects</legend>
                     <div
                         class="tooltip w-full"
-                        data-tip="Max number of items returned to AI (logs, queries, etc)"
+                        data-tip="Max number of items returned to AI (dumps and logs)"
                     >
                         <input
                             type="number"
@@ -159,7 +147,7 @@ const copyMcpConfig = () => {
                     v-if="settingsStore.settings.mcp_enabled"
                     class="mt-2 space-y-3"
                 >
-                    <div class="tabs tabs-box bg-base-200/50">
+                    <div class="tabs tabs-box bg-base-200/50 gap-1">
                         <input
                             type="radio"
                             name="mcp_conf_tabs"
@@ -186,7 +174,7 @@ const copyMcpConfig = () => {
                         />
                     </div>
 
-                    <div class="mockup-code w-full shadow-sm bg-base-300 text-[11px]">
+                    <div class="mockup-code w-full shadow-sm bg-base-300 text-ld-xs">
                         <pre v-if="mcpClient === 'cursor'"><code>{
   "mcpServers": {
     "LaraDumps": {
@@ -222,7 +210,7 @@ const copyMcpConfig = () => {
                 <div class="join w-full mt-1">
                     <input
                         type="text"
-                        class="input input-sm join-item w-full font-mono bg-base-200 text-[11px]"
+                        class="input input-sm join-item w-full font-mono bg-base-200 text-ld-xs"
                         :value="stdioCommand()"
                         readonly
                     />
@@ -241,12 +229,12 @@ const copyMcpConfig = () => {
                     <h4 class="font-bold text-sm">Server Logs</h4>
                     <span
                         v-if="mcpStore.logs.length > 0"
-                        class="text-[10px] opacity-50"
+                        class="text-ld-2xs opacity-50"
                         >Showing last {{ mcpStore.logs.length }} logs (newest first)</span
                     >
                 </div>
                 <div
-                    class="mockup-code bg-base-300 w-full text-[11px] shadow-sm max-h-60 overflow-y-auto overflow-x-hidden"
+                    class="mockup-code bg-base-300 w-full text-ld-xs shadow-sm max-h-60 overflow-y-auto overflow-x-hidden"
                 >
                     <pre
                         v-for="(log, index) in [...mcpStore.logs].reverse()"

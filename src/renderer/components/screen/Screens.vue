@@ -5,60 +5,61 @@ defineOptions({ inheritAttrs: false });
 
 const attrs = useAttrs();
 import { useScreenStore } from '@/store/screen';
-import { usePayloadStore } from '@/store/payload';
-import { useJobStore } from '@/store/jobs';
-import { useMailStore } from '@/store/mail';
-import { useLogStore } from '@/store/logs.js';
-import { useTailLogStore } from '@/store/tail-log';
-import { useQueriesPayloadStore } from '@/store/queries.js';
 import { useSplitPanesStore } from '@/store/split-panes';
-import { useBrainStore } from '@/store/brains.ts';
-import { useProfileStore } from '@/store/profile';
-import { useGlobalSearchStore } from '@/store/global-search';
-import { useSettingsStore } from '@/store/settings';
+import { useGlobalSearchStore } from '@ui/stores/global-search';
+import { useSettingsStore } from '@ui/stores/settings';
 import EnvironmentDropdown from './EnvironmentDropdown.vue';
 import type { Environment } from '../../../main/storage';
-import { ChevronLeftIcon, ChevronRightIcon, PlusIcon, XMarkIcon } from '@heroicons/vue/20/solid';
+import { ChevronLeftIcon, ChevronRightIcon, PlusIcon, Squares2X2Icon, XMarkIcon } from '@heroicons/vue/20/solid';
+import { Cog6ToothIcon } from '@heroicons/vue/24/outline';
 import { screenIcon } from './screen-icons';
-import { isSpecialEnvironment } from '@/constants';
-import { matchesScreenSearch } from '@/utils/searchMatchers';
+import { isSpecialEnvironment, SPECIAL_ENVIRONMENTS_LIST } from '@/constants';
+import { useSSHStore } from '@/store/ssh';
+import { matchesScreenSearch } from '@ui/utils/searchMatchers';
+import { useScreenLists } from '@/composables/useScreenLists';
+import { useMacNative } from '@/composables/useMacNative';
+import { useNativeSkin, useWindowsNative } from '@ui/composables/useWindowsNative';
+import { useThemeLayout } from '@ui/composables/useThemeLayout';
+import { appPlatform } from '../../../shared/platform';
+import { openSettings } from '@/composables/usePages';
+import { sidebarProjectHost } from '@/composables/useSidebarState';
+import { useSavedDumpsStore } from '@ui/stores/saved-dumps';
+import { useCurrentProject } from '@ui/stores/current-project';
+import { useXDebug } from '@/store/xdebug';
+import { isOn, lensEnabled, valueAt } from '../../../shared/laradumps-yaml';
 
 const props = defineProps<{
     environments?: Environment[];
     inNavbar?: boolean;
+    yamlConfig?: Record<string, any>;
 }>();
 
 const emit = defineEmits([
     'toggleScreen',
-    'dragScreen',
+    'splitScreen',
     'environmentSelected',
     'removeEnvironmentScreen',
     'openScreenWindow'
 ]);
 
 const screenStore = useScreenStore();
-const payloadStore = usePayloadStore();
-const jobStore = useJobStore();
-const mailStore = useMailStore();
-const logStore = useLogStore();
-const tailLogStore = useTailLogStore();
-const brainStore = useBrainStore();
-const queriesStore = useQueriesPayloadStore();
-const profileStore = useProfileStore();
 const splitPanesStore = useSplitPanesStore();
 const globalSearchStore = useGlobalSearchStore();
 const settingsStore = useSettingsStore();
 
-const isVertical = computed(() => settingsStore.settings.screen_layout === 'vertical');
+const { layout: themeLayout, isTerminal } = useThemeLayout();
+const isVertical = computed(
+    () =>
+        !isTerminal.value &&
+        (themeLayout.value.tabs === 'side' ||
+            (themeLayout.value.tabs !== 'top' &&
+                themeLayout.value.tabs !== 'taskbar' &&
+                settingsStore.settings.screen_layout === 'vertical'))
+);
 const showIcons = computed(() => settingsStore.settings.show_screen_icons === true);
 
-const disableTailLog = () => {
-    settingsStore.settings.tail_log_enabled = false;
-    settingsStore.update();
-};
-
-const showTooltip = ref(false);
-const isDraggingIndex = ref(null);
+const draggingScreen = ref<string | null>(null);
+let suppressClick = false;
 const showEnvironmentDropdown = ref(false);
 const tablistRef = ref<HTMLElement | null>(null);
 
@@ -70,16 +71,56 @@ const contextMenu = ref<{ visible: boolean; x: number; y: number; screenName: st
     screenName: ''
 });
 
-const screensWithNewWindow = ['jobs', 'mail', 'logs', 'brain'];
+const screensWithNewWindow = ['logs'];
 
-const onTabContextMenu = (e: MouseEvent, screenName: string) => {
-    if (!screensWithNewWindow.includes(screenName)) return;
+const canSplit = computed(() => navigableScreens().length > 1);
+
+const onTabContextMenu = async (e: MouseEvent, screenName: string) => {
+    const canClose = isClosable(screenName);
+    const canOpenWindow = screensWithNewWindow.includes(screenName);
+    if (!canClose && !canSplit.value && !canOpenWindow) return;
     e.preventDefault();
+
+    if (nativeSkin.value) {
+        const items: Array<{ id?: string; label?: string; separator?: boolean }> = [];
+        if (canClose) {
+            items.push({ id: 'close', label: 'Close Tab' });
+        }
+        if (canSplit.value) {
+            if (items.length) items.push({ separator: true });
+            items.push({ id: 'split:vertical', label: 'Split Right' });
+            items.push({ id: 'split:horizontal', label: 'Split Bottom' });
+        }
+        if (canOpenWindow) {
+            if (items.length) items.push({ separator: true });
+            items.push({ id: 'window', label: 'Open in New Window' });
+        }
+        const picked = await window.ipcRenderer.invoke('menu:popup', { items });
+        if (picked === 'close') closeTab(screenName);
+        else if (picked === 'split:vertical') emit('splitScreen', screenName, 'vertical');
+        else if (picked === 'split:horizontal') emit('splitScreen', screenName, 'horizontal');
+        else if (picked === 'window') emit('openScreenWindow', screenName);
+        return;
+    }
+
     contextMenu.value = { visible: true, x: e.clientX, y: e.clientY, screenName };
 };
 
 const closeContextMenu = () => {
     contextMenu.value.visible = false;
+};
+
+const setSidebarProjectHost = (el: unknown) => {
+    sidebarProjectHost.value = el instanceof HTMLElement ? el : null;
+};
+
+const toggleXdebugAction = () => {
+    window.dispatchEvent(new CustomEvent('ld-menu-action', { detail: 'xdebug' }));
+};
+
+const onSplitScreen = (orientation: 'vertical' | 'horizontal') => {
+    emit('splitScreen', contextMenu.value.screenName, orientation);
+    closeContextMenu();
 };
 
 const onOpenScreenWindow = () => {
@@ -145,6 +186,7 @@ onMounted(() => {
     window.addEventListener('keydown', onKeydownNavigate);
 });
 onUnmounted(() => {
+    sidebarProjectHost.value = null;
     document.removeEventListener('click', handleClickOutside);
     window.removeEventListener('keydown', onKeydownNavigate);
 });
@@ -165,8 +207,174 @@ const availableEnvironments = computed(() => {
         .sort((a, b) => a.value.localeCompare(b.value));
 });
 
-const toggleEnvironmentDropdown = () => {
-    showEnvironmentDropdown.value = !showEnvironmentDropdown.value;
+const viewItems = computed(() =>
+    (props.environments ?? [])
+        .filter((env) => !isSpecialEnvironment(env.value))
+        .sort((a, b) => a.value.localeCompare(b.value))
+);
+
+const macNative = useMacNative();
+const nativeSkin = useNativeSkin();
+const winNative = useWindowsNative();
+const savedStore = useSavedDumpsStore();
+const MORE_ACTIONS = ['saved', 'clear-all'];
+const currentProjectStore = useCurrentProject();
+const xDebugStore = useXDebug();
+const LENS_ITEM = '__lens';
+const sshStore = useSSHStore();
+const sshItems = () => [
+    ...sshStore.connections.map((connection) => ({
+        id: `ssh:listen:${connection.id}`,
+        label: connection.name,
+        checked: sshStore.listenId === connection.id
+    })),
+    ...(sshStore.connections.length
+        ? [
+              { separator: true },
+              {
+                  label: 'Edit Connection',
+                  submenu: sshStore.connections.map((connection) => ({
+                      id: `ssh:edit:${connection.id}`,
+                      label: `${connection.name}…`
+                  }))
+              }
+          ]
+        : []),
+    { id: 'ssh:add', label: 'Add Connection…' }
+];
+const environmentItems = () =>
+    SPECIAL_ENVIRONMENTS_LIST.map((env) => ({
+        id: `env:${env.value}`,
+        label: env.label,
+        checked: isOn(valueAt(props.yamlConfig, env.section)?.[env.value])
+    }));
+const toggleSpecialEnvironment = (value: string) => {
+    const env = SPECIAL_ENVIRONMENTS_LIST.find((item) => item.value === value);
+    const path = currentProjectStore.projectInfo?.path;
+    if (!env || !path) return;
+    window.ipcRenderer.send('storage.update-section', {
+        path,
+        section: env.section,
+        values: { [env.value]: !isOn(valueAt(props.yamlConfig, env.section)?.[env.value]) }
+    });
+    window.ipcRenderer.send('storage.get-environments', path);
+};
+const lensOn = computed(() => lensEnabled(props.yamlConfig));
+const toggleLens = () => {
+    if (!currentProjectStore.projectInfo?.path) return;
+    window.ipcRenderer.send('storage.update-section', {
+        path: currentProjectStore.projectInfo.path,
+        section: 'lens',
+        values: { enabled: !lensOn.value }
+    });
+};
+watch(lensOn, (lens) => window.ipcRenderer.send('menu:state', { lens }), { immediate: true });
+const runMenuItem = (id: string) => {
+    const [kind, action, value] = id.split(':');
+    if (kind === 'ssh') {
+        window.dispatchEvent(new CustomEvent('ld-ssh', { detail: { action, id: Number(value) || undefined } }));
+        return true;
+    }
+    if (kind === 'env') {
+        toggleSpecialEnvironment(action);
+        return true;
+    }
+    return false;
+};
+const onMenuBarAction = (_event: unknown, id: string) => {
+    if (typeof id === 'string') runMenuItem(id);
+};
+watch(
+    () =>
+        macNative.value
+            ? { ssh: sshItems(), environments: currentProjectStore.projectInfo?.path ? environmentItems() : [] }
+            : null,
+    (items) => items && window.ipcRenderer.send('menu:state', JSON.parse(JSON.stringify(items))),
+    { immediate: true, deep: true }
+);
+const openMoreMenu = async (event: Event) => {
+    if (!nativeSkin.value) return;
+    const { x, y } = (event as CustomEvent<{ x?: number; y?: number }>).detail ?? {};
+    const project = Boolean(currentProjectStore.projectInfo?.path);
+    const picked: string | null = await window.ipcRenderer.invoke('menu:popup', {
+        x,
+        y,
+        items: [
+            ...(project ? [{ label: 'Environments', submenu: environmentItems() }] : []),
+            { id: 'saved', label: 'Saved Dumps', enabled: savedStore.count > 0 },
+            { id: 'clear-all', label: 'Clear All Screens' },
+            { separator: true },
+            { id: 'settings', label: 'Settings…', accelerator: macNative.value ? 'Cmd+,' : 'Ctrl+,' }
+        ]
+    });
+    if (!picked) return;
+    if (picked === 'settings') openSettings();
+    else if (MORE_ACTIONS.includes(picked)) window.dispatchEvent(new CustomEvent('ld-menu-action', { detail: picked }));
+    else runMenuItem(picked);
+};
+
+const openConnectionsMenu = async (event: Event) => {
+    const { x, y } = (event as CustomEvent<{ x?: number; y?: number }>).detail ?? {};
+    const project = Boolean(currentProjectStore.projectInfo?.path);
+    const mcpLabel = settingsStore.settings.mcp_enabled
+        ? `MCP Server (:${settingsStore.settings.mcp_port || 3002})`
+        : 'MCP Server (Off)';
+    const picked: string | null = await window.ipcRenderer.invoke('menu:popup', {
+        x,
+        y,
+        items: [
+            { id: 'xdebug', label: 'Xdebug', checked: xDebugStore.active },
+            { label: 'SSH', submenu: sshItems() },
+            { separator: true },
+            { id: '__mcp', label: mcpLabel, checked: Boolean(settingsStore.settings.mcp_enabled) },
+            ...(project ? [{ id: LENS_ITEM, label: 'Lens', checked: lensOn.value }] : [])
+        ]
+    });
+    if (!picked) return;
+    if (picked === LENS_ITEM) toggleLens();
+    else if (picked === '__mcp') openSettings('mcp');
+    else if (picked === 'xdebug') window.dispatchEvent(new CustomEvent('ld-menu-action', { detail: 'xdebug' }));
+    else runMenuItem(picked);
+};
+
+onMounted(() => {
+    window.addEventListener('ld-open-commands', openMoreMenu);
+    window.addEventListener('ld-open-connections', openConnectionsMenu);
+    window.addEventListener('ld-toggle-lens', toggleLens);
+    window.ipcRenderer.on('menu:action', onMenuBarAction);
+});
+onUnmounted(() => {
+    window.removeEventListener('ld-open-commands', openMoreMenu);
+    window.removeEventListener('ld-open-connections', openConnectionsMenu);
+    window.removeEventListener('ld-toggle-lens', toggleLens);
+    window.ipcRenderer.removeListener('menu:action', onMenuBarAction);
+});
+const useNativePopup = computed(
+    () => nativeSkin.value || (isTerminal.value && (appPlatform === 'darwin' || appPlatform === 'win32'))
+);
+
+const toggleEnvironmentDropdown = async (event: MouseEvent) => {
+    if (!useNativePopup.value) {
+        showEnvironmentDropdown.value = !showEnvironmentDropdown.value;
+        return;
+    }
+    const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
+    const picked: string | null = await window.ipcRenderer.invoke('menu:popup', {
+        x: rect.left,
+        y: rect.bottom + 4,
+        items: [
+            { label: 'Add / Toggle Tab', enabled: false },
+            ...viewItems.value.map((env) => ({
+                id: env.value,
+                label: formattedScreenName(env.value),
+                checked: Boolean(screenStore.get(env.value))
+            }))
+        ]
+    });
+    const env = viewItems.value.find((item) => item.value === picked);
+    if (!env) return;
+    if (screenStore.get(env.value)) closeTab(env.value);
+    else onEnvironmentSelected(env);
 };
 
 const onEnvironmentSelected = (environment) => {
@@ -174,18 +382,7 @@ const onEnvironmentSelected = (environment) => {
     showEnvironmentDropdown.value = false;
 };
 
-const BUILT_IN_SCREENS = [
-    'home',
-    'queries',
-    'logs',
-    'tail_logs',
-    'jobs',
-    'mail',
-    'brain',
-    'livewire',
-    'profiler',
-    'xdebug_inspector'
-];
+const BUILT_IN_SCREENS = ['home', 'logs', 'profiler', 'xdebug_inspector'];
 
 const isEnvironmentScreen = (screenName) => {
     return (
@@ -199,25 +396,167 @@ const removeEnvironmentScreen = (screenName) => {
     emit('removeEnvironmentScreen', screenName);
 };
 
-const isClosable = (screenName) => screenName === 'tail_logs' || isEnvironmentScreen(screenName);
-const closeTab = (screenName) => (screenName === 'tail_logs' ? disableTailLog() : removeEnvironmentScreen(screenName));
-const closeTitle = (screenName) =>
-    screenName === 'tail_logs' ? 'Disable tail log' : 'Close view · turns the observer off';
+const isClosable = (screenName) => isEnvironmentScreen(screenName);
+const closeTab = (screenName) => removeEnvironmentScreen(screenName);
+const closeTitle = () => 'Close view · turns the observer off';
 
-const onDragStart = (index, event, screen) => {
-    isDraggingIndex.value = index;
-    showTooltip.value = true;
+let cleanupDrag: (() => void) | null = null;
 
-    event.dataTransfer.effectAllowed = 'move';
-    event.dataTransfer.setData('text/plain', screen.screen_name);
+const liveReorder = (clientX: number, clientY: number, sourceName: string) => {
+    const list = tablistRef.value;
+    if (!list) return;
 
-    emit('dragScreen', { screen: screen.screen_name, event });
+    const tabs = Array.from(list.querySelectorAll<HTMLElement>('[role="tab"][data-screen]')).filter(
+        (el) => el.offsetParent !== null
+    );
+    const currentIndex = tabs.findIndex((el) => el.dataset.screen === sourceName);
+    if (currentIndex === -1) return;
+
+    const coord = isVertical.value ? clientY : clientX;
+
+    // Check tabs to the left/above (moving earlier)
+    for (let i = 0; i < currentIndex; i++) {
+        const rect = tabs[i].getBoundingClientRect();
+        const mid = isVertical.value ? rect.top + rect.height / 2 : rect.left + rect.width / 2;
+        if (coord < mid) {
+            screenStore.reorder(sourceName, tabs[i].dataset.screen!, 'before');
+            return;
+        }
+    }
+
+    // Check tabs to the right/below (moving later)
+    for (let i = tabs.length - 1; i > currentIndex; i--) {
+        const rect = tabs[i].getBoundingClientRect();
+        const mid = isVertical.value ? rect.top + rect.height / 2 : rect.left + rect.width / 2;
+        if (coord > mid) {
+            screenStore.reorder(sourceName, tabs[i].dataset.screen!, 'after');
+            return;
+        }
+    }
 };
 
-const onDragEnd = (event, screen) => {
-    isDraggingIndex.value = null;
-    showTooltip.value = false;
+const resolveSplitZone = (clientX: number, clientY: number): 'right' | 'bottom' | null => {
+    const mainEl = document.querySelector<HTMLElement>('[data-ld-part="window"] main');
+    if (!mainEl) return null;
+
+    const rect = mainEl.getBoundingClientRect();
+    if (clientX < rect.left || clientX > rect.right || clientY < rect.top || clientY > rect.bottom) {
+        return null;
+    }
+
+    const relX = (clientX - rect.left) / Math.max(rect.width, 1);
+    const relY = (clientY - rect.top) / Math.max(rect.height, 1);
+
+    return relY > 0.6 && relX < 0.65 ? 'bottom' : 'right';
 };
+
+const isOutsideTabBar = (clientX: number, clientY: number): boolean => {
+    const list = tablistRef.value;
+    if (!list) return false;
+    const rect = list.getBoundingClientRect();
+    const pad = 28;
+    return isVertical.value
+        ? clientX > rect.right + pad || clientX < rect.left - pad
+        : clientY > rect.bottom + pad || clientY < rect.top - pad;
+};
+
+const onTabPointerDown = (event: PointerEvent, screenName: string) => {
+    if (event.button !== 0) return;
+    if ((event.target as HTMLElement | null)?.closest('.ld-tab-x')) return;
+
+    const startX = event.clientX;
+    const startY = event.clientY;
+    const initialOrder = screenStore.screens.map((s) => s.screen_name);
+    let active = false;
+
+    const finish = (commit: boolean) => {
+        const splitZone = splitPanesStore.dragPreview?.zone ?? null;
+        splitPanesStore.dragPreview = null;
+        draggingScreen.value = null;
+        cleanupDrag?.();
+        cleanupDrag = null;
+
+        if (!active) return;
+
+        document.body.style.userSelect = '';
+        document.body.style.cursor = '';
+        suppressClick = true;
+        setTimeout(() => {
+            suppressClick = false;
+        }, 0);
+
+        if (commit && splitZone) {
+            screenStore.setOrder(initialOrder);
+            emit('splitScreen', screenName, splitZone === 'right' ? 'vertical' : 'horizontal');
+            return;
+        }
+
+        if (commit) {
+            const newOrder = screenStore.screens.map((s) => s.screen_name);
+            const changed = newOrder.some((name, idx) => name !== initialOrder[idx]);
+            const projectPath = currentProjectStore.projectInfo?.path;
+            if (changed && projectPath) {
+                window.ipcRenderer.send('storage.set-environments-order', {
+                    path: projectPath,
+                    order: newOrder
+                });
+            }
+        } else {
+            screenStore.setOrder(initialOrder);
+        }
+    };
+
+    const onMove = (e: PointerEvent) => {
+        if (!active) {
+            if (Math.hypot(e.clientX - startX, e.clientY - startY) < 6) return;
+            active = true;
+            draggingScreen.value = screenName;
+            document.body.style.userSelect = 'none';
+            document.body.style.cursor = 'grabbing';
+        }
+
+        if (canSplit.value && isOutsideTabBar(e.clientX, e.clientY)) {
+            splitPanesStore.dragPreview = {
+                screenName,
+                label: formattedScreenName(screenName),
+                zone: resolveSplitZone(e.clientX, e.clientY),
+                x: e.clientX,
+                y: e.clientY
+            };
+            return;
+        }
+
+        splitPanesStore.dragPreview = null;
+        liveReorder(e.clientX, e.clientY, screenName);
+    };
+
+    const onUp = () => finish(true);
+    const onCancel = () => finish(false);
+    const onKeyDown = (e: KeyboardEvent) => {
+        if (e.key === 'Escape') finish(false);
+    };
+
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onCancel);
+    window.addEventListener('keydown', onKeyDown);
+
+    cleanupDrag = () => {
+        window.removeEventListener('pointermove', onMove);
+        window.removeEventListener('pointerup', onUp);
+        window.removeEventListener('pointercancel', onCancel);
+        window.removeEventListener('keydown', onKeyDown);
+    };
+};
+
+const onTabClick = (screenName: string) => {
+    if (suppressClick) return;
+    emit('toggleScreen', screenName, true);
+};
+
+onUnmounted(() => {
+    cleanupDrag?.();
+});
 
 window.ipcRenderer.on('screen-window:xdebug-closed', (event, args) => {
     screenStore.remove('xdebug_inspector');
@@ -231,30 +570,7 @@ window.ipcRenderer.on('screen-window:closed', (event, args) => {
     }, 200);
 });
 
-const screenLists = computed(() => {
-    const stores: Record<string, any> = {
-        jobs: { ...jobStore.jobs, ...jobStore.incoming },
-        mail: mailStore.mails,
-        logs: { ...logStore.logs, ...logStore.incoming },
-        tail_logs: tailLogStore.entries,
-        queries: queriesStore.payload,
-        brain: brainStore.brains,
-        profiler: profileStore.profiles
-    };
-
-    const result: Record<string, any[]> = {};
-
-    for (const screen of screenStore.allVisible()) {
-        const items = stores[screen.screen_name] || payloadStore.get(screen.screen_name);
-        result[screen.screen_name] = Array.isArray(items)
-            ? items
-            : items && typeof items === 'object'
-              ? Object.values(items)
-              : [];
-    }
-
-    return result;
-});
+const { screenLists } = useScreenLists();
 
 const screenCounts = computed(() => {
     const term = globalSearchStore.search.toLowerCase().trim();
@@ -307,6 +623,7 @@ watch(
 const hasUnseen = (name: string) => (screenSizes.value[name] ?? 0) > (seenCounts.value[name] ?? 0);
 
 const hiddenUnseen = ref<{ left: string | null; right: string | null }>({ left: null, right: null });
+const tabOverflow = ref({ left: false, right: false });
 
 const updateHiddenUnseen = () => {
     const list = tablistRef.value;
@@ -328,13 +645,31 @@ const updateHiddenUnseen = () => {
     }
 
     hiddenUnseen.value = hidden;
+    tabOverflow.value =
+        list && !isVertical.value
+            ? {
+                  left: list.scrollLeft > 1,
+                  right: list.scrollLeft + list.clientWidth < list.scrollWidth - 1
+              }
+            : { left: false, right: false };
 };
 
+const scrollTabs = (side: 'left' | 'right') => {
+    if (hiddenUnseen.value[side]) return revealTab(hiddenUnseen.value[side]);
+    const list = tablistRef.value;
+    list?.scrollBy({ left: (side === 'left' ? -1 : 1) * list.clientWidth * 0.75, behavior: 'smooth' });
+};
+
+let tablistResize: ResizeObserver | null = null;
+onMounted(() => {
+    tablistResize = new ResizeObserver(() => updateHiddenUnseen());
+    if (tablistRef.value) tablistResize.observe(tablistRef.value);
+});
+onUnmounted(() => tablistResize?.disconnect());
+
 const tablistMask = computed(() => {
-    const left = hiddenUnseen.value.left ? 'transparent 22px, #000 34px' : '#000 0px';
-    const right = hiddenUnseen.value.right
-        ? '#000 calc(100% - 34px), transparent calc(100% - 22px)'
-        : '#000 calc(100% - 12px), transparent';
+    const left = tabOverflow.value.left ? 'transparent 18px, #000 48px' : '#000 0px';
+    const right = tabOverflow.value.right ? '#000 calc(100% - 48px), transparent calc(100% - 18px)' : '#000 100%';
 
     return `linear-gradient(to right, ${left}, ${right})`;
 });
@@ -370,200 +705,363 @@ onUnmounted(() => window.removeEventListener('resize', updateHiddenUnseen));
     >
         <div
             class="relative flex min-w-0 min-h-0"
-            :class="{ 'flex-col w-full': isVertical }"
+            :class="{ 'flex-col w-full shrink-0': isVertical }"
         >
             <div
-                ref="tablistRef"
-                role="tablist"
-                class="flex no-scrollbar flex-nowrap min-w-0"
-                :class="
-                    isVertical
-                        ? 'flex-col items-stretch overflow-y-auto w-full min-h-0 gap-0.5'
-                        : 'items-stretch overflow-x-auto ld-tablist-fade'
-                "
-                :style="isVertical ? undefined : { maskImage: tablistMask }"
-                @scroll.passive="updateHiddenUnseen"
+                v-show="isVertical && macNative"
+                :ref="setSidebarProjectHost"
+                id="ld-sidebar-project"
+                class="mb-2.5 px-2 py-1 min-h-7 flex items-center rounded-lg border border-base-content/10 bg-base-300/60"
+            ></div>
+            <div
+                v-if="isVertical"
+                class="px-2 pb-1.5 pt-0.5 text-ld-2xs font-semibold uppercase tracking-wider text-base-content/45 select-none"
             >
-                <template
-                    v-for="(screen, index) in screenStore.allVisible()"
-                    :key="screen.screen_name"
+                Screens
+            </div>
+            <div
+                class="relative flex min-w-0 min-h-0"
+                :class="isVertical ? 'flex-col w-full' : 'items-stretch'"
+            >
+                <div
+                    ref="tablistRef"
+                    role="tablist"
+                    data-ld-part="tabs"
+                    class="flex no-scrollbar flex-nowrap min-w-0"
+                    :class="
+                        isVertical
+                            ? 'flex-col items-stretch overflow-y-auto w-full min-h-0 gap-0.5'
+                            : 'items-stretch overflow-x-auto'
+                    "
+                    :style="isVertical ? undefined : { maskImage: tablistMask }"
+                    @scroll.passive="updateHiddenUnseen"
                 >
-                    <button
-                        v-show="!isScreenInSplit(screen.screen_name)"
-                        type="button"
-                        role="tab"
-                        :data-screen="screen.screen_name"
-                        :aria-selected="screen.screen_name === screenStore.screen"
-                        :tabindex="screen.screen_name === screenStore.screen ? 0 : -1"
-                        draggable="true"
-                        class="ld-tab group flex items-center gap-1.5 shrink-0 px-2 whitespace-nowrap select-none cursor-default! text-[0.8rem] transition-colors"
-                        :class="{
-                            'is-active text-base-content font-medium': screen.screen_name === screenStore.screen,
-                            'text-base-content/60 hover:text-base-content': screen.screen_name !== screenStore.screen,
-                            'is-vertical h-8 w-full justify-between rounded-md hover:bg-base-content/5': isVertical,
-                            dragging: isDraggingIndex === index
-                        }"
-                        @click="$emit('toggleScreen', screen.screen_name, true)"
-                        @contextmenu="onTabContextMenu($event, screen.screen_name)"
-                        @dragstart="onDragStart(index, $event, screen)"
-                        @dragover.prevent
-                        @dragend="onDragEnd($event, screen)"
+                <button
+                    v-for="screen in screenStore.allVisible()"
+                    :key="screen.screen_name"
+                    v-show="!isScreenInSplit(screen.screen_name)"
+                    type="button"
+                    role="tab"
+                    data-ld-part="tab"
+                    :data-screen="screen.screen_name"
+                    :aria-selected="screen.screen_name === screenStore.screen"
+                    :tabindex="screen.screen_name === screenStore.screen ? 0 : -1"
+                    class="ld-tab group flex items-center gap-1.5 shrink-0 px-2 whitespace-nowrap select-none cursor-default! text-[0.78rem] transition-colors"
+                    :class="{
+                        'is-active text-base-content font-medium': screen.screen_name === screenStore.screen,
+                        'text-base-content/65 hover:text-base-content': screen.screen_name !== screenStore.screen,
+                        'is-vertical h-7 w-full justify-between rounded-md hover:bg-base-content/6': isVertical,
+                        'is-dragging': draggingScreen === screen.screen_name
+                    }"
+                    @click="onTabClick(screen.screen_name)"
+                    @contextmenu="onTabContextMenu($event, screen.screen_name)"
+                    @pointerdown="onTabPointerDown($event, screen.screen_name)"
+                >
+                    <span
+                        data-ld-part="tab-label-group"
+                        class="inline-flex items-center gap-2 min-w-0"
                     >
-                        <span class="inline-flex items-center gap-1.5 min-w-0">
-                            <span
-                                v-if="showIcons"
-                                class="relative grid size-4 shrink-0 place-items-center"
-                            >
-                                <component
-                                    :is="screenIcon(screen.screen_name)"
-                                    class="size-4"
-                                    :class="{ 'ld-tab-icon': isClosable(screen.screen_name) }"
-                                />
-                                <span
-                                    v-if="hasUnseen(screen.screen_name)"
-                                    class="absolute -top-0.5 -right-1 size-1.5 rounded-full bg-primary"
-                                />
-                                <button
-                                    v-if="isClosable(screen.screen_name)"
-                                    @click.stop="closeTab(screen.screen_name)"
-                                    class="ld-tab-x absolute inset-0 grid place-items-center rounded text-base-content/60 hover:text-error hover:bg-error/10 cursor-pointer"
-                                    :aria-label="`Close ${formattedScreenName(screen.screen_name)}`"
-                                    :title="closeTitle(screen.screen_name)"
-                                >
-                                    <XMarkIcon class="size-3.5" />
-                                </button>
-                            </span>
-                            <span
-                                v-if="!showIcons && hasUnseen(screen.screen_name)"
-                                class="size-1.5 shrink-0 rounded-full bg-primary"
+                        <span
+                            v-if="showIcons || isVertical"
+                            class="relative grid size-4 shrink-0 place-items-center"
+                        >
+                            <component
+                                :is="screenIcon(screen.screen_name)"
+                                class="size-4 opacity-75 group-[.is-active]:opacity-100"
+                                :class="{ 'ld-tab-icon': !nativeSkin && isClosable(screen.screen_name) }"
                             />
-                            <span class="leading-none whitespace-nowrap">
-                                {{ formattedScreenName(screen.screen_name) }}
-                            </span>
                             <span
                                 v-if="hasUnseen(screen.screen_name)"
-                                class="sr-only"
-                                >, new items</span
-                            >
-                        </span>
-
-                        <span class="inline-flex items-center gap-1.5 shrink-0">
+                                class="absolute -top-0.5 -right-1 size-1.5 rounded-full bg-primary"
+                            />
                             <span
-                                v-if="screenCounts[screen.screen_name]"
-                                class="font-mono text-[0.7rem] font-normal tabular-nums leading-none"
-                                :class="hasUnseen(screen.screen_name) ? 'text-primary' : 'text-base-content/50'"
-                            >
-                                {{ screenCounts[screen.screen_name] }}
-                            </span>
-
-                            <button
-                                v-if="!showIcons && isClosable(screen.screen_name)"
+                                v-if="!nativeSkin && isClosable(screen.screen_name)"
+                                role="button"
+                                tabindex="-1"
                                 @click.stop="closeTab(screen.screen_name)"
-                                class="ld-tab-x grid place-items-center size-4 rounded text-base-content/50 hover:text-error hover:bg-error/10 cursor-pointer"
+                                class="ld-tab-x absolute inset-0 grid place-items-center rounded-full text-base-content/45 hover:text-base-content hover:bg-base-content/10 cursor-pointer"
                                 :aria-label="`Close ${formattedScreenName(screen.screen_name)}`"
                                 :title="closeTitle(screen.screen_name)"
                             >
-                                <XMarkIcon class="size-3" />
-                            </button>
+                                <XMarkIcon class="size-3.5" />
+                            </span>
                         </span>
-                    </button>
-                </template>
+                        <span
+                            v-if="!showIcons && !isVertical && hasUnseen(screen.screen_name)"
+                            class="size-1.5 shrink-0 rounded-full bg-primary"
+                        />
+                        <span
+                            data-ld-part="tab-label"
+                            class="leading-none truncate"
+                        >
+                            {{ formattedScreenName(screen.screen_name) }}
+                        </span>
+                        <span
+                            v-if="hasUnseen(screen.screen_name)"
+                            class="sr-only"
+                            >, new items</span
+                        >
+                    </span>
+
+                    <span
+                        data-ld-part="tab-actions"
+                        class="inline-flex items-center gap-1.5 shrink-0"
+                    >
+                        <span
+                            v-if="screenCounts[screen.screen_name]"
+                            data-ld-part="tab-count"
+                            class="font-mono text-[0.68rem] font-medium tabular-nums leading-none"
+                            :class="[
+                                isVertical ? 'px-1.5 py-0.5 rounded-full bg-base-content/8' : '',
+                                hasUnseen(screen.screen_name) ? 'text-primary' : 'text-base-content/55'
+                            ]"
+                        >
+                            {{ screenCounts[screen.screen_name] }}
+                        </span>
+
+                        <span
+                            v-if="!nativeSkin && !showIcons && isClosable(screen.screen_name)"
+                            role="button"
+                            tabindex="-1"
+                            @click.stop="closeTab(screen.screen_name)"
+                            class="ld-tab-x grid place-items-center size-4 rounded-full text-base-content/45 hover:text-base-content hover:bg-base-content/10 cursor-pointer"
+                            :aria-label="`Close ${formattedScreenName(screen.screen_name)}`"
+                            :title="closeTitle(screen.screen_name)"
+                        >
+                            <XMarkIcon class="size-3" />
+                        </span>
+                    </span>
+                </button>
+            </div>
+
+                <button
+                    v-for="side in ['left', 'right'] as const"
+                    :key="side"
+                    type="button"
+                    class="ld-tab-scroll absolute inset-y-0 z-10 grid w-6 place-items-center text-base-content/60 hover:text-base-content cursor-pointer transition-opacity duration-200"
+                    :class="[
+                        side === 'left' ? 'left-0' : 'right-0',
+                        !isVertical && tabOverflow[side] ? 'opacity-100' : 'opacity-0 pointer-events-none'
+                    ]"
+                    :tabindex="!isVertical && tabOverflow[side] ? 0 : -1"
+                    :title="
+                        hiddenUnseen[side]
+                            ? `${formattedScreenName(hiddenUnseen[side] ?? '')} has new items`
+                            : side === 'left'
+                              ? 'More tabs on the left'
+                              : 'More tabs on the right'
+                    "
+                    :aria-label="
+                        hiddenUnseen[side]
+                            ? `Show ${formattedScreenName(hiddenUnseen[side] ?? '')}, new items`
+                            : `Scroll tabs ${side}`
+                    "
+                    @click="scrollTabs(side)"
+                >
+                    <span class="relative">
+                        <component
+                            :is="side === 'left' ? ChevronLeftIcon : ChevronRightIcon"
+                            class="size-4"
+                        />
+                        <span
+                            v-if="hiddenUnseen[side]"
+                            class="absolute -top-0.5 -right-0.5 size-1.5 rounded-full bg-primary"
+                        />
+                    </span>
+                </button>
             </div>
 
             <button
-                v-for="side in ['left', 'right'] as const"
-                v-show="hiddenUnseen[side]"
-                :key="side"
+                v-if="
+                    nativeSkin &&
+                    !isVertical &&
+                    !isTerminal &&
+                    (viewItems.length > 0 || availableEnvironments.length > 0 || currentProjectStore.projectInfo?.path)
+                "
                 type="button"
-                class="absolute inset-y-0 grid w-6 place-items-center text-base-content/60 hover:text-base-content cursor-pointer"
-                :class="side === 'left' ? 'left-0' : 'right-0'"
-                :title="`${formattedScreenName(hiddenUnseen[side] ?? '')} has new items`"
-                :aria-label="`Show ${formattedScreenName(hiddenUnseen[side] ?? '')}, new items`"
-                @click="revealTab(hiddenUnseen[side])"
+                class="ld-tab-add shrink-0 inline-flex items-center gap-1 cursor-pointer select-none"
+                aria-label="Add Tab"
+                title="Add / Toggle Tab"
+                aria-haspopup="menu"
+                data-add-env-button
+                @click="toggleEnvironmentDropdown"
             >
-                <span class="relative">
-                    <component
-                        :is="side === 'left' ? ChevronLeftIcon : ChevronRightIcon"
-                        class="size-4"
-                    />
-                    <span class="absolute -top-0.5 -right-0.5 size-1.5 rounded-full bg-primary" />
-                </span>
+                <PlusIcon class="size-3.5" />
+                <span>Tab</span>
+            </button>
+
+            <button
+                v-if="isVertical && (availableEnvironments.length > 0 || (nativeSkin && currentProjectStore.projectInfo?.path))"
+                type="button"
+                class="mt-1 w-full h-7 px-2 rounded-md flex items-center gap-2 text-[0.78rem] text-base-content/60 hover:text-base-content hover:bg-base-content/6 cursor-pointer transition-colors select-none"
+                aria-label="Views"
+                aria-haspopup="menu"
+                data-add-env-button
+                @click="toggleEnvironmentDropdown"
+            >
+                <Squares2X2Icon class="size-3.5 shrink-0 opacity-75" />
+                <span>Views</span>
+            </button>
+        </div>
+
+        <!-- Left Sidebar: Environments telemetry + Cloud/Settings footer -->
+        <div
+            v-if="isVertical"
+            class="mt-3 pt-3 border-t border-base-content/8 space-y-0.5 text-[0.76rem] select-none"
+        >
+            <div class="px-2 pb-1 text-ld-2xs font-semibold uppercase tracking-wider text-base-content/45">Environments</div>
+            <button
+                type="button"
+                class="w-full h-7 px-2 rounded-md flex items-center justify-between text-base-content/65 hover:text-base-content hover:bg-base-content/6 cursor-pointer transition-colors"
+                @click="toggleXdebugAction"
+            >
+                <span>Xdebug</span>
+                <span
+                    class="font-mono text-ld-2xs"
+                    :class="xDebugStore.active ? 'text-success font-medium' : 'text-base-content/45'"
+                    >{{ xDebugStore.active ? 'on' : 'off' }}</span
+                >
+            </button>
+            <button
+                type="button"
+                class="w-full h-7 px-2 rounded-md flex items-center justify-between text-base-content/65 hover:text-base-content hover:bg-base-content/6 cursor-pointer transition-colors"
+                @click="openSettings()"
+            >
+                <span>MCP Server</span>
+                <span
+                    class="font-mono text-ld-2xs"
+                    :class="settingsStore.settings.mcp_enabled ? 'text-success font-medium' : 'text-base-content/45'"
+                    >{{ settingsStore.settings.mcp_enabled ? `:${settingsStore.settings.mcp_port || 3002}` : 'off' }}</span
+                >
+            </button>
+            <button
+                v-if="currentProjectStore.projectInfo?.path"
+                type="button"
+                class="w-full h-7 px-2 rounded-md flex items-center justify-between text-base-content/65 hover:text-base-content hover:bg-base-content/6 cursor-pointer transition-colors"
+                @click="toggleLens"
+            >
+                <span>Lens</span>
+                <span
+                    class="font-mono text-ld-2xs"
+                    :class="lensOn ? 'text-success font-medium' : 'text-base-content/45'"
+                    >{{ lensOn ? 'on' : 'off' }}</span
+                >
+            </button>
+        </div>
+
+        <div
+            v-if="isVertical"
+            class="mt-auto pt-2 border-t border-base-content/10 flex items-center justify-end gap-1 text-[0.78rem] select-none"
+        >
+            <button
+                type="button"
+                class="grid place-items-center size-7 rounded-md text-base-content/65 hover:text-base-content hover:bg-base-content/6 cursor-pointer transition-colors"
+                title="Settings"
+                aria-label="Settings"
+                @click="openSettings()"
+            >
+                <Cog6ToothIcon class="size-4" />
             </button>
         </div>
 
         <Teleport
+            v-if="!isVertical && !nativeSkin"
+            :key="isTerminal ? 'terminal' : 'navbar'"
             defer
-            to="#navbar-actions"
+            :to="isTerminal ? '#terminal-navbar-actions' : '#navbar-actions'"
             :disabled="!inNavbar"
         >
             <div
-                v-if="availableEnvironments.length > 0"
+                v-if="availableEnvironments.length > 0 || (isTerminal && currentProjectStore.projectInfo?.path)"
                 class="flex items-center shrink-0"
-                :class="{ 'w-full pt-1': isVertical }"
             >
                 <button
                     type="button"
                     @click="toggleEnvironmentDropdown"
                     class="grid place-items-center size-7 rounded-md cursor-pointer transition-colors hover:bg-base-content/10 hover:text-base-content"
                     :class="showEnvironmentDropdown ? 'text-primary bg-base-content/10' : 'text-base-content/60'"
-                    aria-label="Add view"
-                    title="Add view · turns its observer on"
+                    aria-label="Views"
+                    title="Views · show one and turn its observer on"
+                    aria-haspopup="menu"
                     data-add-env-button
                 >
-                    <PlusIcon class="size-4" />
+                    <Squares2X2Icon class="size-4" />
                 </button>
             </div>
         </Teleport>
+
+        <Teleport to="#context-menu-portal">
+            <EnvironmentDropdown
+                :environments="availableEnvironments"
+                :visible="showEnvironmentDropdown"
+                @environment-selected="onEnvironmentSelected"
+                @close="showEnvironmentDropdown = false"
+            />
+        </Teleport>
+
+        <Teleport to="#context-menu-portal">
+            <div
+                v-if="contextMenu.visible"
+                class="screen-context-menu fixed z-99999 bg-base-200 shadow-lg border border-base-content/10 rounded-xl p-1 min-w-40"
+                :style="{ left: contextMenu.x + 'px', top: contextMenu.y + 'px' }"
+            >
+                <ul class="menu menu-compact p-0 text-xs">
+                    <li v-if="isClosable(contextMenu.screenName)">
+                        <a
+                            @click="
+                                closeTab(contextMenu.screenName);
+                                closeContextMenu();
+                            "
+                            class="flex items-center gap-2 px-3 py-2 rounded-lg text-error"
+                        >
+                            Close Tab
+                        </a>
+                    </li>
+                    <li v-if="canSplit">
+                        <a
+                            @click="onSplitScreen('vertical')"
+                            class="flex items-center gap-2 px-3 py-2 rounded-lg"
+                        >
+                            Split Right
+                        </a>
+                    </li>
+                    <li v-if="canSplit">
+                        <a
+                            @click="onSplitScreen('horizontal')"
+                            class="flex items-center gap-2 px-3 py-2 rounded-lg"
+                        >
+                            Split Bottom
+                        </a>
+                    </li>
+                    <li v-if="screensWithNewWindow.includes(contextMenu.screenName)">
+                        <a
+                            @click="onOpenScreenWindow"
+                            class="flex items-center gap-2 px-3 py-2 rounded-lg"
+                        >
+                            Open in New Window
+                        </a>
+                    </li>
+                </ul>
+            </div>
+        </Teleport>
     </div>
-
-    <Teleport to="#context-menu-portal">
-        <EnvironmentDropdown
-            :environments="availableEnvironments"
-            :visible="showEnvironmentDropdown"
-            @environment-selected="onEnvironmentSelected"
-            @close="showEnvironmentDropdown = false"
-        />
-    </Teleport>
-
-    <Teleport to="#context-menu-portal">
-        <div
-            v-if="contextMenu.visible"
-            class="screen-context-menu fixed z-99999 bg-base-200 shadow-lg border border-base-content/10 rounded-xl p-1 min-w-[160px]"
-            :style="{ left: contextMenu.x + 'px', top: contextMenu.y + 'px' }"
-        >
-            <ul class="menu menu-compact p-0 text-xs">
-                <li>
-                    <a
-                        @click="onOpenScreenWindow"
-                        class="flex items-center gap-2 px-3 py-2 rounded-lg"
-                    >
-                        Open in new window
-                    </a>
-                </li>
-            </ul>
-        </div>
-    </Teleport>
 </template>
 
 <style scoped>
 @reference "./../../styles.css";
 
 .ld-tab:not(.is-vertical).is-active {
-    box-shadow: inset 0 -2px 0 var(--color-primary);
+    box-shadow: inset 0 -2px 0 var(--ld-accent, var(--color-primary));
 }
 
 .ld-tab.is-vertical.is-active {
-    box-shadow: inset 2px 0 0 var(--color-primary);
+    box-shadow: inset 2px 0 0 var(--ld-accent, var(--color-primary));
     @apply bg-base-content/5;
 }
 
 .ld-tab .ld-tab-x {
     opacity: 0;
     pointer-events: none;
-}
-
-.ld-tablist-fade {
-    padding-right: 12px;
 }
 
 .ld-tab.is-active:is(:hover, :focus-visible, :has(:focus-visible)) .ld-tab-x {
@@ -576,16 +1074,15 @@ onUnmounted(() => window.removeEventListener('resize', updateHiddenUnseen));
     opacity: 0;
 }
 
-[draggable='true'] {
-    cursor: grab;
+.ld-tab {
+    -webkit-app-region: no-drag;
 }
 
-[draggable='true']:active {
-    cursor: grabbing;
-}
-
-.dragging {
-    @apply opacity-50 border-dashed border border-primary;
+.ld-tab.is-dragging {
+    opacity: 0.75;
+    background-color: color-mix(in oklab, var(--ld-accent, var(--color-primary)) 16%, transparent) !important;
+    box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--ld-accent, var(--color-primary)) 55%, transparent) !important;
+    cursor: grabbing !important;
 }
 
 .no-scrollbar::-webkit-scrollbar {

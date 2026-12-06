@@ -1,7 +1,8 @@
+import { markRaw } from 'vue';
 import { defineStore } from 'pinia';
-import { CodeSnippet, Payload } from '@/types/Payload';
-import { IdeHandle } from '@/types/IdeHandle';
-import { useSettingsStore } from '@/store/settings';
+import { CodeSnippet, Payload } from '@ui/types/Payload';
+import { IdeHandle } from '@ui/types/IdeHandle';
+import { useSettingsStore } from '@ui/stores/settings';
 
 export type Log = {
     log_id: string;
@@ -9,7 +10,6 @@ export type Log = {
     context: string | string[];
     message: any;
     created_at: Date;
-    original_content: string;
     ide_handle: IdeHandle;
     code_snippet: CodeSnippet[];
     color: string;
@@ -21,6 +21,7 @@ export type Log = {
         laravel_version: string;
         environment: string;
     };
+    channel?: string;
 };
 
 type State = {
@@ -48,9 +49,14 @@ const trim = (items: Record<string, Log>, max: number) => {
 
 let persistTimer: ReturnType<typeof setTimeout> | null = null;
 
+const loadStoredLogs = (): Record<string, Log> => {
+    const raw = JSON.parse(localStorage.getItem('logs') || '{}') as Record<string, Log>;
+    return Object.fromEntries(Object.entries(raw).map(([id, entry]) => [id, markRaw(entry)]));
+};
+
 export const useLogStore = defineStore('logStore', {
     state: (): State => ({
-        logs: JSON.parse(localStorage.getItem('logs') || '{}'),
+        logs: loadStoredLogs(),
         incoming: {}
     }),
     getters: {
@@ -139,11 +145,10 @@ export const useLogStore = defineStore('logStore', {
 
             const log_id = `log_${log_application.context[1]}`;
 
-            bucket[log_id] = {
+            bucket[log_id] = markRaw({
                 log_id,
                 level: log_application.level,
                 context: log_application.context,
-                original_content: log_application.original_content,
                 message: log_application.message,
                 created_at: new Date(),
                 code_snippet,
@@ -153,7 +158,7 @@ export const useLogStore = defineStore('logStore', {
                 requests: log_application.request || [],
                 related_job: payload.related_job || undefined,
                 app: log_application.app || undefined
-            };
+            });
         },
         _parseColor(level: string) {
             switch (level) {

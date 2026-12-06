@@ -11,10 +11,10 @@ const emit = defineEmits(['update:modelValue', 'change']);
 const slots = useSlots();
 const open = ref(false);
 const dropUp = ref(false);
-const maxH = ref(288);
+const maxH = ref(448);
 const rootRef = ref<HTMLElement | null>(null);
 
-type Opt = { value: string | number; label: string; disabled: boolean };
+type Opt = { value: string | number; label: string; disabled: boolean; badge?: string };
 
 const textOf = (children: any): string => {
     if (children == null) return '';
@@ -35,7 +35,7 @@ const flatten = (nodes: any[], acc: Opt[]) => {
             const value = node.props?.value ?? '';
             const disabled = node.props ? 'disabled' in node.props : false;
             if (value === '') continue;
-            acc.push({ value, label: textOf(node.children).trim(), disabled });
+            acc.push({ value, label: textOf(node.children).trim(), disabled, badge: node.props?.['data-badge'] });
         }
     }
 };
@@ -61,7 +61,7 @@ const reposition = () => {
     const below = window.innerHeight - rect.bottom - margin;
     const above = rect.top - margin;
     dropUp.value = below < 200 && above > below;
-    maxH.value = Math.max(120, Math.min(288, dropUp.value ? above : below));
+    maxH.value = Math.max(120, Math.min(448, dropUp.value ? above : below));
 };
 
 const choose = (opt: Opt) => {
@@ -141,6 +141,11 @@ watch(
                     class="whitespace-nowrap"
                 >
                     {{ opt.label }}
+                    <span
+                        v-if="opt.badge"
+                        class="badge badge-xs badge-accent ms-auto"
+                        >{{ opt.badge }}</span
+                    >
                 </a>
             </li>
         </ul>

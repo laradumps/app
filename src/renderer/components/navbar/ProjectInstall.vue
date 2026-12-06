@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { ref, watch, computed, onMounted, onUnmounted } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { IpcRendererEvent } from 'electron';
-import { LogEntry } from '../../../main/logger/logger';
+import type { IpcRendererEvent } from 'electron';
+import type { LogEntry } from '../../../main/logger/logger';
 
 const { t } = useI18n();
 
@@ -156,8 +156,8 @@ onUnmounted(() => {
                         >
                             <div class="text-center space-y-2 mb-4 w-full px-4">
                                 <h2
-                                    class="text-lg font-semibold text-base-content/70"
-                                    :class="{ 'text-error': installFailed, 'text-success': installFinished }"
+                                    class="text-lg font-semibold"
+                                    :class="installFailed ? 'text-error' : installFinished ? 'text-success' : 'text-base-content/70'"
                                 >
                                     {{ statusText }}
                                 </h2>

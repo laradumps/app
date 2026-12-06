@@ -7,6 +7,7 @@ import isWsl from 'is-wsl';
 import { Logger } from './logger/logger';
 import { IpcLogDriver } from './logger/ipc-log-driver';
 import { ConsoleLogDriver } from './logger/console-log-driver';
+import { withFileMovedAside } from './config-backup';
 
 const isWindows = process.platform === 'win32';
 
@@ -19,7 +20,7 @@ const getLoginShellPath = (): string => {
     if (isWindows) return cachedShellPath;
 
     try {
-        const shell = process.env.SHELL || '/bin/zsh';
+        const shell = process.env.SHELL || (process.platform === 'linux' ? '/bin/bash' : '/bin/zsh');
         const out = execSync(`${shell} -ilc 'printf "__LD_PATH__%s__LD_PATH__" "$PATH"'`, {
             encoding: 'utf8',
             timeout: 5000,
@@ -34,16 +35,33 @@ const getLoginShellPath = (): string => {
     return cachedShellPath;
 };
 
+const laragonPhpDir = (): string[] => {
+    const root = 'C:\\laragon\\bin\\php';
+    try {
+        const dirs = fs
+            .readdirSync(root)
+            .filter((name) => name.startsWith('php'))
+            .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+        return dirs.length ? [path.join(root, dirs[dirs.length - 1])] : [];
+    } catch (_e) {
+        return [];
+    }
+};
+
 const getCommonShimDirs = (): string[] => {
-    if (isWindows) return [];
     const home = os.homedir();
+    if (isWindows)
+        return [path.join(home, '.config', 'herd', 'bin'), ...laragonPhpDir()].filter((dir) => fs.existsSync(dir));
     return [
         path.join(home, '.proto', 'shims'),
         path.join(home, '.proto', 'bin'),
         path.join(home, '.asdf', 'shims'),
         path.join(home, '.local', 'share', 'mise', 'shims'),
+        path.join(home, '.local', 'bin'),
+        path.join(home, '.config', 'composer', 'vendor', 'bin'),
         path.join(home, '.config', 'herd-lite', 'bin'),
-        path.join(home, 'Library', 'Application Support', 'Herd', 'bin')
+        path.join(home, 'Library', 'Application Support', 'Herd', 'bin'),
+        '/home/linuxbrew/.linuxbrew/bin'
     ].filter((dir) => fs.existsSync(dir));
 };
 
@@ -62,31 +80,35 @@ const notifyOnce = (title: string, body: string) => {
     setTimeout(() => (notifyLock = false), 1000);
 };
 
+const buildPath = (): string => {
+    const isDarwin = process.platform === 'darwin';
+    const isLinux = process.platform === 'linux';
+    const staticPaths = isDarwin
+        ? '/opt/homebrew/bin:/usr/local/bin:/opt/local/bin:/usr/bin:/bin:/usr/sbin:/sbin'
+        : isLinux
+          ? '/usr/local/bin:/usr/bin:/bin'
+          : '';
+
+    const segments = [
+        getLoginShellPath(),
+        getCommonShimDirs().join(path.delimiter),
+        staticPaths,
+        process.env.PATH ?? ''
+    ]
+        .filter(Boolean)
+        .join(path.delimiter)
+        .split(path.delimiter)
+        .filter(Boolean);
+
+    const seen = new Set<string>();
+    return segments.filter((dir) => (seen.has(dir) ? false : (seen.add(dir), true))).join(path.delimiter);
+};
+
 const runCommand = (command: string, cwd: string): Promise<string> => {
     return new Promise((resolve, reject) => {
-        const isDarwin = process.platform === 'darwin';
-        const isLinux = process.platform === 'linux';
-        const staticPaths = isDarwin
-            ? '/opt/homebrew/bin:/usr/local/bin:/opt/local/bin:/usr/bin:/bin:/usr/sbin:/sbin'
-            : isLinux
-              ? '/usr/local/bin:/usr/bin:/bin'
-              : '';
+        const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => key.toUpperCase() !== 'PATH'));
 
-        const segments = [
-            getLoginShellPath(),
-            getCommonShimDirs().join(path.delimiter),
-            staticPaths,
-            process.env.PATH ?? ''
-        ]
-            .filter(Boolean)
-            .join(path.delimiter)
-            .split(path.delimiter)
-            .filter(Boolean);
-
-        const seen = new Set<string>();
-        const PATH = segments.filter((dir) => (seen.has(dir) ? false : (seen.add(dir), true))).join(path.delimiter);
-
-        exec(command, { cwd, env: { ...process.env, PATH } }, (error, stdout, stderr) => {
+        exec(command, { cwd, env: { ...env, PATH: buildPath() } }, (error, stdout, stderr) => {
             if (error) {
                 console.error(stderr || error.message);
                 reject(new Error(stderr || error.message));
@@ -227,6 +249,7 @@ const installLaraDumps = async (projectPath: string, logger: Logger) => {
         const msg = (e as Error)?.message || String(e);
         errors.push(`Binary: ${msg}`);
         logger.error(`LaraDumps binary initialization failed. Details: ${errors.join(' | ')}`);
+        logger.error(`PATH used: ${buildPath()}`);
         throw new Error(`Failed to initialize via Sail, PHP, and binary. Details: ${errors.join(' | ')}`);
     }
 };
@@ -295,29 +318,17 @@ const composerAutoInstall = async (mainWindow: BrowserWindow, selectedDir: strin
         mainWindow.webContents.send(CHANNELS.COMPOSER_AUTO_INSTALL, { step: 'composer-require', done: true });
 
         mainWindow.webContents.send(CHANNELS.COMPOSER_AUTO_INSTALL, { step: 'remove-config', running: true });
-        {
-            const configPath = path.join(selectedDir, 'laradumps.yaml');
-            logger.info(`Removing existing laradumps.yaml: ${configPath}`);
-            if (fs.existsSync(configPath)) {
-                fs.unlinkSync(configPath);
-                console.log('Removed existing laradumps.yaml');
-                logger.info(`Existing laradumps.yaml removed successfully.`);
-            } else {
-                console.log('No existing laradumps.yaml to remove');
-                logger.info(`No existing laradumps.yaml found.`);
-            }
-        }
-
+        const configPath = path.join(selectedDir, 'laradumps.yaml');
+        logger.info(
+            fs.existsSync(configPath)
+                ? `Moving existing laradumps.yaml aside until ds:init succeeds: ${configPath}`
+                : `No existing laradumps.yaml found.`
+        );
         mainWindow.webContents.send(CHANNELS.COMPOSER_AUTO_INSTALL, { step: 'remove-config', done: true });
 
         mainWindow.webContents.send(CHANNELS.COMPOSER_AUTO_INSTALL, { step: 'ds-init', running: true });
         logger.info(`Running ds:init command: artisan ds:init ${selectedDir}`);
-        if (fs.existsSync(artisanPath)) {
-            await installLaraDumps(selectedDir, logger);
-        } else {
-            console.log('artisan not found. Running LaraDumps binary initialization.');
-            await installLaraDumps(selectedDir, logger);
-        }
+        await withFileMovedAside(configPath, () => installLaraDumps(selectedDir, logger));
 
         mainWindow.webContents.send(CHANNELS.COMPOSER_AUTO_INSTALL, { step: 'ds-init', done: true });
         logger.info(`ds:init command completed successfully.`);

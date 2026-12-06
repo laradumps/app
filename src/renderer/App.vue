@@ -1,75 +1,89 @@
 <script setup lang="ts">
 import TheNavBar from '@/components/navbar/TheNavBar.vue';
+import { useMacNative } from '@/composables/useMacNative';
+import { useWindowsNative } from '@ui/composables/useWindowsNative';
+import WindowsCommandBar from '@/components/navbar/WindowsCommandBar.vue';
 import StatusLine from '@/components/navbar/StatusLine.vue';
-import { usePayloadStore } from '@/store/payload';
-import { nextTick, onMounted, ref, watch } from 'vue';
-import { useSettingsStore } from '@/store/settings';
-import { useScreenStore } from '@/store/screen';
-import { useLogStore } from '@/store/logs';
-import { useJobStore } from '@/store/jobs';
-import { useBrainStore } from '@/store/brains';
-import { useQueriesPayloadStore } from '@/store/queries';
-import { useCurrentProject } from '@/store/current-project';
-import { useMailStore } from '@/store/mail';
-import { useLivewireStore } from '@/store/livewire';
+import { usePayloadStore } from '@ui/stores/payload';
+import { computed, nextTick, onMounted, ref, watch } from 'vue';
+import { useSettingsStore } from '@ui/stores/settings';
+import { useCurrentProject } from '@ui/stores/current-project';
 import { useMcpStore } from '@/store/mcp';
-import { useProfileStore } from '@/store/profile';
 import { useClearAll } from '@/composables/useClearAll';
+import { useMcpBridge } from '@/composables/useMcpBridge';
 import { useMemoryGuard } from '@/composables/useMemoryGuard';
+import { appPlatform } from '../shared/platform';
+import { useToastStore } from '@ui/stores/toast';
+import { useI18n } from 'vue-i18n';
 
-import Toasters from '@/components/common/Toasters.vue';
+import Toasters from '@ui/components/Toasters.vue';
 import TheUpdateNotification from '@/components/app/TheUpdateNotification.vue';
-import SettingsModal from '@/components/settings/SettingsModal.vue';
+import SettingsPage from '@/components/settings/SettingsPage.vue';
+import XDebugSetupModal from '@/components/xdebug/XDebugSetupModal.vue';
+import { customThemeCss, parseTheme, themeCss } from '../shared/theme';
+import { closePages, openSettings, pageOpen, settingsPage } from '@/composables/usePages';
 import NotificationWindow from '@/components/notification/NotificationWindow.vue';
+import { useThemeLayout } from '@ui/composables/useThemeLayout';
+import { useWindowsTitleBar } from '@/composables/useWindowsTitleBar';
+import { beautifyShortcut, toElectronFormat } from '@/utils/shortcut';
+import ThemeMenuBar from '@/components/theme/ThemeMenuBar.vue';
+import ThemeBuddyList from '@/components/theme/ThemeBuddyList.vue';
+import ThemeWink from '@/components/theme/ThemeWink.vue';
+import TerminalTitleBar from '@/components/theme/TerminalTitleBar.vue';
+import TerminalPromptDock from '@/components/theme/TerminalPromptDock.vue';
+import { sidebarCollapsed } from '@/composables/useSidebarState';
+import { useXDebug } from '@/store/xdebug';
 
 const payloadStore = usePayloadStore();
 const settingsStore = useSettingsStore();
-const logStore = useLogStore();
-const jobStore = useJobStore();
-const brainStore = useBrainStore();
-const queriesStore = useQueriesPayloadStore();
+const xDebugStore = useXDebug();
 const currentProjectStore = useCurrentProject();
-const mailStore = useMailStore();
-const livewireStore = useLivewireStore();
 const mcpStore = useMcpStore();
-const profileStore = useProfileStore();
+const { layout, isTerminal } = useThemeLayout();
+const isVerticalSidebar = computed(
+    () =>
+        !isTerminal.value &&
+        !pageOpen() &&
+        !(xDebugStore.active && xDebugStore.current?.project_path) &&
+        !sidebarCollapsed.value &&
+        (layout.value.tabs === 'side' ||
+            (layout.value.tabs !== 'top' &&
+                layout.value.tabs !== 'taskbar' &&
+                settingsStore.settings.screen_layout === 'vertical'))
+);
 
 const { clear } = useClearAll();
+const { t } = useI18n();
 
 useMemoryGuard();
-const fireConfetti = async () => {
-    const { default: JSConfetti } = await import('js-confetti');
-    new JSConfetti().addConfetti();
-};
+useMcpBridge();
+useWindowsTitleBar();
 
-const exposeMcp = () => {
-    if (settingsStore.settings.mcp_enabled) {
-        window.LaraDumps = {
-            logStore,
-            jobStore,
-            brainStore,
-            queriesStore,
-            settingsStore,
-            payloadStore,
-            currentProjectStore,
-            mailStore,
-            livewireStore,
-            profileStore,
-            clearAll: () => clear(),
-            confetti: () => fireConfetti()
-        };
-    } else {
-        // @ts-expect-error intentional deletion of global
-        delete window.LaraDumps;
-    }
-};
-
+// Platform CSS (fonts, scrollbars, Windows contrast) hangs off these.
+// Terminal theme overrides native chrome while active.
+document.documentElement.dataset.platform = appPlatform;
+const winNative = useWindowsNative();
+watch([winNative, isTerminal], ([on, term]) => document.documentElement.toggleAttribute('data-fluent', on && !term), {
+    immediate: true
+});
+const macNative = useMacNative();
 watch(
-    () => settingsStore.settings.mcp_enabled,
-    () => {
-        exposeMcp();
-    }
+    [macNative, isTerminal],
+    ([on, term]) => document.documentElement.toggleAttribute('data-mac-native', on && !term),
+    { immediate: true }
 );
+if (appPlatform === 'darwin' || appPlatform === 'win32') {
+    // Inactive windows grey their selection (styles.css), like the system does.
+    const setInactive = () => document.documentElement.toggleAttribute('data-inactive', !document.hasFocus());
+    window.addEventListener('focus', setInactive);
+    window.addEventListener('blur', setInactive);
+}
+if (appPlatform === 'darwin') {
+    // ⌘[ goes back from Settings and Cloud, as Esc does.
+    window.addEventListener('keydown', (event) => {
+        if (event.metaKey && event.key === '[' && pageOpen()) closePages();
+    });
+}
 
 watch(
     () => currentProjectStore.projectInfo?.path,
@@ -82,50 +96,42 @@ watch(
 
 const readyToLoad = ref(false);
 const screen = ref<string | null>(new URLSearchParams(window.location.search).get('screen'));
+
 const isNotification = ref(new URLSearchParams(window.location.search).get('notification') === '1');
 
 //* * Convert shortcuts to Electron format **/
-Object.defineProperty(String.prototype, 'beautifyShortcut', {
-    value() {
-        if (process.platform === 'darwin') {
-            return this.replace(/CommandOrControl/g, '⌘')
-                .replace(/Control/g, '⌃')
-                .replace(/Shift/g, '⇧')
-                .replace(/Alt/g, '⌥');
+if (!Object.hasOwn(String.prototype, 'beautifyShortcut')) {
+    Object.defineProperty(String.prototype, 'beautifyShortcut', {
+        value() {
+            return beautifyShortcut(String(this), appPlatform);
         }
-        return this.replace(/CommandOrControl/g, 'Ctrl')
-            .replace(/Control/g, 'Ctrl')
-            .replace(/Shift/g, '⇧')
-            .replace(/Alt/g, 'Alt');
-    }
-});
+    });
+}
 
-Object.defineProperty(String.prototype, 'toElectronFormat', {
-    value() {
-        return this.replace(/⌘/g, 'CommandOrControl')
-            .replace(/⌃/g, 'Control')
-            .replace(/⇧/g, 'Shift')
-            .replace(/⌥/g, 'Alt');
-    }
-});
+if (!Object.hasOwn(String.prototype, 'toElectronFormat')) {
+    Object.defineProperty(String.prototype, 'toElectronFormat', {
+        value() {
+            return toElectronFormat(String(this));
+        }
+    });
+}
+
+let zoomFactor = 1;
+const setZoom = (value: number, persist = true): void => {
+    zoomFactor = Math.min(Math.max(Math.round(value * 10) / 10, 0.5), 3);
+    window.appZoom.set(zoomFactor);
+    if (persist) window.ipcRenderer.send('main:update-zoom-level', zoomFactor);
+};
 
 const getZoomLevel = (value: number): void => {
-    let zoomFactor = value;
-
-    window.webFrame.setZoomFactor(zoomFactor);
+    setZoom(value, false);
 
     document.querySelector('body').addEventListener(
         'mousewheel',
         (e) => {
             if (e.ctrlKey) {
-                let value;
                 e.preventDefault();
-
-                value = e.deltaY > 0 ? (zoomFactor -= 0.1) : (zoomFactor += 0.1);
-
-                window.ipcRenderer.send('main:update-zoom-level', value);
-
-                window.webFrame.setZoomFactor(value);
+                setZoom(zoomFactor + (e.deltaY > 0 ? -0.1 : 0.1));
             }
         },
         {
@@ -134,16 +140,48 @@ const getZoomLevel = (value: number): void => {
     );
 };
 
+const ZOOM_ACTIONS: Record<string, () => number> = {
+    'zoom-in': () => zoomFactor + 0.1,
+    'zoom-out': () => zoomFactor - 0.1,
+    'zoom-reset': () => 1
+};
+window.ipcRenderer.on('menu:action', (_event: unknown, name: string) => {
+    if (ZOOM_ACTIONS[name]) setZoom(ZOOM_ACTIONS[name]());
+});
+
+/** System accent color (RRGGBBAA): Fluent and macOS skins, focus and selection on macOS; black or white text by its luminance. */
+const applyAccent = (hex: unknown) => {
+    if (typeof hex !== 'string' || !/^[0-9a-f]{8}$/i.test(hex)) return;
+    const [r, g, b] = [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16));
+    const html = document.documentElement;
+    html.style.setProperty('--ld-accent', `#${hex.slice(0, 6)}`);
+    html.style.setProperty('--ld-accent-content', 0.2126 * r + 0.7152 * g + 0.0722 * b > 150 ? '#000' : '#fff');
+};
+
 onMounted(() => {
     window.ipcRenderer.on('init.reply', async (e: any, args) => {
-        settingsStore.settings = args.settings;
+        settingsStore.setSettings(args.settings);
         readyToLoad.value = true;
-        exposeMcp();
         settingsStore.applyWindowBlur(args.blurActive);
+        applyAccent(args.accentColor);
         window.ipcRenderer.send('settings.init-shortcuts');
 
         await nextTick();
         settingsStore.applyWindowBlur();
+    });
+
+    window.ipcRenderer.on('app:accent-color', (_event, hex) => applyAccent(hex));
+    window
+        .matchMedia?.('(prefers-reduced-transparency: reduce)')
+        .addEventListener('change', () => settingsStore.applyWindowBlur());
+    window.ipcRenderer.on('menu:open-settings', () => openSettings());
+
+    window.ipcRenderer.on('server.rejected', (_event, { ip }: { ip: string }) => {
+        useToastStore().show(t('settings.server_token_rejected', { ip }), 'error', 10_000);
+    });
+
+    window.ipcRenderer.on('server.legacy-client', () => {
+        useToastStore().show(t('settings.server_legacy_client'), 'warning', 15_000);
     });
 
     window.ipcRenderer.send('zoom-level');
@@ -189,11 +227,30 @@ onMounted(() => {
         style.innerHTML = css ?? '';
     };
 
-    applyCustomCss(settingsStore.settings.custom_css);
-
     watch(
         () => settingsStore.settings.custom_css,
-        (css) => applyCustomCss(css)
+        (css) => applyCustomCss(customThemeCss(css, false)),
+        { immediate: true }
+    );
+
+    const applyInstalledThemes = (themes: unknown[] = []) => {
+        let style = document.querySelector<HTMLStyleElement>('style[data-ld-theme]');
+        if (!style) {
+            style = document.createElement('style');
+            style.dataset.ldTheme = '';
+            document.head.appendChild(style);
+        }
+        style.textContent = themes
+            .map((theme) => parseTheme(theme, (theme as { id?: unknown })?.id as string))
+            .flatMap((parsed) => ('theme' in parsed && !parsed.theme.premium ? [themeCss(parsed.theme)] : []))
+            .join('\n');
+    };
+
+    applyInstalledThemes(settingsStore.settings.installed_themes);
+
+    watch(
+        () => settingsStore.settings.installed_themes,
+        (themes) => applyInstalledThemes(themes)
     );
 });
 </script>
@@ -202,7 +259,7 @@ onMounted(() => {
     <div
         v-if="isNotification"
         :data-theme="settingsStore.settings.theme"
-        class="bg-base-200 absolute w-full h-full min-h-full overflow-hidden"
+        class="bg-base-200 absolute w-full h-full overflow-hidden"
     >
         <NotificationWindow />
     </div>
@@ -213,20 +270,51 @@ onMounted(() => {
     >
         <div
             :data-theme="settingsStore.settings.theme"
+            data-ld-part="window"
+            :data-ld-tabs="layout.tabs"
+            :data-ld-dump="layout.dump"
+            :data-ld-statusbar="layout.statusbar"
+            :data-ld-cli="layout.cli"
+            :data-ld-terminal="isTerminal || undefined"
+            :data-ld-sidebar="isVerticalSidebar || undefined"
             :class="{
-                '!space-y-0': payloadStore.payload.length > 0
+                'space-y-0!': payloadStore.payload.length > 0
             }"
-            class="bg-base-200 absolute w-full h-full min-h-full flex flex-col"
+            class="bg-base-200 absolute w-full h-full flex flex-col"
         >
             <div id="context-menu-portal"></div>
 
+            <TerminalTitleBar v-if="screen === 'default' && isTerminal" />
             <TheNavBar
-                v-if="screen === 'default'"
+                v-else-if="screen === 'default'"
                 has-color
             />
-            <div v-else>
+            <div
+                v-if="screen === 'default' && !isTerminal"
+                v-show="
+                    macNative &&
+                    !pageOpen() &&
+                    !(
+                        layout.tabs === 'side' ||
+                        (layout.tabs !== 'top' &&
+                            layout.tabs !== 'taskbar' &&
+                            settingsStore.settings.screen_layout === 'vertical')
+                    )
+                "
+                id="ld-mac-navigation"
+                class="ld-titlebar"
+                data-ld-part="tabs"
+            >
+                <div id="ld-mac-tabs"></div>
+            </div>
+            <WindowsCommandBar
+                v-if="screen === 'default' && winNative && !isTerminal"
+                v-show="!pageOpen()"
+            />
+            <div v-else-if="screen !== 'default'">
                 <div
-                    class="flex text-base-content justify-between items-center px-2 text-center z-100 border-b border-base-content/10"
+                    data-ld-part="titlebar"
+                    class="ld-titlebar flex text-base-content justify-between items-center px-2 text-center z-100 border-b border-base-content/10"
                 >
                     <div class="w-full nav-bar">&nbsp;</div>
                     <span class="uppercase text-xs font-semibold nav-bar flex items-center">{{ screen }}</span>
@@ -234,14 +322,55 @@ onMounted(() => {
                 </div>
             </div>
 
-            <main class="relative w-full flex-1 min-h-0 overflow-auto">
-                <RouterView :key="$route.fullPath" />
-                <Toasters />
-                <TheUpdateNotification />
-                <SettingsModal />
-            </main>
+            <div
+                v-show="layout.tabs === 'taskbar' && screen === 'default'"
+                data-ld-part="toolbar"
+                class="ld-taskbar-toolbar"
+            >
+                <span>Filter</span>
+                <div id="ld-taskbar-filter"></div>
+            </div>
 
-            <StatusLine v-if="screen === 'default'" />
+            <ThemeMenuBar v-if="layout.menubar && screen === 'default'" />
+            <div
+                v-if="layout.menubar && screen === 'default'"
+                id="ld-theme-tabs"
+                data-ld-part="tabs"
+            ></div>
+
+            <div class="relative flex flex-1 min-h-0">
+                <SettingsPage v-if="settingsPage && screen === 'default'" />
+                <!-- inert: the dumps stay mounted under a page but must not take focus or clicks.
+                     isolate: their toolbars (z-80 and up) must stay under the page. -->
+                <div
+                    class="isolate flex flex-col flex-1 min-w-0"
+                    :inert="pageOpen()"
+                >
+                    <main class="relative w-full flex-1 min-h-0 overflow-auto">
+                        <!-- Hidden, not unmounted: with glass the page background is see-through. -->
+                        <div
+                            class="contents"
+                            :class="{ invisible: pageOpen() }"
+                        >
+                            <RouterView :key="$route.fullPath" />
+                        </div>
+                        <Toasters />
+                        <TheUpdateNotification />
+                        <XDebugSetupModal v-if="screen === 'default'" />
+                    </main>
+                </div>
+                <ThemeBuddyList v-if="layout.sidebar === 'buddies' && screen === 'default'" />
+            </div>
+
+            <TerminalPromptDock
+                v-if="screen === 'default' && isTerminal"
+                v-show="!pageOpen()"
+            />
+            <StatusLine
+                v-else-if="screen === 'default'"
+                v-show="!pageOpen()"
+            />
+            <ThemeWink v-if="layout.sidebar === 'buddies' && screen === 'default'" />
         </div>
     </div>
 </template>

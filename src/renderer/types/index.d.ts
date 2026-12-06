@@ -1,11 +1,27 @@
 export {};
 
+type IpcListener = (event: any, ...args: any[]) => void;
+
 declare global {
     interface Window {
-        Sfdump: any;
-        ipcRenderer: Electron.IpcRenderer;
-        LaraDumps: any;
-        webFrame: any;
-        shell: any;
+        __ldPlatform?: string;
+        __ldIpc: {
+            send(channel: string, ...args: any[]): void;
+            invoke(channel: string, ...args: any[]): Promise<any>;
+            listen(channel: string, dispatcher: IpcListener): void;
+            unlisten(channel: string): void;
+        };
+        ipcRenderer: {
+            send(channel: string, ...args: any[]): void;
+            invoke(channel: string, ...args: any[]): Promise<any>;
+            on(channel: string, listener: IpcListener): () => void;
+            once(channel: string, listener: IpcListener): () => void;
+            off(channel: string, listener: IpcListener): void;
+            removeListener(channel: string, listener: IpcListener): void;
+            removeAllListeners(channel: string): void;
+        };
+        appZoom: {
+            set(factor: number): void;
+        };
     }
 }

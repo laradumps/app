@@ -1,8 +1,11 @@
 <script setup lang="ts">
-import { computed, inject, onMounted, onUnmounted, ref, type Ref } from 'vue';
+import { computed, inject, onBeforeUpdate, onMounted, onUnmounted, ref, useSlots, watchEffect, type Ref } from 'vue';
+import { useNativeSkin } from '@ui/composables/useWindowsNative';
+import { activeView } from '@/composables/useActiveView';
 import { TrashIcon } from '@heroicons/vue/24/outline';
-import IconButton from '@/components/common/IconButton.vue';
+import IconButton from '@ui/components/IconButton.vue';
 import { useScreenStore } from '@/store/screen';
+import { isViewer } from '../../../shared/platform';
 
 const props = withDefaults(
     defineProps<{
@@ -10,8 +13,10 @@ const props = withDefaults(
         noun?: string;
         canClear?: boolean;
         onClear?: () => void;
+        dense?: boolean;
+        clearButton?: boolean;
     }>(),
-    { noun: '' }
+    { noun: '', dense: false, clearButton: true }
 );
 
 const root = ref<HTMLElement | null>(null);
@@ -24,8 +29,14 @@ const onClearShortcut = () => {
     }
 };
 
-onMounted(() => window.ipcRenderer.on('app:local-shortcut-execute::clear_screen', onClearShortcut));
-onUnmounted(() => window.ipcRenderer.removeListener('app:local-shortcut-execute::clear_screen', onClearShortcut));
+onMounted(() => {
+    window.ipcRenderer.on('app:local-shortcut-execute::clear_screen', onClearShortcut);
+    window.addEventListener('ld-clear-screen', onClearShortcut);
+});
+onUnmounted(() => {
+    window.ipcRenderer.removeListener('app:local-shortcut-execute::clear_screen', onClearShortcut);
+    window.removeEventListener('ld-clear-screen', onClearShortcut);
+});
 
 const pluralize = (word: string): string => {
     if (/[^aeiou]y$/i.test(word)) return word.slice(0, -1) + 'ies';
@@ -39,36 +50,71 @@ const countLabel = computed(() => {
     const word = props.count === 1 ? props.noun : pluralize(props.noun);
     return `${props.count} ${word}`;
 });
+
+const nativeSkin = useNativeSkin();
+const slots = useSlots();
+const readExtras = () =>
+    Boolean(slots.title || slots.chips || slots.filter || slots.more || slots.pause || slots.right);
+const hasExtras = ref(readExtras());
+onBeforeUpdate(() => {
+    hasExtras.value = readExtras();
+});
+const owner = Symbol('ViewToolbar');
+watchEffect(() => {
+    if (!screenName?.value || screenName.value !== screenStore.screen) return;
+    activeView.value = {
+        owner,
+        screen: screenName.value,
+        count: props.count,
+        label: props.count === 0 && props.noun ? `No ${pluralize(props.noun)}` : countLabel.value,
+        canClear: Boolean(props.onClear && props.canClear)
+    };
+});
+onUnmounted(() => {
+    if (activeView.value?.owner === owner) activeView.value = null;
+});
 </script>
 
 <template>
     <div
+        v-show="!nativeSkin || hasExtras"
         ref="root"
-        class="@container relative flex items-center w-full h-10 pl-4 pr-2.5 gap-3 border-b border-base-content/[0.06]"
+        data-ld-part="toolbar"
+        class="@container relative z-80 flex items-center w-full border-b"
+        :class="
+            dense
+                ? 'h-9 px-3 gap-2 border-base-content/[0.08] bg-base-content/[0.02]'
+                : 'h-10 pl-4 pr-2.5 gap-3 border-base-content/[0.06]'
+        "
     >
         <div class="flex flex-1 items-center gap-2 min-w-0">
             <slot name="title" />
 
             <span
-                v-if="count !== undefined"
+                v-if="count !== undefined && !nativeSkin"
                 class="shrink-0 tabular-nums whitespace-nowrap select-none"
                 :class="
-                    $slots.title ? 'text-xs text-base-content/40' : 'text-[13px] font-semibold text-base-content/90'
+                    $slots.title ? 'text-xs text-base-content/40' : 'text-ld-md font-semibold text-base-content/90'
                 "
             >
                 {{ countLabel }}
             </span>
 
-            <div class="flex items-center gap-1.5 min-w-0 overflow-hidden">
+            <div class="flex items-center gap-1.5 min-w-0 overflow-x-auto [scrollbar-width:none]">
                 <slot name="chips" />
             </div>
         </div>
 
-        <div class="flex items-center gap-0.5 shrink-0">
+        <div
+            class="flex items-center shrink-0"
+            :class="dense ? 'gap-1.5' : 'gap-0.5'"
+        >
             <slot name="filter" />
+            <slot name="more" />
+            <slot name="pause" />
             <slot name="right" />
             <IconButton
-                v-if="onClear"
+                v-if="clearButton && onClear && !isViewer && !nativeSkin"
                 :label="$t('clear_screen')"
                 variant="danger"
                 :disabled="!canClear"

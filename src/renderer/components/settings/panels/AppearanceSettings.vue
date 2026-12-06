@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { useSettingsStore } from '@/store/settings';
+import { useSettingsStore } from '@ui/stores/settings';
 import { useSettingsSave } from '@/composables/useSettingsSave';
 import SettingsRow from '../SettingsRow.vue';
-import CustomThemeModal from '../CustomThemeModal.vue';
 import SelectInput from '@/components/common/SelectInput.vue';
+import { appPlatform } from '../../../../shared/platform';
 
 const settingsStore = useSettingsStore();
 const { save } = useSettingsSave();
@@ -16,32 +16,9 @@ const layoutOptions = computed(() => [
     { value: 'vertical', label: t('settings.layout_side'), side: true }
 ]);
 
-const customThemeModal = ref<InstanceType<typeof CustomThemeModal> | null>(null);
-
-const platform = process.platform;
+const platform = appPlatform;
 const blurSupported = platform === 'darwin' || platform === 'win32';
 const isWindows = platform === 'win32';
-
-const saveTheme = async () => {
-    if (settingsStore.settings.theme === 'system') {
-        await save();
-        window.ipcRenderer.send('native-theme');
-        return;
-    }
-
-    if (settingsStore.settings.theme === 'custom') {
-        await save();
-        customThemeModal.value?.open();
-        return;
-    }
-
-    document.documentElement.setAttribute('data-theme', settingsStore.settings.theme);
-    await save();
-};
-
-const editCustomTheme = () => {
-    customThemeModal.value?.open();
-};
 
 const saveWindowBlur = async () => {
     if (!settingsStore.settings.window_blur) {
@@ -52,6 +29,18 @@ const saveWindowBlur = async () => {
     await settingsStore.update();
     window.ipcRenderer.send('main:relaunch-for-blur');
 };
+
+const saveWindowsMaterial = async () => {
+    window.ipcRenderer.send('main:set-background-material', settingsStore.settings.window_blur_mode);
+    await settingsStore.update();
+};
+const windowsMaterialValue = computed({
+    get: () =>
+        ['mica', 'tabbed', 'acrylic'].includes(settingsStore.settings.window_blur_mode)
+            ? settingsStore.settings.window_blur_mode
+            : 'mica',
+    set: (value) => (settingsStore.settings.window_blur_mode = value)
+});
 
 const previewWindowOpacity = () => {
     window.ipcRenderer.send('main:set-window-opacity', settingsStore.settings.window_opacity);
@@ -65,31 +54,6 @@ const saveWindowOpacity = async () => {
 
 <template>
     <div>
-        <SettingsRow :label="$t('settings.theme')">
-            <div class="flex items-center gap-2 w-52 max-w-full">
-                <SelectInput
-                    class="flex-1"
-                    v-model="settingsStore.settings.theme"
-                    @change="saveTheme()"
-                >
-                    <option
-                        v-for="(value, key) in settingsStore.themes"
-                        :value="key"
-                    >
-                        {{ value }}
-                    </option>
-                </SelectInput>
-                <button
-                    v-if="settingsStore.settings.theme === 'custom'"
-                    type="button"
-                    class="btn btn-sm"
-                    @click="editCustomTheme()"
-                >
-                    {{ $t('settings.edit') }}
-                </button>
-            </div>
-        </SettingsRow>
-
         <SettingsRow :label="$t('settings.screen_layout')">
             <div
                 role="radiogroup"
@@ -141,10 +105,7 @@ const saveWindowOpacity = async () => {
             </div>
         </SettingsRow>
 
-        <SettingsRow
-            :label="$t('settings.show_screen_icons')"
-            :divider="blurSupported"
-        >
+        <SettingsRow :label="$t('settings.show_screen_icons')">
             <input
                 type="checkbox"
                 class="toggle toggle-sm toggle-accent"
@@ -158,7 +119,6 @@ const saveWindowOpacity = async () => {
             <SettingsRow
                 :label="$t('settings.window_blur')"
                 :hint="isWindows ? $t('settings.window_blur_hint_win') : ''"
-                :divider="!settingsStore.settings.window_blur"
             >
                 <input
                     type="checkbox"
@@ -191,9 +151,26 @@ const saveWindowOpacity = async () => {
                     </div>
                 </div>
 
-                <div class="grid min-w-[min(14rem,100%)] flex-1 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 gap-y-2.5 text-xs">
-                    <template v-if="!isWindows">
-                        <span class="whitespace-nowrap text-base-content/70">{{ $t('settings.window_blur_mode') }}</span>
+                <div
+                    class="grid min-w-[min(14rem,100%)] flex-1 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 gap-y-2.5 text-xs"
+                >
+                    <template v-if="isWindows">
+                        <span class="whitespace-nowrap text-base-content/70">{{
+                            $t('settings.window_blur_mode')
+                        }}</span>
+                        <SelectInput
+                            v-model="windowsMaterialValue"
+                            @change="saveWindowsMaterial()"
+                        >
+                            <option value="mica">Mica</option>
+                            <option value="tabbed">Mica Alt</option>
+                            <option value="acrylic">Acrylic</option>
+                        </SelectInput>
+                    </template>
+                    <template v-else>
+                        <span class="whitespace-nowrap text-base-content/70">{{
+                            $t('settings.window_blur_mode')
+                        }}</span>
                         <SelectInput
                             v-model="settingsStore.settings.window_blur_mode"
                             @change="saveWindowBlur()"
@@ -247,8 +224,6 @@ const saveWindowOpacity = async () => {
                 </div>
             </div>
         </template>
-
-        <CustomThemeModal ref="customThemeModal" />
     </div>
 </template>
 

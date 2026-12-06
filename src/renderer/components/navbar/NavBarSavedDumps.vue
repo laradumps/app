@@ -1,8 +1,8 @@
 <script setup>
-import { computed, watch } from 'vue';
-import { useSavedDumpsStore } from '@/store/saved-dumps';
+import { computed, onMounted, onUnmounted, watch } from 'vue';
+import { useSavedDumpsStore } from '@ui/stores/saved-dumps';
 import MenuRow from '@/components/navbar/MenuRow.vue';
-import { deepClone } from '@/utils/deep_clone';
+import { deepClone } from '@ui/utils/deep_clone';
 import { BookmarkIcon } from '@heroicons/vue/24/outline';
 
 const savedStore = useSavedDumpsStore();
@@ -20,6 +20,10 @@ const openSavedWindow = () => {
         position: {}
     });
 };
+
+onMounted(() => window.addEventListener('ld-open-saved', openSavedWindow));
+onUnmounted(() => window.removeEventListener('ld-open-saved', openSavedWindow));
+watch(hasSaved, (has) => window.ipcRenderer.send('menu:state', { hasSaved: has }), { immediate: true });
 
 watch(
     () => savedStore.count,

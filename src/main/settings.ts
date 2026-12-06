@@ -1,6 +1,7 @@
-import { DEFAULT_SETTINGS } from '@/default-settings';
-import { Settings, Shortcut } from '@/types/settings.type';
+import { DEFAULT_SETTINGS } from '../shared/settings/defaults';
+import { Settings, Shortcut } from '../shared/settings/types';
 import { app, ipcMain } from 'electron';
+import { DEFAULT_SERVER_TOKEN } from './server-auth';
 import * as fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -52,7 +53,16 @@ export const init = async () => {
     ipcMain.on('settings.clear-shortcuts', clearShortcuts);
 };
 
+let token = '';
+
+/** Token clients outside this machine send in X-LaraDumps-Token (`app.token` in laradumps.yaml). */
+export const serverToken = (): string => token || getSettings().server_token;
+
 export const setSettings = async (data: Settings) => {
+    // A window with a stale copy must not wipe the token: clients would be locked out by a new one.
+    if (!data.server_token && token) data = { ...data, server_token: token };
+    if (data.server_token) token = data.server_token;
+    cached = { ...data };
     fs.writeFileSync(settingsPath, JSON.stringify(data));
 };
 
@@ -82,8 +92,10 @@ export const initShortcuts = (event) => {
         });
     }
 };
-export const getSettings = (): Settings => {
-    let settings: Settings = defaultSettings;
+let cached: Settings | null = null;
+
+const loadSettings = (): Settings => {
+    let settings: Settings = { ...defaultSettings };
 
     if (fs.existsSync(settingsPath)) {
         try {
@@ -96,7 +108,13 @@ export const getSettings = (): Settings => {
     }
 
     settings.version = app.getVersion();
+    if (!settings.server_token) settings.server_token = DEFAULT_SERVER_TOKEN;
 
     setSettings(settings);
     return settings;
+};
+
+export const getSettings = (): Settings => {
+    if (!cached) cached = loadSettings();
+    return { ...cached, shortcuts: { ...cached.shortcuts } };
 };

@@ -6,19 +6,24 @@ import { useI18n } from 'vue-i18n';
 import Screens from '@/components/screen/Screens.vue';
 import ScreenContent from '@/components/screen/ScreenContent.vue';
 import PauseBanner from '@/components/common/PauseBanner.vue';
-import { usePayloadStore } from '@/store/payload';
-import { useSettingsStore } from '@/store/settings';
+import { usePayloadStore } from '@ui/stores/payload';
+import { useSettingsStore } from '@ui/stores/settings';
 import XDebugMode from '@/components/xdebug/XDebugMode.vue';
 import { useXDebug } from '@/store/xdebug';
 import { useSplitPanesStore } from '@/store/split-panes';
-import { isKnownScreen, isSpecialEnvironment } from '@/constants';
+import { isSpecialEnvironment } from '@/constants';
+import { isKnownScreen } from '@ui/screens';
 import DropZones from '@/components/split/DropZones.vue';
-import SplitPanes from '@/components/split/SplitPanes.vue';
-import IconButton from '@/components/common/IconButton.vue';
+import SplitPanes from '@ui/components/SplitPanes.vue';
+import IconButton from '@ui/components/IconButton.vue';
 import { XMarkIcon } from '@heroicons/vue/24/outline';
-import { useCurrentProject } from '@/store/current-project';
+import { useCurrentProject } from '@ui/stores/current-project';
 import { useIpcHandlers } from '@/composables/useIpcHandlers';
-import { groupByTime } from '@/utils/dumpGrouping';
+import { groupByTime } from '@ui/utils/dumpGrouping';
+import { useThemeLayout } from '@ui/composables/useThemeLayout';
+import { useMacNative } from '@/composables/useMacNative';
+import { modKey, useNativeSkin } from '@ui/composables/useWindowsNative';
+import { sidebarCollapsed } from '@/composables/useSidebarState';
 
 const screenStore = useScreenStore();
 const payloadStore = usePayloadStore();
@@ -28,16 +33,14 @@ const splitPanesStore = useSplitPanesStore();
 const currentProjectStore = useCurrentProject();
 const localeStore = useI18nStore();
 const { locale } = useI18n({ useScope: 'global' });
+const { layout: themeLayout, isTerminal } = useThemeLayout();
 
 const {
     environments,
     yamlConfig,
     inScreenWindow,
     payloadScreen,
-    jobScreen,
-    mailScreen,
     logScreen,
-    brainScreen,
     xdebugMode,
     dumpsBagFiltered,
     toggleScreen,
@@ -50,12 +53,25 @@ const {
     clearListeners
 } = useIpcHandlers();
 
-const isDraggingScreen = ref(false);
-const draggedScreenName = ref('');
-
-const isVerticalLayout = computed(() => settingsStore.settings.screen_layout === 'vertical');
+const isVerticalLayout = computed(
+    () =>
+        !isTerminal.value &&
+        (themeLayout.value.tabs === 'side' ||
+            (themeLayout.value.tabs !== 'top' &&
+                themeLayout.value.tabs !== 'taskbar' &&
+                settingsStore.settings.screen_layout === 'vertical'))
+);
 const hasNavbar = new URLSearchParams(window.location.search).get('screen') === 'default';
 const tabsInPlace = computed(() => isVerticalLayout.value || !hasNavbar);
+const macNative = useMacNative();
+const nativeSkin = useNativeSkin();
+const tabsTarget = computed(() => {
+    if (isTerminal.value) return '#ld-terminal-tabs';
+    if (themeLayout.value.tabs === 'taskbar') return '#ld-taskbar-tabs';
+    if (macNative.value) return '#ld-mac-tabs';
+    if (themeLayout.value.menubar && !isVerticalLayout.value) return '#ld-theme-tabs';
+    return '#navbar-views';
+});
 
 watch(
     () => currentProjectStore.projectInfo,
@@ -88,15 +104,33 @@ onBeforeMount(() => {
     locale.value = localeStore.value;
 });
 
+const onTabKeys = (event: KeyboardEvent) => {
+    if ((!nativeSkin.value && !isTerminal.value) || !hasNavbar || event.altKey) return;
+    const names = screenStore.allVisible().map((screen) => screen.screen_name);
+    if (!names.length) return;
+    let next: string | undefined;
+    if (modKey(event) && !(macNative.value && event.ctrlKey) && /^[1-9]$/.test(event.key)) {
+        next = event.key === '9' ? names[names.length - 1] : names[Number(event.key) - 1];
+    } else if (event.ctrlKey && !event.metaKey && event.key === 'Tab') {
+        const step = event.shiftKey ? -1 : 1;
+        next = names[(names.indexOf(screenStore.screen) + step + names.length) % names.length];
+    }
+    if (!next) return;
+    event.preventDefault();
+    if (next !== screenStore.screen) toggleScreen(next, true);
+};
+
 onBeforeUnmount(() => {
     clearListeners();
+    window.removeEventListener('keydown', onTabKeys);
 });
 
 onMounted(() => {
     registerListeners();
+    window.addEventListener('keydown', onTabKeys);
 });
 
-const group = (items) => (settingsStore.settings.grouped_by_time ? groupByTime(items) : { ungrouped: items });
+const group = (items) => groupByTime(items, 'second');
 
 const groupedDumps = computed(() => group(dumpsBagFiltered.value));
 
@@ -110,10 +144,7 @@ const groupedSplitDumps = computed(() => {
 const screenWindowItems = computed(() => {
     if (!inScreenWindow.value) return [];
     const screen = inScreenWindow.value;
-    if (screen === 'jobs') return jobScreen.value;
-    if (screen === 'mail') return mailScreen.value;
     if (screen === 'logs') return logScreen.value;
-    if (screen === 'brain') return brainScreen.value;
     return payloadScreen.value ?? [];
 });
 
@@ -121,31 +152,23 @@ const groupedScreenWindowDumps = computed(() =>
     isKnownScreen(inScreenWindow.value ?? '') ? {} : group(screenWindowItems.value)
 );
 
-const handleDragScreen = ({ screen, _ }) => {
-    draggedScreenName.value = screen;
-    isDraggingScreen.value = true;
-};
-
-const handleDropZone = (zone: 'right' | 'bottom') => {
-    if (!draggedScreenName.value) return;
+const handleSplitScreen = (screenName: string, orientation: 'vertical' | 'horizontal') => {
+    if (!screenName) return;
 
     const previousSplitScreen = splitPanesStore.splitConfig?.screenName;
-    if (previousSplitScreen && previousSplitScreen !== draggedScreenName.value) {
+    if (previousSplitScreen && previousSplitScreen !== screenName) {
         screenStore.toggleVisible(previousSplitScreen);
     }
 
-    const orientation = zone === 'right' ? 'vertical' : 'horizontal';
-    splitPanesStore.setSplit(draggedScreenName.value, orientation);
-    settingsStore.setSplitPaneScreen(draggedScreenName.value, orientation);
-    screenStore.hidden(draggedScreenName.value);
-    if (screenStore.screen === draggedScreenName.value) {
-        const nextScreen = screenStore.getNext(draggedScreenName.value);
+    splitPanesStore.setSplit(screenName, orientation);
+    settingsStore.setSplitPaneScreen(screenName, orientation);
+    screenStore.hidden(screenName);
+    if (screenStore.screen === screenName) {
+        const nextScreen = screenStore.getNext(screenName);
         if (nextScreen) {
             toggleScreen(nextScreen.screen_name, true);
         }
     }
-    isDraggingScreen.value = false;
-    draggedScreenName.value = '';
 };
 
 const handleSplitResize = ({ splitPosition }: { splitPosition: number }) => {
@@ -161,31 +184,18 @@ const handleCloseSplit = () => {
         toggleScreen(splitScreenName, true);
     }
 };
-
-const handleDragEnd = () => {
-    setTimeout(() => {
-        if (isDraggingScreen.value) {
-            isDraggingScreen.value = false;
-            draggedScreenName.value = '';
-        }
-    }, 100);
-};
 </script>
 
 <template>
     <div
         :class="{ absolute: !inScreenWindow }"
         class="flex overflow-hidden flex-col flex-1 right-0 left-0 h-fill-available"
-        @dragend="handleDragEnd"
     >
-        <DropZones
-            :is-dragging="isDraggingScreen"
-            @drop="handleDropZone"
-        />
+        <DropZones />
 
         <div
             v-if="inScreenWindow"
-            class="mt-3 h-[calc(100vh-50px)] w-screen text-base flex flex-col"
+            class="mt-3 h-[calc(100vh-3.125rem)] w-screen text-base flex flex-col"
         >
             <PauseBanner />
             <div
@@ -205,12 +215,19 @@ const handleDragEnd = () => {
         </div>
 
         <div v-else>
-            <XDebugMode v-if="xdebugMode && xDebugStore.current && xDebugStore.current.project_path" />
+            <XDebugMode
+                v-if="xdebugMode && xDebugStore.current && xDebugStore.current.project_path"
+                class="z-60"
+            />
 
             <div
-                v-else-if="splitPanesStore.splitConfig?.active"
-                class="absolute inset-0 flex flex-col"
+                v-show="!(xdebugMode && xDebugStore.current && xDebugStore.current.project_path)"
+                class="contents"
             >
+                <div
+                    v-if="splitPanesStore.splitConfig?.active"
+                    class="absolute inset-0 flex flex-col"
+                >
                 <SplitPanes
                     :orientation="splitPanesStore.splitConfig.orientation"
                     :initial-split="settingsStore.settings.split_pane_size ?? 50"
@@ -218,22 +235,24 @@ const handleDragEnd = () => {
                     @resize="handleSplitResize"
                 >
                     <template #pane-a>
-                        <div class="flex flex-col h-full">
+                        <div class="flex flex-col h-full min-h-0">
                             <div
                                 class="shrink-0 z-380"
+                                :data-ld-part="isVerticalLayout ? 'sidebar' : undefined"
                                 :class="{ 'flex h-12 px-1.5 items-center': isVerticalLayout }"
                             >
                                 <Teleport
                                     defer
-                                    to="#navbar-views"
+                                    :to="tabsTarget"
                                     :disabled="tabsInPlace"
                                 >
                                     <Screens
                                         class="flex-1 min-w-0"
                                         :environments="environments"
                                         :in-navbar="!tabsInPlace"
+                                        :yaml-config="yamlConfig"
                                         @toggleScreen="toggleScreen"
-                                        @dragScreen="handleDragScreen"
+                                        @splitScreen="handleSplitScreen"
                                         @environmentSelected="handleEnvironmentSelected"
                                         @removeEnvironmentScreen="handleRemoveEnvironmentScreen"
                                         @openScreenWindow="openScreenWindow"
@@ -241,7 +260,7 @@ const handleDragEnd = () => {
                                 </Teleport>
                             </div>
                             <div
-                                class="flex-1 min-h-0"
+                                class="flex flex-col flex-1 min-h-0"
                                 :class="isKnownScreen(screenStore.screen) ? 'overflow-hidden' : 'overflow-auto'"
                             >
                                 <ScreenContent
@@ -251,24 +270,16 @@ const handleDragEnd = () => {
                                     :yaml-config="yamlConfig"
                                     :dumps-bag-filtered="dumpsBagFiltered"
                                     :grouped-dumps="groupedDumps"
-                                    :empty-screen-exclude="[
-                                        'jobs',
-                                        'mail',
-                                        'logs',
-                                        'queries',
-                                        'brain',
-                                        'profiler',
-                                        'tail_logs'
-                                    ]"
+                                    :empty-screen-exclude="['logs', 'profiler']"
                                 />
                             </div>
                         </div>
                     </template>
 
                     <template #pane-b>
-                        <div class="flex flex-col h-full overflow-hidden">
+                        <div class="flex flex-col h-full min-h-0 overflow-hidden">
                             <div
-                                class="shrink-0 h-9 flex items-center justify-between pl-3 pr-1 border-b border-base-content/10 text-[0.8rem] font-medium capitalize"
+                                class="shrink-0 h-8 flex items-center justify-between pl-3 pr-1.5 border-b border-base-content/10 bg-base-200/35 text-ld-xs font-medium text-base-content/75 capitalize"
                             >
                                 {{ splitPanesStore.splitConfig.screenName.replace(/_/g, ' ') }}
                                 <IconButton
@@ -280,7 +291,7 @@ const handleDragEnd = () => {
                                 </IconButton>
                             </div>
                             <div
-                                class="flex-1 min-h-0"
+                                class="flex flex-col flex-1 min-h-0"
                                 :class="
                                     isKnownScreen(splitPanesStore.splitConfig.screenName)
                                         ? 'overflow-hidden'
@@ -309,23 +320,26 @@ const handleDragEnd = () => {
                         :class="isVerticalLayout ? 'flex-row' : 'flex-col'"
                     >
                         <div
+                            v-show="!isVerticalLayout || !sidebarCollapsed"
+                            :data-ld-part="isVerticalLayout ? 'sidebar' : undefined"
                             :class="
                                 isVerticalLayout
-                                    ? 'shrink-0 z-50 flex flex-col h-full w-48 px-1.5 py-1.5 border-r border-base-content/10'
+                                    ? 'ld-screens-sidebar shrink-0 z-50 flex flex-col h-full w-50 px-2 py-2 bg-base-200/75 border-r border-base-content/10'
                                     : ''
                             "
                         >
                             <Teleport
                                 defer
-                                to="#navbar-views"
+                                :to="tabsTarget"
                                 :disabled="tabsInPlace"
                             >
                                 <Screens
                                     class="flex-1 min-w-0"
                                     :environments="environments"
                                     :in-navbar="!tabsInPlace"
+                                    :yaml-config="yamlConfig"
                                     @toggleScreen="toggleScreen"
-                                    @dragScreen="handleDragScreen"
+                                    @splitScreen="handleSplitScreen"
                                     @environmentSelected="handleEnvironmentSelected"
                                     @removeEnvironmentScreen="handleRemoveEnvironmentScreen"
                                     @openScreenWindow="openScreenWindow"
@@ -345,20 +359,13 @@ const handleDragEnd = () => {
                                     :open-screen-window="openScreenWindow"
                                     :dumps-bag-filtered="dumpsBagFiltered"
                                     :grouped-dumps="groupedDumps"
-                                    :empty-screen-exclude="[
-                                        'jobs',
-                                        'mail',
-                                        'logs',
-                                        'queries',
-                                        'tail_logs',
-                                        'profiler',
-                                        'brain'
-                                    ]"
+                                    :empty-screen-exclude="['logs', 'profiler']"
                                 />
                             </div>
                         </div>
                     </main>
                 </div>
+            </div>
             </div>
         </div>
     </div>

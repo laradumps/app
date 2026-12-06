@@ -1,18 +1,16 @@
 <script lang="ts" setup>
-import CacheGateView from '@/components/laravel/CacheGateView.vue';
-import JobView from '@/components/laravel/JobView.vue';
-import MailView from '@/components/laravel/MailView.vue';
-import LogView from '@/components/laravel/LogView.vue';
-import TailLogView from '@/components/laravel/TailLogView.vue';
-import QueriesView from '@/components/laravel/QueriesView.vue';
 import BrainView from '@/components/laravel/BrainView.vue';
+import HttpView from '@/components/laravel/HttpView.vue';
+import JobsView from '@/components/laravel/JobsView.vue';
+import LogView from '@/components/laravel/LogView.vue';
+import MailView from '@/components/laravel/MailView.vue';
 import ProfileView from '@/components/laravel/ProfileView.vue';
-import DumpLivewire from '@/components/laravel/DumpLivewire.vue';
+import QueriesView from '@/components/laravel/QueriesView.vue';
 import DumpList from '@/components/dumps/DumpList.vue';
-import EmptyState from '@/components/common/EmptyState.vue';
-import { Payload } from '@/types/Payload';
-import { usePayloadStore } from '@/store/payload';
-import { isKnownScreen } from '@/constants';
+import EmptyState from '@ui/components/EmptyState.vue';
+import { Payload } from '@ui/types/Payload';
+import { usePayloadStore } from '@ui/stores/payload';
+import { isKnownScreen } from '@ui/screens';
 import { computed, provide, toRef } from 'vue';
 
 const props = withDefaults(
@@ -37,19 +35,15 @@ const props = withDefaults(
 const payloadStore = usePayloadStore();
 
 const isScreenWindow = computed(() => props.mode === 'screen-window');
-const isSplit = computed(() => props.mode === 'split-pane');
 
 const VIEW_MAP: Record<string, any> = {
-    cache: CacheGateView,
-    gate: CacheGateView,
-    jobs: JobView,
-    brain: BrainView,
     profiler: ProfileView,
-    livewire: DumpLivewire,
-    mail: MailView,
     logs: LogView,
-    tail_logs: TailLogView,
-    queries: QueriesView
+    jobs: JobsView,
+    mail: MailView,
+    queries: QueriesView,
+    brain: BrainView,
+    http: HttpView
 };
 
 // ViewToolbar reads this to answer the clear-screen shortcut only for its own tab.
@@ -67,23 +61,6 @@ const viewProps = computed<Record<string, any>>(() => {
     };
 
     switch (props.screenName) {
-        case 'cache':
-        case 'gate':
-            return {
-                ...base,
-                screen: props.screenName,
-                inScreenWindow: isScreenWindow.value,
-                items: props.screenWindowItems
-            };
-        case 'jobs':
-        case 'brain':
-        case 'mail':
-            return {
-                ...base,
-                inScreenWindow: isScreenWindow.value,
-                items: props.screenWindowItems,
-                isSplit: isSplit.value
-            };
         case 'logs':
             return {
                 ...base,
@@ -92,9 +69,9 @@ const viewProps = computed<Record<string, any>>(() => {
                 items: props.screenWindowItems
             };
         case 'profiler':
-        case 'livewire':
-        case 'queries':
             return { ...base, yamlConfig: props.yamlConfig };
+        case 'mail':
+            return { ...base, inScreenWindow: isScreenWindow.value };
         default:
             return base;
     }

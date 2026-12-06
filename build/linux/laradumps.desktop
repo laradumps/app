@@ -1,9 +1,9 @@
 [Desktop Entry]
 Name=LaraDumps
-Icon=./build/icon.icns
-Comment=LaraDumps a friendly app designed to boost your Laravel PHP coding and debugging experience. https://www.laradumps.dev
-Exec=LaraDumps %U
+Comment=LaraDumps a friendly app designed to boost your PHP coding and debugging experience. https://laradumps.dev
+Exec=laradumps %U
 Terminal=false
 Type=Application
-Icon=LaraDumps
+Icon=laradumps
 Categories=Development;
+MimeType=x-scheme-handler/laradumps;

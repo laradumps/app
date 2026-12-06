@@ -1,0 +1,20 @@
+{
+    "v": 5,
+    "client": "laradumps-core/5.0.0",
+    "project": { "path": "/Users/ana/shop", "workdir": "/var/www/html", "wsl": null, "separator": "/", "php": "8.4.1" },
+    "items": [
+        {
+            "id": "6f1c2b9a-6d3e-4a51-9b1c-2a4f0e1d7c11",
+            "type": "dump",
+            "at": 1732370000123,
+            "trace": "65f1a0c2b3d4e",
+            "src": { "file": "app/Http/Controllers/OrderController.php", "line": 42, "fn": "OrderController::store" },
+            "ui": { "label": "order", "color": "red" },
+            "body": {
+                "dump": { "ld": { "t": "a", "n": 2, "k": [["id", 7], ["total", { "t": "f", "v": "10.5" }]] } },
+                "variable_type": "array",
+                "variable_name": "$order"
+            }
+        }
+    ]
+}

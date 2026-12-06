@@ -1,15 +1,15 @@
 <script lang="ts" setup>
-import { usePayloadStore } from '@/store/payload';
+import { usePayloadStore } from '@ui/stores/payload';
 import { useScreenStore } from '@/store/screen';
-import { useSettingsStore } from '@/store/settings';
-import { Payload } from '@/types/Payload';
-import DumpItem from '@/components/dumps/DumpItem.vue';
-import EmptyState from '@/components/common/EmptyState.vue';
+import { Payload } from '@ui/types/Payload';
+import DumpStream from '@ui/dumps/DumpStream.vue';
+import EmptyState from '@ui/components/EmptyState.vue';
 import WelcomePage from '@/components/app/WelcomePage.vue';
 import ViewToolbar from '@/components/common/ViewToolbar.vue';
-import { ClockIcon } from '@heroicons/vue/24/outline';
-import { computed } from 'vue';
-import dayjs from 'dayjs';
+import { computed, onMounted, onUnmounted, ref } from 'vue';
+import { useMacNative } from '@/composables/useMacNative';
+import { modKey, useNativeSkin } from '@ui/composables/useWindowsNative';
+import { useDumpSelection } from '@ui/composables/useDumpSelection';
 
 defineOptions({ name: 'DumpList' });
 
@@ -32,7 +32,6 @@ const props = withDefaults(
 
 const payloadStore = usePayloadStore();
 const screenStore = useScreenStore();
-const settingsStore = useSettingsStore();
 const listScreen = computed(() => props.screenName ?? screenStore.screen);
 const showEmpty = computed(
     () =>
@@ -44,14 +43,79 @@ const showWelcomePage = computed(
     () => props.showWelcome && payloadStore.payload.length === 0 && listScreen.value === 'home'
 );
 const screenDumpCount = computed(() => payloadStore.get(listScreen.value).length);
+
+const macNative = useMacNative();
+const nativeSkin = useNativeSkin();
+const rootRef = ref<HTMLElement | null>(null);
+const { selectedId, run } = useDumpSelection();
+const visibleIds = () =>
+    [...(rootRef.value?.querySelectorAll<HTMLElement>('#dumps-base .dump-cv') ?? [])]
+        .map((el) => ({ id: el.id, top: el.getBoundingClientRect().top }))
+        .sort((a, b) => a.top - b.top)
+        .map(({ id }) => id);
+const reveal = (id: string) =>
+    rootRef.value?.querySelector(`[id="${CSS.escape(id)}"]`)?.scrollIntoView({ block: 'nearest' });
+const onKeydown = (event: KeyboardEvent) => {
+    if (!nativeSkin.value || listScreen.value !== screenStore.screen || !rootRef.value?.offsetParent) return;
+    const target = event.target;
+    if (target instanceof Element && target.closest('input, textarea, select, [contenteditable], dialog[open]')) return;
+    const ids = visibleIds();
+    const current = selectedId.value && ids.includes(selectedId.value) ? selectedId.value : null;
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+        if (!ids.length) return;
+        event.preventDefault();
+        const step = event.key === 'ArrowDown' ? 1 : -1;
+        const index = current
+            ? Math.min(Math.max(ids.indexOf(current) + step, 0), ids.length - 1)
+            : step > 0
+              ? 0
+              : ids.length - 1;
+        selectedId.value = ids[index];
+        reveal(ids[index]);
+        return;
+    }
+    if (!current) return;
+    if (event.key === 'Escape') selectedId.value = null;
+    else if (event.key === ' ' && !modKey(event)) {
+        event.preventDefault();
+        run(current, 'toggle');
+    } else if (modKey(event) && event.key.toLowerCase() === 'c' && !window.getSelection()?.toString()) {
+        event.preventDefault();
+        run(current, 'copy');
+    } else if (modKey(event) && event.key.toLowerCase() === 'o') {
+        event.preventDefault();
+        run(current, 'open');
+    } else if ((event.key === 'Delete' || (macNative.value && event.key === 'Backspace')) && !modKey(event)) {
+        event.preventDefault();
+        const next = ids[ids.indexOf(current) + 1] ?? ids[ids.indexOf(current) - 1] ?? null;
+        run(current, 'delete');
+        selectedId.value = next;
+    }
+};
+
+onMounted(() => {
+    window.addEventListener('keydown', onKeydown);
+});
+onUnmounted(() => {
+    window.removeEventListener('keydown', onKeydown);
+});
+const stickyClass = computed(
+    () =>
+        props.groupStickyClass ??
+        (showWelcomePage.value || nativeSkin.value ? 'sticky top-0' : 'sticky top-10')
+);
 </script>
 
 <template>
-    <div :class="[containerClass ?? 'flex flex-col shrink-0 rounded-sm text-base w-full min-h-full']">
+    <div
+        ref="rootRef"
+        :class="[containerClass ?? 'flex flex-col shrink-0 rounded-sm text-base w-full min-h-full']"
+    >
         <div id="top"></div>
 
         <ViewToolbar
             v-if="!showWelcomePage"
+            v-show="!nativeSkin"
             class="sticky top-0 z-80 shrink-0 bg-base-200"
             :count="dumpsBagFiltered.length"
             noun="dump"
@@ -65,59 +129,12 @@ const screenDumpCount = computed(() => payloadStore.get(listScreen.value).length
                 'flex flex-1 flex-col': showEmpty
             }"
         >
-            <div
-                id="dumps-base"
-                class="w-full mb-10"
-                v-if="dumpsBagFiltered.length > 0"
-                :class="{
-                    'flex flex-col-reverse': settingsStore.settings.dump_order === 'normal',
-                    'pt-2': !settingsStore.settings.grouped_by_time
-                }"
-            >
-                <div
-                    v-for="(group, groupKey, index) in groupedDumps"
-                    :key="groupKey"
-                    class="w-full"
-                    :class="groupMarginClass ? { [groupMarginClass]: index === 0 } : {}"
-                >
-                    <div
-                        v-if="settingsStore.settings.grouped_by_time"
-                        class="z-70 flex items-center gap-2.5 pl-10 pr-4 py-2 text-xs bg-base-200 ld-on-surface backdrop-blur-md"
-                        :class="groupStickyClass ?? (showWelcomePage ? 'sticky top-0' : 'sticky top-10')"
-                    >
-                        <ClockIcon class="absolute left-[13.5px] size-3.5 text-base-content/40" />
-                        <span
-                            class="tabular-nums tracking-wider text-base-content/70"
-                            :title="groupKey"
-                            >{{ dayjs(groupKey).format('HH:mm:ss') }}</span
-                        >
-                        <span class="h-px flex-1 bg-base-content/10"></span>
-                        <span
-                            class="shrink-0 rounded-full bg-base-content/10 px-2 py-0.5 font-mono text-[10px] text-base-content/50"
-                            >{{ group.length }}</span
-                        >
-                    </div>
-
-                    <div
-                        v-for="(payload, index) in settingsStore.settings.dump_order === 'normal'
-                            ? group.slice().reverse()
-                            : group"
-                        :key="payload.id || payload.sf_dump_id"
-                        :id="payload.id"
-                        class="w-full dump-cv"
-                        :class="{
-                            'mb-3': !groupMarginClass,
-                            '-mt-3': groupMarginClass && settingsStore.settings.grouped_by_time && index === 0
-                        }"
-                    >
-                        <DumpItem
-                            class="w-full group text-sm"
-                            :payload="payload"
-                            :show-time="!settingsStore.settings.grouped_by_time"
-                        />
-                    </div>
-                </div>
-            </div>
+            <DumpStream
+                :dumps-bag-filtered="dumpsBagFiltered"
+                :grouped-dumps="groupedDumps"
+                :group-sticky-class="stickyClass"
+                :group-margin-class="groupMarginClass"
+            />
 
             <div
                 v-if="showEmpty"
@@ -130,15 +147,21 @@ const screenDumpCount = computed(() => payloadStore.get(listScreen.value).length
         <div id="bottom"></div>
 
         <WelcomePage
-            v-if="showWelcomePage"
+            v-if="showWelcomePage && !nativeSkin"
             class="w-full flex-1"
         />
+        <EmptyState
+            v-if="showWelcomePage && nativeSkin"
+            class="flex-1"
+            title="No Dumps"
+            message="Call ds() in your PHP code to see it here."
+        >
+            <a
+                href="https://laradumps.dev"
+                :class="macNative ? 'ld-mac-button' : 'ld-win-button'"
+                >{{ macNative ? 'Open Docs' : 'Open docs' }}</a
+            >
+        </EmptyState>
     </div>
 </template>
 
-<style scoped>
-.dump-cv {
-    content-visibility: auto;
-    contain-intrinsic-size: auto 120px;
-}
-</style>

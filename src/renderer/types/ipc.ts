@@ -1,14 +1,10 @@
-import { Payload } from '@/types/Payload';
-import { Environment } from '../../main/storage';
+import { Payload } from '@ui/types/Payload';
+import type { Environment } from '../../main/storage';
 
 interface ScreenWindowPayload {
     screen: string;
     payload: Payload[];
-    jobs: any[];
-    mails: any[];
     logs: any[];
-    queries: any[];
-    brains: any[];
 }
 
 /**
@@ -19,16 +15,13 @@ export interface IpcReceiveEvents {
     // Dump / payload channels
     dump: { content: Payload };
     dump_group: { content: Payload };
-    'dump.batches': { type: 'batch'; contents: { content: Payload }[] };
     html: { content: Payload };
     mailable: { content: Payload };
-    table_v2: { content: Payload };
     table: { content: Payload };
-    'http-client': { content: Payload };
+    http: { content: Payload };
     model: { content: Payload };
     json: { content: Payload };
     query: { content: Payload };
-    livewire: { content: Payload };
     xdebug: { content: Payload };
     jobs: { content: Payload };
     mail: { content: Payload };
@@ -46,7 +39,7 @@ export interface IpcReceiveEvents {
     // App / window channels
     'main:app-version.reply': { version: string };
     'app:screen-window-enable': ScreenWindowPayload;
-    'app:screen-window-update': Omit<ScreenWindowPayload, 'screen'>;
+    'app:screen-window-update': Omit<ScreenWindowPayload, 'screen'> | { append: Payload[]; limit: number };
     'screen-window:closed': string;
 
     // Xdebug channels
@@ -56,10 +49,14 @@ export interface IpcReceiveEvents {
     // Storage channels
     'storage.get-environments.reply': Environment[];
     'storage.get-yaml.reply': Record<string, any>;
-    'storage.update-section.reply': { section: string; values: any; error?: string };
+    'storage.update-section.reply': { section: string; values: any; data?: Record<string, any>; error?: string };
 
     // Saved dumps
     'saved-dumps:remove': { id: string };
+    'screen-dumps:remove': { id: string };
+
+    // MCP bridge (main process asks the renderer for store data)
+    'mcp.query': { id: string; kind: string; params?: Record<string, any> };
 
     // Tail log channels
     'tail-log:entries': any[];
@@ -67,6 +64,9 @@ export interface IpcReceiveEvents {
     'tail-log:meta': { filePath?: string };
     'tail-log:error': string;
     'tail-log:file-picked': { filePath: string };
+
+    'server.legacy-client': Record<string, never>;
+    'server.rejected': { ip: string };
 }
 
 export type IpcReceiveChannel = keyof IpcReceiveEvents;

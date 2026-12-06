@@ -15,6 +15,7 @@ jobs:
         runs-on: ubuntu-latest
         outputs:
             version: ${{ steps.set-version.outputs.version }}
+            prerelease: ${{ steps.set-version.outputs.prerelease }}
         steps:
             - name: Check out Git repository
               uses: actions/checkout@v7
@@ -28,13 +29,16 @@ jobs:
               id: set-version
               env:
                   VERSION: ${{ github.event.inputs.version }}
-                  # Commits made through the API as github-actions[bot] are signed by GitHub, so they pass the signed-commit rule.
                   GH_TOKEN: ${{ github.token }}
               run: |
-                  if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then echo "::error::Version must be X.Y.Z, got $VERSION"; exit 1; fi
+                  if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then echo "::error::Invalid version: $VERSION"; exit 1; fi
                   echo "version=${VERSION}" >> $GITHUB_OUTPUT
+                  if [[ "$VERSION" == *-* ]]; then
+                      echo "prerelease=true" >> $GITHUB_OUTPUT
+                  else
+                      echo "prerelease=false" >> $GITHUB_OUTPUT
+                  fi
 
-                  # Running a release again for an existing tag rebuilds that tag instead of failing on the push.
                   if git ls-remote --exit-code --tags origin "refs/tags/v${VERSION}" > /dev/null; then
                       echo "Tag v${VERSION} already exists; building it again."
                       exit 0
@@ -57,6 +61,7 @@ jobs:
         runs-on: windows-latest
         env:
             VERSION: ${{ needs.prepare.outputs.version }}
+            EP_PRE_RELEASE: ${{ needs.prepare.outputs.prerelease }}
         steps:
             - name: Check out Git repository
               uses: actions/checkout@v7
@@ -81,8 +86,10 @@ jobs:
               env:
                   GH_TOKEN: ${{ secrets.GH_TOKEN }}
 
+    # MSIX for the Microsoft Store: built unsigned (the Store signs it), uploaded by hand in Partner Center.
     store:
         needs: prepare
+        if: needs.prepare.outputs.prerelease != 'true'
         runs-on: windows-latest
         continue-on-error: true
         env:
@@ -116,6 +123,7 @@ jobs:
         runs-on: macos-latest
         env:
             VERSION: ${{ needs.prepare.outputs.version }}
+            EP_PRE_RELEASE: ${{ needs.prepare.outputs.prerelease }}
         steps:
             - name: Check out Git repository
               uses: actions/checkout@v7
@@ -145,6 +153,7 @@ jobs:
         runs-on: ubuntu-latest
         env:
             VERSION: ${{ needs.prepare.outputs.version }}
+            EP_PRE_RELEASE: ${{ needs.prepare.outputs.prerelease }}
         steps:
             - name: Check out Git repository
               uses: actions/checkout@v7
@@ -167,6 +176,7 @@ jobs:
     # Own job so a Snap Store outage never blocks the other platforms; a failure here does not fail the run.
     snap:
         needs: prepare
+        if: needs.prepare.outputs.prerelease != 'true'
         runs-on: ubuntu-latest
         continue-on-error: true
         timeout-minutes: 30

@@ -1,31 +1,32 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import type { Profile, ProfileEntry } from '@/store/profile';
-import { EyeIcon, EyeSlashIcon, FunnelIcon } from '@heroicons/vue/24/outline';
 import {
     entryBarColor,
     entryClass,
     entryLabel,
     entryMethodName,
     formatDuration,
+    legendDotColor,
     slowThresholdMs
 } from './profileHelpers';
 
 const props = defineProps<{
     profile: Profile;
     hiddenTypes: Set<string>;
+    showAll?: boolean;
+    threshold?: number;
+    searchQuery?: string;
+    selectedId?: string | null;
 }>();
 
 const emit = defineEmits<{
     (e: 'select', entry: ProfileEntry): void;
 }>();
 
-const showAllEntries = defineModel<boolean>('showAll', { default: false });
-const noiseThresholdMs = defineModel<number>('threshold', { default: 1 });
-
-const NAME_COLUMN_MIN = 120;
-const NAME_COLUMN_MAX = 720;
-const nameWidth = ref(208);
+const NAME_COLUMN_MIN = 140;
+const NAME_COLUMN_MAX = 680;
+const nameWidth = ref(232);
 
 let resizeStartX = 0;
 let resizeStartWidth = 0;
@@ -51,17 +52,15 @@ const startResize = (event: MouseEvent): void => {
     window.addEventListener('mouseup', onResizeEnd);
 };
 
-const methodCount = computed(() => props.profile.entries.filter((e) => e.type === 'method').length);
-
 const isNoise = (entry: ProfileEntry): boolean =>
-    entry.type === 'method' && (entry.duration_ms ?? 0) < noiseThresholdMs.value;
+    entry.type === 'method' && (entry.duration_ms ?? 0) < (props.threshold ?? 1);
 
 const slowMs = computed(() => slowThresholdMs(props.profile.total_duration_ms));
 const isSlow = (entry: ProfileEntry): boolean => (entry.duration_ms ?? 0) >= slowMs.value;
 
 const timelineScale = computed(() => {
     const max = props.profile.total_duration_ms;
-    const step = Math.ceil(max / 10);
+    const step = Math.ceil(max / 8);
     return { max: max > 0 ? max : 100, step: step || 10 };
 });
 
@@ -75,10 +74,10 @@ const timeMarkers = computed(() => {
 });
 
 const getBarStyle = (entry: ProfileEntry) => {
-    const totalMs = props.profile.total_duration_ms;
+    const totalMs = props.profile.total_duration_ms || 1;
     const startPercent = (entry.start_ms / totalMs) * 100;
     const duration = entry.duration_ms ?? 0;
-    const minWidth = entry.duration_ms === null ? 1.5 : 0.3;
+    const minWidth = entry.duration_ms === null ? 1.5 : 0.4;
     const widthPercent = Math.max((duration / totalMs) * 100, minWidth);
     const endPercent = startPercent + widthPercent;
     const adjustedWidth = endPercent > 100 ? 100 - startPercent : widthPercent;
@@ -88,18 +87,29 @@ const getBarStyle = (entry: ProfileEntry) => {
     };
 };
 
+const matchesQuery = (e: ProfileEntry, q: string): boolean => {
+    if (!q) return true;
+    return (
+        entryLabel(e).toLowerCase().includes(q) ||
+        e.name.toLowerCase().includes(q) ||
+        (e.origin?.class ?? '').toLowerCase().includes(q)
+    );
+};
+
 const sortedEntries = computed(() => {
     const all = props.profile.entries;
     const byId = new Map(all.map((e) => [e.id, e] as const));
     const typeAllowed = (e: ProfileEntry) => !props.hiddenTypes.has(e.type);
+    const q = (props.searchQuery ?? '').trim().toLowerCase();
 
     const kept = new Set<string>();
     for (const e of all) {
         if (!typeAllowed(e)) continue;
-        if (showAllEntries.value || !isNoise(e)) kept.add(e.id);
+        if (!matchesQuery(e, q)) continue;
+        if (props.showAll || q || !isNoise(e)) kept.add(e.id);
     }
 
-    if (!showAllEntries.value) {
+    if (!props.showAll || q) {
         for (const e of all) {
             if (!kept.has(e.id)) continue;
             let pid = e.parent_id;
@@ -117,12 +127,6 @@ const sortedEntries = computed(() => {
     return all.filter((e) => kept.has(e.id)).sort((a, b) => a.start_ms - b.start_ms);
 });
 
-const hiddenCount = computed(() => {
-    if (showAllEntries.value) return 0;
-    const visibleIds = new Set(sortedEntries.value.map((e) => e.id));
-    return props.profile.entries.filter((e) => !props.hiddenTypes.has(e.type) && !visibleIds.has(e.id)).length;
-});
-
 const entryDepthMap = computed((): Map<string, number> => {
     const allById = new Map<string, ProfileEntry>();
     for (const e of props.profile.entries) {
@@ -134,7 +138,7 @@ const entryDepthMap = computed((): Map<string, number> => {
 
     const getDepth = (id: string, visited = new Set<string>()): number => {
         if (depthMap.has(id)) return depthMap.get(id)!;
-        if (visited.has(id)) return 0; // cycle guard
+        if (visited.has(id)) return 0;
         visited.add(id);
 
         const entry = allById.get(id);
@@ -143,7 +147,6 @@ const entryDepthMap = computed((): Map<string, number> => {
             return 0;
         }
 
-        // Walk up to the nearest visible ancestor; ignore filtered-out parents.
         let pid: string | null = entry.parent_id;
         const guard = new Set<string>();
         while (pid && !guard.has(pid)) {
@@ -175,7 +178,7 @@ type TimelineGroup =
           entry: ProfileEntry;
           indented: boolean;
           depth: number;
-          connectors: string[]; // one per depth level: '│', '├', '└', or ' '
+          connectors: string[];
       }
     | {
           type: 'class-header';
@@ -231,7 +234,6 @@ const timelineItems = computed((): TimelineGroup[] => {
         }
         const runIdx = entryRunIndex.get(entry.id) ?? -1;
         const isMultiEntryRun = runIdx >= 0 && runs[runIdx].entries.length > 1;
-        // Only inject a class header when the run has multiple entries.
         if (runIdx !== lastRunIdx) {
             lastRunIdx = runIdx;
             if (isMultiEntryRun) {
@@ -250,8 +252,6 @@ const timelineItems = computed((): TimelineGroup[] => {
         items.push({ type: 'entry', entry, indented: isMultiEntryRun, depth: rawDepth, connectors: [] });
     }
 
-    // Second pass: compute tree connectors for ALL items using a global tree
-    // algorithm. For each item at depth D > 0, compute connectors for columns 1..D.
     for (let i = 0; i < items.length; i++) {
         const item = items[i];
         const D = itemDepth(item);
@@ -262,20 +262,14 @@ const timelineItems = computed((): TimelineGroup[] => {
             let hasFuture = false;
             for (let j = i + 1; j < items.length; j++) {
                 const futureD = itemDepth(items[j]);
-                if (futureD < c) break; // exited this subtree level
+                if (futureD < c) break;
                 if (futureD >= c) {
-                    if (c < D) {
+                    if (c < D || futureD === c) {
                         hasFuture = true;
                         break;
-                    } else {
-                        if (futureD === c) {
-                            hasFuture = true;
-                            break;
-                        }
                     }
                 }
             }
-
             if (c < D) {
                 connectors.push(hasFuture ? '│' : ' ');
             } else {
@@ -290,9 +284,8 @@ const timelineItems = computed((): TimelineGroup[] => {
 </script>
 
 <template>
-    <div class="flex-1 flex flex-col overflow-hidden min-h-0 relative">
-        <!-- Draggable divider to resize the name column (horizontal splitter).
-             px-3 (0.75rem) left padding + current name width. -->
+    <div class="flex-1 flex flex-col overflow-hidden min-h-0 min-w-0 relative">
+        <!-- Draggable column splitter -->
         <div
             class="absolute top-0 bottom-0 z-20 w-2 -translate-x-1/2 cursor-col-resize group/resize"
             :style="{ left: `calc(0.75rem + ${nameWidth}px)` }"
@@ -300,177 +293,153 @@ const timelineItems = computed((): TimelineGroup[] => {
             @mousedown.prevent="startResize"
         >
             <div
-                class="absolute inset-y-0 left-1/2 -translate-x-1/2 w-px bg-base-content/15 transition-colors group-hover/resize:w-0.5 group-hover/resize:bg-primary"
+                class="absolute inset-y-0 left-1/2 -translate-x-1/2 w-px bg-base-content/10 transition-colors group-hover/resize:w-0.5 group-hover/resize:bg-primary"
             ></div>
         </div>
 
-        <!-- Noise filter bar (when the profile has method entries) -->
+        <!-- Time scale ruler -->
         <div
-            v-if="methodCount > 0"
-            class="shrink-0 flex items-center justify-between gap-2 px-3 py-1.5 border-b border-base-content/10 text-[11px] text-base-content/60"
+            class="shrink-0 relative h-7 border-b border-base-content/10 bg-base-200/35 px-3 flex items-center select-none"
         >
-            <span class="flex items-center gap-1.5">
-                <FunnelIcon class="w-3 flex-shrink-0" />
-                <template v-if="!showAllEntries && hiddenCount > 0">
-                    {{ $t('profiler.hiding_fast_methods') }}
-                    <span class="font-medium text-base-content/80">{{ hiddenCount }} {{ $t('profiler.hidden') }}</span>
-                </template>
-                <template v-else-if="showAllEntries">{{ $t('profiler.showing_all_entries') }}</template>
-                <template v-else>{{ $t('profiler.no_fast_methods_to_hide') }}</template>
-            </span>
-            <span class="flex items-center gap-2">
-                <span
-                    v-if="!showAllEntries"
-                    class="flex items-center gap-1.5"
-                >
-                    <span class="text-base-content/50">{{ $t('profiler.hide_less_than') }}</span>
-                    <div class="join">
-                        <button
-                            v-for="opt in [0.5, 1, 5]"
-                            :key="opt"
-                            class="btn btn-xs join-item font-mono"
-                            :class="noiseThresholdMs === opt ? 'btn-active btn-primary' : 'btn-ghost'"
-                            @click="noiseThresholdMs = opt"
-                        >
-                            {{ opt }}ms
-                        </button>
-                    </div>
-                </span>
-                <button
-                    class="btn btn-ghost btn-xs gap-1"
-                    @click="showAllEntries = !showAllEntries"
-                >
-                    <component
-                        :is="showAllEntries ? EyeSlashIcon : EyeIcon"
-                        class="w-3"
-                    />
-                    {{ showAllEntries ? $t('profiler.hide_noise') : $t('profiler.show_all') }}
-                </button>
-            </span>
-        </div>
-
-        <!-- Time scale ruler (fixed, outside scroll area) -->
-        <div class="shrink-0 relative h-7 border-b border-base-content/10 bg-base-100 px-3">
-            <div class="absolute inset-0 flex">
+            <div
+                class="shrink-0 text-ld-2xs font-semibold uppercase tracking-wider text-base-content/45"
+                :style="{ width: nameWidth + 'px' }"
+            >
+                Call Tree
+            </div>
+            <div class="flex-1 relative h-full">
                 <div
-                    class="flex-shrink-0"
-                    :style="{ width: nameWidth + 'px' }"
-                ></div>
-                <div class="flex-1 relative">
-                    <div
-                        v-for="marker in timeMarkers"
-                        :key="marker"
-                        class="absolute text-[9px] text-base-content/40 transform -translate-x-1/2 top-1/2 -translate-y-1/2"
-                        :style="{ left: `${(marker / timelineScale.max) * 100}%` }"
-                    >
-                        {{ marker }}ms
-                    </div>
+                    v-for="marker in timeMarkers"
+                    :key="marker"
+                    class="absolute font-mono text-[0.59375rem] text-base-content/40 -translate-x-1/2 top-1/2 -translate-y-1/2 tabular-nums"
+                    :style="{ left: `${(marker / timelineScale.max) * 100}%` }"
+                >
+                    {{ marker }}ms
                 </div>
-                <div class="w-20 flex-shrink-0"></div>
+            </div>
+            <div class="w-20 shrink-0 text-right text-ld-2xs font-semibold uppercase tracking-wider text-base-content/45">
+                Time
             </div>
         </div>
 
         <!-- Scrollable timeline area -->
-        <div class="flex-1 overflow-auto min-h-0 px-3 py-2">
-            <div>
-                <template
-                    v-for="(item, idx) in timelineItems"
-                    :key="idx"
+        <div
+            v-if="timelineItems.length > 0"
+            class="flex-1 overflow-y-auto min-h-0 px-2 py-1.5"
+        >
+            <template
+                v-for="(item, idx) in timelineItems"
+                :key="idx"
+            >
+                <!-- Class group header -->
+                <div
+                    v-if="item.type === 'class-header'"
+                    class="flex items-center px-1 py-0.5 first:mt-0"
                 >
-                    <!-- Class group header -->
                     <div
-                        v-if="item.type === 'class-header'"
-                        class="flex items-center first:mt-0"
+                        class="pr-2 shrink-0 flex items-center"
+                        :style="{ width: nameWidth + 'px' }"
                     >
-                        <div
-                            class="pr-2 flex-shrink-0 flex items-center"
-                            :style="{ width: nameWidth + 'px' }"
-                        >
-                            <template v-if="item.depth > 0">
-                                <span
-                                    v-for="(c, ci) in item.connectors"
-                                    :key="ci"
-                                    class="tree-connector flex-shrink-0 select-none text-base-content/20"
-                                    :class="{
-                                        'tree-vline': c === '│',
-                                        'tree-fork': c === '├',
-                                        'tree-corner': c === '└',
-                                        'tree-space': c === ' '
-                                    }"
-                                ></span>
-                            </template>
+                        <template v-if="item.depth > 0">
                             <span
-                                class="flex-1 truncate text-[11px] tracking-widest text-base-content/40 select-none"
-                                :title="item.className"
-                            >
-                                {{ item.className }}
-                            </span>
-                        </div>
-                        <div class="flex-1 border-t border-base-content/10"></div>
-                        <div class="w-20 pl-2 text-[10px] text-base-content/30 shrink-0 text-right">
-                            {{ formatDuration(item.totalDurationMs) }}
-                        </div>
+                                v-for="(c, ci) in item.connectors"
+                                :key="ci"
+                                class="tree-connector shrink-0 select-none text-base-content/20"
+                                :class="{
+                                    'tree-vline': c === '│',
+                                    'tree-fork': c === '├',
+                                    'tree-corner': c === '└',
+                                    'tree-space': c === ' '
+                                }"
+                            ></span>
+                        </template>
+                        <span
+                            class="flex-1 truncate text-ld-2xs font-semibold uppercase tracking-wider text-base-content/40 select-none"
+                            :title="item.className"
+                        >
+                            {{ item.className }}
+                        </span>
+                    </div>
+                    <div class="flex-1 border-t border-base-content/8"></div>
+                    <div class="w-20 pl-2 font-mono text-ld-2xs text-base-content/35 shrink-0 text-right tabular-nums">
+                        {{ formatDuration(item.totalDurationMs) }}
+                    </div>
+                </div>
+
+                <!-- Entry row -->
+                <div
+                    v-else-if="item.type === 'entry'"
+                    class="flex items-center px-1 py-0.5 rounded-md cursor-pointer transition-colors select-none"
+                    :class="
+                        selectedId === item.entry.id
+                            ? 'bg-primary/12 ring-1 ring-inset ring-primary/30'
+                            : 'hover:bg-base-content/[0.045]'
+                    "
+                    @click="emit('select', item.entry)"
+                >
+                    <div
+                        class="pr-2 text-xs font-mono shrink-0 leading-tight flex items-center gap-1.5"
+                        :class="selectedId === item.entry.id ? 'text-base-content font-medium' : 'text-base-content/80'"
+                        :style="{ width: nameWidth + 'px' }"
+                    >
+                        <template v-if="item.depth > 0">
+                            <span
+                                v-for="(c, ci) in item.connectors"
+                                :key="ci"
+                                class="tree-connector shrink-0 select-none text-base-content/20"
+                                :class="{
+                                    'tree-vline': c === '│',
+                                    'tree-fork': c === '├',
+                                    'tree-corner': c === '└',
+                                    'tree-space': c === ' '
+                                }"
+                            ></span>
+                        </template>
+                        <span
+                            class="size-2 rounded-full shrink-0"
+                            :class="legendDotColor(item.entry.type)"
+                        ></span>
+                        <span
+                            class="flex-1 text-left truncate"
+                            :title="item.indented ? entryMethodName(item.entry) : entryLabel(item.entry)"
+                            >{{ item.indented ? entryMethodName(item.entry) : entryLabel(item.entry) }}</span
+                        >
                     </div>
 
-                    <!-- Entry row -->
-                    <div
-                        v-else-if="item.type === 'entry'"
-                        class="flex items-center group rounded cursor-pointer transition-colors"
-                        @click="emit('select', item.entry)"
-                    >
+                    <!-- Waterfall bar -->
+                    <div class="flex-1 relative h-4 bg-base-content/[0.05] rounded overflow-hidden">
                         <div
-                            class="pr-2 text-xs text-base-content/70 flex-shrink-0 leading-tight flex items-center"
-                            :style="{ width: nameWidth + 'px' }"
-                        >
-                            <template v-if="item.depth > 0">
-                                <span
-                                    v-for="(c, ci) in item.connectors"
-                                    :key="ci"
-                                    class="tree-connector flex-shrink-0 select-none text-base-content/20"
-                                    :class="{
-                                        'tree-vline': c === '│',
-                                        'tree-fork': c === '├',
-                                        'tree-corner': c === '└',
-                                        'tree-space': c === ' '
-                                    }"
-                                ></span>
-                            </template>
-                            <span
-                                class="flex-1 text-left break-all truncate"
-                                :title="item.indented ? entryMethodName(item.entry) : entryLabel(item.entry)"
-                                >{{ item.indented ? entryMethodName(item.entry) : entryLabel(item.entry) }}</span
-                            >
-                        </div>
-
-                        <!-- Bar container -->
-                        <div class="flex-1 relative h-5 bg-base-200/50 rounded overflow-hidden">
-                            <div
-                                class="absolute h-full rounded transition-opacity"
-                                :class="[
-                                    entryBarColor(item.entry),
-                                    isSlow(item.entry) ? 'ring-1 ring-base-content/40' : ''
-                                ]"
-                                :style="getBarStyle(item.entry)"
-                                :title="`${entryLabel(item.entry)}\nType: ${item.entry.type}\nDuration: ${formatDuration(item.entry.duration_ms)}\nStart: ${formatDuration(item.entry.start_ms)}${item.entry.origin?.class ? '\nOrigin: ' + item.entry.origin.class : ''}`"
-                            ></div>
-                        </div>
-
-                        <!-- Duration -->
-                        <div
-                            class="w-20 pl-2 text-[10px] flex-shrink-0 text-right"
-                            :class="
-                                isSlow(item.entry)
-                                    ? 'text-base-content/90 font-medium'
-                                    : isNoise(item.entry)
-                                      ? 'text-base-content/30'
-                                      : 'text-base-content/50'
-                            "
-                        >
-                            {{ formatDuration(item.entry.duration_ms) }}
-                        </div>
+                            class="absolute h-full rounded transition-opacity"
+                            :class="[
+                                entryBarColor(item.entry),
+                                isSlow(item.entry) ? 'ring-1 ring-warning/60' : ''
+                            ]"
+                            :style="getBarStyle(item.entry)"
+                        ></div>
                     </div>
-                </template>
-            </div>
+
+                    <!-- Duration -->
+                    <div
+                        class="w-20 pl-2 font-mono text-ld-xs shrink-0 text-right tabular-nums"
+                        :class="
+                            isSlow(item.entry)
+                                ? 'text-warning font-semibold'
+                                : isNoise(item.entry)
+                                  ? 'text-base-content/35'
+                                  : 'text-base-content/65'
+                        "
+                    >
+                        {{ formatDuration(item.entry.duration_ms) }}
+                    </div>
+                </div>
+            </template>
+        </div>
+
+        <div
+            v-else
+            class="flex-1 flex items-center justify-center text-xs text-base-content/45"
+        >
+            No spans match the current filter.
         </div>
     </div>
 </template>
@@ -478,18 +447,16 @@ const timelineItems = computed((): TimelineGroup[] => {
 <style scoped>
 @reference "./../../../styles.css";
 
-/* Tree connector characters rendered via pseudo-elements for pixel-perfect alignment */
 .tree-connector {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 16px;
-    height: 24px;
+    width: 14px;
+    height: 22px;
     position: relative;
-    font-size: 0; /* hide any text, we draw with borders */
+    font-size: 0;
 }
 
-/* Vertical continuation line │ */
 .tree-vline::before {
     content: '';
     position: absolute;
@@ -500,7 +467,6 @@ const timelineItems = computed((): TimelineGroup[] => {
     background: currentColor;
 }
 
-/* Fork ├ : vertical full height + horizontal right from center */
 .tree-fork::before {
     content: '';
     position: absolute;
@@ -520,7 +486,6 @@ const timelineItems = computed((): TimelineGroup[] => {
     background: currentColor;
 }
 
-/* Corner └ : vertical from top to center + horizontal right */
 .tree-corner::before {
     content: '';
     position: absolute;
@@ -538,10 +503,5 @@ const timelineItems = computed((): TimelineGroup[] => {
     width: 50%;
     height: 1px;
     background: currentColor;
-}
-
-/* Empty space — no lines */
-.tree-space {
-    /* intentionally blank */
 }
 </style>

@@ -1,26 +1,31 @@
-import { app, BrowserWindow, BrowserWindowConstructorOptions, ipcMain } from 'electron';
+import { app, BrowserWindow, BrowserWindowConstructorOptions, ipcMain, nativeTheme } from 'electron';
 import { join, resolve } from 'path';
 import { format } from 'url';
 import * as settings from '../settings';
+import { windowsChrome, windowsMaterial } from './chrome';
 
 const isDev = process.env.NODE_ENV === 'development';
 const isMac: boolean = process.platform === 'darwin';
+
+export const SCREEN_WIDTH = 880;
+export const SCREEN_HEIGHT = 746;
 
 let screenWindowOptions: BrowserWindowConstructorOptions;
 
 const createScreenWindow = (mainEvent: BrowserWindow, screen: String) => {
     screenWindowOptions = {
-        width: 670,
-        height: 660,
+        width: SCREEN_WIDTH,
+        height: SCREEN_HEIGHT,
         show: false,
         resizable: true,
         alwaysOnTop: true,
-        titleBarStyle: 'hiddenInset',
+        ...(isMac ? { titleBarStyle: 'hiddenInset' as const } : {}),
         webPreferences: {
             spellcheck: true,
-            nodeIntegration: true,
-            preload: resolve(__dirname, 'global-ipc-renderer.cjs'),
-            contextIsolation: false
+            contextIsolation: true,
+            nodeIntegration: false,
+            sandbox: true,
+            preload: resolve(__dirname, 'preload.cjs')
         }
     };
 
@@ -28,11 +33,16 @@ const createScreenWindow = (mainEvent: BrowserWindow, screen: String) => {
         screenWindowOptions.icon = resolve(__dirname, 'icon.png');
     }
 
+    windowsChrome(screenWindowOptions);
+
     if (isMac) {
         screenWindowOptions.trafficLightPosition = { x: 12, y: 11 };
     }
 
-    const blurActive = !!settings.getSettings().window_blur && (isMac || process.platform === 'win32');
+    const blurActive =
+        !!settings.getSettings().window_blur &&
+        (isMac || process.platform === 'win32') &&
+        !nativeTheme.prefersReducedTransparency;
     if (blurActive) {
         screenWindowOptions.backgroundColor = '#00000000';
         if (isMac) {
@@ -43,10 +53,10 @@ const createScreenWindow = (mainEvent: BrowserWindow, screen: String) => {
                 'under-window'
             ];
             const stored = settings.getSettings().window_blur_mode as BrowserWindowConstructorOptions['vibrancy'];
-            screenWindowOptions.vibrancy = validModes.includes(stored) ? stored : 'hud';
-            screenWindowOptions.visualEffectState = 'active';
+            screenWindowOptions.vibrancy = validModes.includes(stored) ? stored : 'under-window';
+            screenWindowOptions.visualEffectState = 'followWindow';
         } else {
-            screenWindowOptions.backgroundMaterial = 'acrylic';
+            screenWindowOptions.backgroundMaterial = windowsMaterial(settings.getSettings().window_blur_mode);
         }
     }
 

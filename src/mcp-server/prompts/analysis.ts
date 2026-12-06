@@ -41,40 +41,4 @@ export function registerAnalysisPrompts(server: McpServer) {
             };
         }
     );
-
-    server.registerPrompt(
-        'optimize_latest_query',
-        { description: 'Analyze and optimize the latest SQL query' },
-        async () => {
-            const data = await fetchData('queries');
-            if (data.error) {
-                return {
-                    messages: [
-                        { role: 'user', content: { type: 'text', text: `Failed to fetch queries: ${data.error}` } }
-                    ]
-                };
-            }
-
-            const queries = Array.isArray(data) ? data : Object.values(data);
-            const lastQuery = queries.length > 0 ? queries[queries.length - 1] : null;
-
-            if (!lastQuery) {
-                return {
-                    messages: [{ role: 'user', content: { type: 'text', text: 'No queries found.' } }]
-                };
-            }
-
-            return {
-                messages: [
-                    {
-                        role: 'user',
-                        content: {
-                            type: 'text',
-                            text: `Please analyze the following SQL query for performance optimization opportunities:\n\n${JSON.stringify(lastQuery, null, 2)}`
-                        }
-                    }
-                ]
-            };
-        }
-    );
 }

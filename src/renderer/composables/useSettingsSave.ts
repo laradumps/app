@@ -1,5 +1,5 @@
-import { useSettingsStore } from '@/store/settings';
-import { useToastStore } from '@/store/toast';
+import { useSettingsStore } from '@ui/stores/settings';
+import { useToastStore } from '@ui/stores/toast';
 import { useI18n } from 'vue-i18n';
 
 /**

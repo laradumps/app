@@ -1,0 +1,2590 @@
+<script lang="ts">
+import type { LivewireEntry } from './livewire-collector';
+
+let onAjax: (requestId: string) => void = () => {};
+let onLivewire: (entry: LivewireEntry) => void = () => {};
+
+export const notifyAjax = (requestId: string) => onAjax(requestId);
+export const notifyLivewire = (entry: LivewireEntry) => onLivewire(entry);
+</script>
+
+<script setup lang="ts">
+import { ref, computed, nextTick, onMounted, onUnmounted, provide, watch, watchEffect } from 'vue';
+import type { RequestRecord } from './request-tree';
+import RequestPicker from './RequestPicker.vue';
+import { setSlowQueryMs } from './query-stats';
+import RequestList, { methodOf } from './RequestList.vue';
+import QueriesTab from './tabs/QueriesTab.vue';
+import AuthFlagsTab, { type GateRow } from './tabs/AuthFlagsTab.vue';
+import CacheTab, { type CacheRow } from './tabs/CacheTab.vue';
+import ArtisanTab, { type ArtisanRow } from './tabs/ArtisanTab.vue';
+import ContextMenu, { type MenuItem } from './ContextMenu.vue';
+import BaselineControl from './BaselineControl.vue';
+import CompareTab from './tabs/CompareTab.vue';
+import { compare, keyOf, runOf, type Baseline, type Comparison } from './compare';
+import LivewireTab, { type LivewireRow } from './tabs/LivewireTab.vue';
+import HomeTab from './tabs/HomeTab.vue';
+import DynamicScreenTab, { type DynamicScreen } from './tabs/DynamicScreenTab.vue';
+import type { WaterfallEvent } from './tabs/TimelineTab.vue';
+import LogsTab from './tabs/LogsTab.vue';
+import JobsTab from './tabs/JobsTab.vue';
+import HttpTab from './tabs/HttpTab.vue';
+import { hasDump, jobDuration, jobStatusClasses, logTime, requestLabel, type DataTab } from './records';
+import SettingsTab from './tabs/SettingsTab.vue';
+import {
+    clampBrightness,
+    clampWarmth,
+    HIDEABLE_TAB_LABELS,
+    hiddenTabsWithCounts,
+    readSettings,
+    readThemeMode,
+    THEME_KEY,
+    writeSettings,
+    type HideableTab,
+    type LensObserverKey,
+    type LensObserversState,
+    type ThemeMode
+} from './settings';
+import { queryStatsOf } from './query-stats';
+import { MARK_SVG } from './icon';
+import EmptyState from '@ui/components/EmptyState.vue';
+import { useLiveApply } from '@ui/live-apply';
+import { usePayloadStore } from '@ui/stores/payload';
+import { useQueriesPayloadStore } from './stores/queries';
+import { useLivewireStore } from './stores/livewire';
+import { useTimeStore } from './stores/time';
+import type { LensBoot } from './loader';
+import { createLensApi } from './lens-api';
+import { keyTarget } from '@ui/utils/keyTarget';
+import { useClearedIds, useLensPause, useReadState } from './request-state';
+import { useRecordData } from './record-data';
+import type { Payload } from '@ui/types/Payload';
+import { toInternal } from '../shared/contract-map';
+import BrainView from './components/BrainView.vue';
+import LensDumps from './components/LensDumps.vue';
+import MailView from './components/MailView.vue';
+import type { BrainWorkflow } from './stores/brains';
+import { pairHttpCalls } from './http-calls';
+import { noteUnseen } from './tab-alert';
+
+const props = withDefaults(
+    defineProps<{
+        boot: LensBoot;
+        host?: 'drawer' | 'tab';
+    }>(),
+    { host: 'drawer' }
+);
+
+const emit = defineEmits<{
+    (e: 'close'): void;
+    (e: 'expand'): void;
+}>();
+
+const inTab = props.host === 'tab';
+const away = () => !inTab && document.hidden;
+
+const payloadStore = usePayloadStore();
+const queriesStore = useQueriesPayloadStore();
+const livewireStore = useLivewireStore();
+const timeStore = useTimeStore();
+const liveApply = useLiveApply({
+    handlers: {
+        queries: (content) => {
+            if (content.queries) timeStore.increment(content.request_id, content.id, content.queries);
+            queriesStore.add(content);
+            if (timeStore.follow) timeStore.selected = content.request_id;
+        }
+    },
+    tabs: { queries: [queriesStore, timeStore] }
+});
+
+const STORAGE_KEY = 'laradumps.lens';
+const TABS = [
+    'home',
+    'logs',
+    'queries',
+    'jobs',
+    'mail',
+    'brain',
+    'http',
+    'livewire',
+    'cache',
+    'artisan',
+    'auth',
+    'compare',
+    'dumps',
+    'settings'
+] as const;
+
+const {
+    brainStore,
+    brainRuns,
+    logs,
+    mails,
+    jobs,
+    httpPayloads,
+    keep,
+    waitingJobRequests,
+    applyJobUpdates,
+    drop: dropRecordData
+} = useRecordData();
+
+const POLL_MS = 5000;
+const JOB_POLL_MS = 2000;
+const POLL_MAX_MS = 30000;
+let unmounted = false;
+let pollTimer: ReturnType<typeof setTimeout> | null = null;
+let pollDelay = POLL_MS;
+const pollBase = () => (waitingJobRequests().length ? JOB_POLL_MS : POLL_MS);
+const poll = async () => {
+    pollTimer = null;
+    if (!away() && (inTab || window.__laradumpsLens?.isOpen)) {
+        await fetchRecords(cursor.value);
+        pollDelay = pollBase();
+    } else {
+        pollDelay = Math.min(pollDelay * 2, POLL_MAX_MS);
+    }
+    if (!unmounted) pollTimer = setTimeout(poll, pollDelay);
+};
+const pollSoon = () => {
+    if (unmounted) return;
+    pollDelay = pollBase();
+    if (pollTimer) clearTimeout(pollTimer);
+    pollTimer = setTimeout(poll, pollDelay);
+};
+watch(
+    () => waitingJobRequests().length,
+    (count, before) => {
+        if (count > (before ?? 0)) pollSoon();
+    }
+);
+
+const api = createLensApi(props.boot);
+const { explainUrl } = api;
+
+// Load initial drawer state from localStorage safely
+const readStoredState = () => {
+    try {
+        const item = localStorage.getItem(STORAGE_KEY);
+        if (item) return JSON.parse(item);
+    } catch {}
+    return null;
+};
+
+const savedState = readStoredState();
+
+const settings = ref(readSettings());
+watch(settings, writeSettings);
+const livewireOn = ref(false);
+type ConfigDiff = { missing: string[]; removed: string[]; legacy: boolean };
+const configDiff = ref<ConfigDiff | null>(null);
+const configFixing = ref(false);
+const configFixed = ref(false);
+const configDiffCount = computed(() =>
+    configDiff.value
+        ? configDiff.value.missing.length + configDiff.value.removed.length + (configDiff.value.legacy ? 1 : 0)
+        : 0
+);
+const configDiffTitle = computed(() => {
+    if (!configDiff.value) return '';
+    const parts: string[] = [];
+    if (configDiff.value.missing.length) parts.push(`Add: ${configDiff.value.missing.join(', ')}`);
+    if (configDiff.value.removed.length) parts.push(`Prune: ${configDiff.value.removed.join(', ')}`);
+    if (configDiff.value.legacy) parts.push('Migrate v1 → v2');
+    return parts.join(' · ');
+});
+const syncConfig = async () => {
+    if (configFixing.value) return;
+    configFixing.value = true;
+    try {
+        const res = await lensJson('/sync-config', { method: 'POST' });
+        if (res?.ok) {
+            configDiff.value = res.config_diff ?? { missing: [], removed: [], legacy: false };
+            configFixed.value = true;
+            setTimeout(() => (configFixed.value = false), 2500);
+        }
+    } finally {
+        configFixing.value = false;
+    }
+};
+const observers = ref<LensObserversState>({});
+const observerBusy = ref<string | null>(null);
+const observerNotice = ref<string | null>(null);
+const observerError = ref<string | null>(null);
+const toggleYamlObserver = async (key: LensObserverKey) => {
+    if (observerBusy.value) return;
+    observerBusy.value = key;
+    observerNotice.value = null;
+    observerError.value = null;
+    const nextEnabled = !observers.value[key];
+    try {
+        const response = await fetch(api.url('/observers'), {
+            method: 'POST',
+            headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+            cache: 'no-store',
+            body: JSON.stringify({ observer: key, enabled: nextEnabled })
+        });
+        const res = await response.json().catch(() => null);
+        if (response.ok && res?.ok && res.observers && typeof res.observers === 'object') {
+            observers.value = res.observers as LensObserversState;
+            if (typeof res.livewire === 'boolean') livewireOn.value = res.livewire;
+            observerNotice.value =
+                key === 'livewire' && nextEnabled
+                    ? 'Saved to laradumps.yaml — reload the page to activate Livewire tracking.'
+                    : 'Saved to laradumps.yaml — takes effect on the next request.';
+        } else {
+            observerError.value =
+                res?.error ??
+                (response.status === 404
+                    ? 'This project needs the updated laradumps PHP package (POST /observers returned 404).'
+                    : `Could not update laradumps.yaml (HTTP ${response.status}).`);
+        }
+    } catch {
+        observerError.value = 'Could not update laradumps.yaml.';
+    } finally {
+        observerBusy.value = null;
+    }
+};
+const peekedTab = ref<HideableTab | null>(null);
+const hiddenTabs = computed(
+    () => new Set<string>(livewireOn.value ? settings.value.hiddenTabs : [...settings.value.hiddenTabs, 'livewire'])
+);
+const effectiveHiddenTabs = computed(() => {
+    const next = new Set<string>(hiddenTabs.value);
+    if (peekedTab.value && (peekedTab.value !== 'livewire' || livewireOn.value)) next.delete(peekedTab.value);
+    return next;
+});
+const navTabs = computed(() => {
+    const hidden = effectiveHiddenTabs.value;
+    const fixed = ['home', 'queries', 'logs'].filter((tab) => !hidden.has(tab));
+    const after: string[] = [];
+
+    if (livewireOn.value && !hidden.has('livewire')) after.push('livewire');
+    if ((shownMails.value.length > 0 || mailScreens.value.length > 0) && !hidden.has('mail')) after.push('mail');
+    if (shownJobs.value.length > 0 && !hidden.has('jobs')) after.push('jobs');
+    if (shownHttpPayloads.value.length > 0 && !hidden.has('http')) after.push('http');
+    if (hasRequestDumps.value && !hidden.has('dumps')) after.push('dumps');
+    if (inspectSubTabs.value.length > 0) after.push('inspect');
+
+    for (const s of standaloneScreens.value) {
+        if (!hidden.has(`screen:${s.id}`)) after.push(`screen:${s.id}`);
+    }
+
+    if (comparison.value !== null && !hidden.has('compare')) after.push('compare');
+
+    const pinnedTab = settings.value.pinnedTab;
+    if (pinnedTab && !fixed.includes(pinnedTab) && !after.includes(pinnedTab) && !hidden.has(pinnedTab))
+        after.push(pinnedTab);
+
+    return [...fixed, ...after];
+});
+
+const activeTab = ref<string>(
+    settings.value.pinnedTab && !settings.value.hiddenTabs.includes(settings.value.pinnedTab as HideableTab)
+        ? settings.value.pinnedTab
+        : savedState?.tab &&
+            savedState.tab !== 'compare' &&
+            savedState.tab !== 'dumps' &&
+            TABS.includes(savedState.tab) &&
+            !settings.value.hiddenTabs.includes(savedState.tab)
+          ? savedState.tab
+          : 'home'
+);
+watch(effectiveHiddenTabs, (hidden) => {
+    if (hidden.has(activeTab.value)) activeTab.value = 'home';
+});
+const toggleHiddenTab = (tab: HideableTab) => {
+    if (peekedTab.value === tab) peekedTab.value = null;
+    const hidden = settings.value.hiddenTabs;
+    settings.value = {
+        ...settings.value,
+        hiddenTabs: hidden.includes(tab) ? hidden.filter((t) => t !== tab) : [...hidden, tab]
+    };
+};
+const isRecordingTab = (tab: string): tab is HideableTab => tab in TAB_LABELS;
+
+const PANEL_WIDTH = 256;
+const clampPanel = (width: number) => Math.max(200, Math.min(width, Math.max(200, window.innerWidth * 0.5)));
+const panelWidth = ref<number>(clampPanel(Number(savedState?.panelWidth) || PANEL_WIDTH));
+const panelOpen = ref<boolean>(savedState?.panelOpen !== false);
+const wideQuery = window.matchMedia('(min-width: 1100px)');
+const wide = ref(wideQuery.matches);
+const onWide = () => (wide.value = wideQuery.matches);
+wideQuery.addEventListener('change', onWide);
+const showPanel = computed(() => wide.value && panelOpen.value);
+
+const BAR_HEIGHT = 38;
+
+const drawerHeight = ref<number>(
+    savedState?.height && savedState.height >= BAR_HEIGHT && savedState.height <= window.innerHeight * 0.85
+        ? savedState.height
+        : 340
+);
+
+// Pinned pushes the page up instead of covering it, like Debugbar.
+const pinned = ref<boolean>(!inTab && savedState?.pinned === true);
+const followLatest = ref(true);
+const collapsed = ref<boolean>(savedState?.collapsed === true);
+// Pinned to the bottom, the panel can fold down to its header, like Debugbar's bar.
+const barOnly = computed(() => pinned.value && collapsed.value);
+const lowDrawer = computed(() => !inTab && (barOnly.value || drawerHeight.value < BAR_HEIGHT + 160));
+
+const togglePin = () => {
+    pinned.value = !pinned.value;
+    collapsed.value = pinned.value;
+};
+
+// On the bar, a tab opens the panel; on the open pinned panel, the active tab folds it back.
+const MUTE_COOKIE = 'laradumps_lens_mute';
+const TAB_LABELS: Record<string, string> = HIDEABLE_TAB_LABELS;
+const TAB_ICONS: Record<string, string> = {
+    home: '<path d="M3 10.5L12 3l9 7.5" /><path d="M5 9.5V20h14V9.5" />',
+    logs: '<path d="M5 4h14v16H5z" /><path d="M9 9h6M9 13h6M9 17h4" />',
+    queries:
+        '<ellipse cx="12" cy="5.5" rx="7.5" ry="3" /><path d="M4.5 5.5v6.5c0 1.66 3.36 3 7.5 3s7.5-1.34 7.5-3V5.5" /><path d="M4.5 12v6.5c0 1.66 3.36 3 7.5 3s7.5-1.34 7.5-3V12" />',
+    jobs: '<path d="M12 3L3 8l9 5 9-5-9-5z" /><path d="M3 13l9 5 9-5" /><path d="M3 18l9 5 9-5" />',
+    mail: '<rect x="3" y="5" width="18" height="14" rx="2" /><path d="M3 7l9 6 9-6" />',
+    brain: '<circle cx="6" cy="12" r="2.5" /><circle cx="18" cy="6" r="2.5" /><circle cx="18" cy="18" r="2.5" /><path d="M8.3 10.9l7.4-3.8M8.3 13.1l7.4 3.8" />',
+    http: '<circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18" />',
+    livewire: '<path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z" />',
+    cache: '<path d="M21 8l-9-5-9 5 9 5 9-5z" /><path d="M3 8v8l9 5 9-5V8" /><path d="M12 13v8" />',
+    artisan: '<path d="M4 17l6-5-6-5" /><path d="M12 19h8" />',
+    auth: '<path d="M12 3l7 3v5c0 5-3.2 8.5-7 10-3.8-1.5-7-5-7-10V6l7-3z" />',
+    compare: '<path d="M7 4v16M7 4l-3 3M7 4l3 3M17 20V4M17 20l-3-3M17 20l3-3" />',
+    dumps: '<path d="M8 9l-3 3 3 3M16 9l3 3-3 3M13.5 6l-3 12" />',
+    inspect: '<circle cx="11" cy="11" r="7" /><path d="M21 21l-4.35-4.35" />'
+};
+const SCREEN_ICON_PRESETS: Record<string, string> = {
+    layers: '<path d="M12 2L2 7l10 5 10-5-10-5z" /><path d="M2 17l10 5 10-5" /><path d="M2 12l10 5 10-5" />',
+    bolt: '<path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z" />',
+    eye: '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" /><circle cx="12" cy="12" r="3" />',
+    map: '<path d="M9 18l-6 3V6l6-3 6 3 6-3v15l-6 3-6-3z" /><path d="M9 3v15M15 6v15" />',
+    'credit-card': '<rect x="2" y="5" width="20" height="14" rx="2" /><path d="M2 10h20" />',
+    clock: '<circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 3" />',
+    table: '<rect x="3" y="4" width="18" height="16" rx="2" /><path d="M3 10h18M9 4v16" />'
+};
+const readMutedTabs = () => {
+    const raw =
+        document.cookie
+            .split('; ')
+            .find((c) => c.startsWith(`${MUTE_COOKIE}=`))
+            ?.slice(MUTE_COOKIE.length + 1) ?? '';
+    return new Set(
+        decodeURIComponent(raw)
+            .split(',')
+            .filter((tab) => tab in TAB_LABELS)
+    );
+};
+const mutedTabs = ref(readMutedTabs());
+const toggleMute = (tab: string) => {
+    const next = new Set(mutedTabs.value);
+    if (!next.delete(tab)) next.add(tab);
+    mutedTabs.value = next;
+    const value = encodeURIComponent([...next].join(','));
+    document.cookie = value
+        ? `${MUTE_COOKIE}=${value}; path=/; SameSite=Lax; max-age=31536000`
+        : `${MUTE_COOKIE}=; path=/; SameSite=Lax; max-age=0`;
+};
+
+const togglePinnedTab = (tab: string) => {
+    settings.value = { ...settings.value, pinnedTab: settings.value.pinnedTab === tab ? null : tab };
+};
+
+const selectTab = (tab: (typeof TABS)[number]) => {
+    if (barOnly.value) {
+        collapsed.value = false;
+    }
+    activeTab.value = tab;
+};
+
+const requests = ref<RequestRecord[]>([]);
+const loaded = ref(new Set<string>());
+const loading = new Set<string>();
+const selectedRequestId = ref<string | null>(null);
+provide('laradumps.lens.request', selectedRequestId);
+let defaultPicked = false;
+const cursor = ref<string | null>(null);
+const isExpired = ref(false);
+const pageFull = ref(false);
+const pageLimit = ref(false);
+const isDragging = ref(false);
+const root = ref<HTMLElement | null>(null);
+
+// The loader owns the theme on the host element; saving it here makes the pill and later pages follow.
+const lensHost = document.querySelector('laradumps-lens');
+const osDark = window.matchMedia('(prefers-color-scheme: dark)');
+const themeMode = ref(readThemeMode());
+const theme = ref(lensHost?.getAttribute('data-theme') === 'light' ? 'light' : 'dark');
+const setThemeMode = (mode: ThemeMode) => {
+    themeMode.value = mode;
+    theme.value = mode === 'system' ? (osDark.matches ? 'dark' : 'light') : mode === 'terminal' ? 'dark' : mode;
+    lensHost?.setAttribute('data-theme', theme.value);
+    try {
+        if (mode === 'system') localStorage.removeItem(THEME_KEY);
+        else localStorage.setItem(THEME_KEY, mode);
+    } catch {}
+};
+const toggleTheme = () => setThemeMode(theme.value === 'dark' ? 'light' : 'dark');
+const setDarkBrightness = (value: number) => {
+    settings.value = { ...settings.value, darkBrightness: clampBrightness(value) };
+    writeSettings(settings.value);
+};
+const setLightWarmth = (value: number) => {
+    settings.value = { ...settings.value, lightWarmth: clampWarmth(value) };
+    writeSettings(settings.value);
+};
+// The loader repaints the host when the OS flips; keep the lamp's label in step.
+const onOsTheme = () => themeMode.value === 'system' && setThemeMode('system');
+osDark.addEventListener('change', onOsTheme);
+
+const saveState = () => {
+    if (inTab) return;
+    try {
+        localStorage.setItem(
+            STORAGE_KEY,
+            JSON.stringify({
+                open: true,
+                tab: activeTab.value,
+                height: drawerHeight.value,
+                pinned: pinned.value,
+                collapsed: collapsed.value,
+                panelOpen: panelOpen.value,
+                panelWidth: panelWidth.value
+            })
+        );
+    } catch {}
+};
+
+watch([activeTab, drawerHeight, pinned, collapsed, panelOpen], () => {
+    saveState();
+});
+
+// The saved height can outgrow a window made smaller later: clamp in CSS so the panel never leaves the screen.
+const panelHeight = computed(() => (barOnly.value ? `${BAR_HEIGHT}px` : `min(${drawerHeight.value}px, 85vh)`));
+
+// shortcut: overwrites inline padding the host page put on <body>; save and restore it if a site needs that.
+const pushPage = () => {
+    if (inTab || !document.body) return;
+    const style = document.body.style;
+    style.paddingBottom = pinned.value ? panelHeight.value : '';
+};
+watchEffect(pushPage);
+const keepPush = new MutationObserver(() => {
+    if (
+        pinned.value &&
+        window.__laradumpsLens?.isOpen &&
+        document.body &&
+        document.body.style.paddingBottom !== panelHeight.value
+    )
+        pushPage();
+});
+if (document.body) {
+    keepPush.observe(document.body, { attributes: true, attributeFilter: ['style'] });
+} else {
+    document.addEventListener(
+        'DOMContentLoaded',
+        () => {
+            if (!document.body) return;
+            pushPage();
+            keepPush.observe(document.body, { attributes: true, attributeFilter: ['style'] });
+        },
+        { once: true }
+    );
+}
+
+// Filter dumps by selected request id
+const screenDumps = computed(() => {
+    const raw = payloadStore.payload.filter((item: Payload) => item.type !== 'screen');
+    if (!selectedRequestId.value) return raw;
+    return raw.filter((item: Payload) => !item.request_id || item.request_id === selectedRequestId.value);
+});
+
+const dumpsCount = computed(() => {
+    return screenDumps.value.length;
+});
+const hasRequestDumps = computed(
+    () =>
+        dumpsCount.value > 0 ||
+        (selectedRequestId.value ? (tabCounts.value[selectedRequestId.value]?.dumps ?? 0) > 0 : false)
+);
+watch(hasRequestDumps, (has) => {
+    if (!has && activeTab.value === 'dumps') activeTab.value = 'home';
+});
+
+const tabCounts = computed(() => {
+    const counts: Record<string, Partial<Record<DataTab, number>>> = {};
+    const add = (requestId: string | null | undefined, tab: DataTab, by = 1) => {
+        if (!requestId || by < 1) return;
+        const row = (counts[requestId] ??= {});
+        row[tab] = (row[tab] ?? 0) + by;
+    };
+    for (const item of payloadStore.payload) if (item.type !== 'screen') add(item.request_id, 'dumps');
+    for (const q of queriesStore.payload) if (q.queries && !q.queries.transaction) add(q.request_id, 'queries');
+    for (const lw of livewireStore.requests) add(lw.request_id, 'livewire', lw.components.length);
+    for (const l of logs.value) add(l.request_id, 'logs');
+    for (const j of jobs.value) add(j.request_id, 'jobs');
+    for (const m of mails.value) add(m.request_id, 'mail');
+    for (const h of pairHttpCalls(httpPayloads.value)) add(h.requestId, 'http');
+    for (const requestId of Object.values(brainRuns.value)) add(requestId, 'brain');
+    for (const r of requests.value) {
+        if (loaded.value.has(r.id)) continue;
+        for (const tab of DATA_TABS) add(r.id, tab as DataTab, r.summary?.counts?.[tab] ?? 0);
+    }
+    return counts;
+});
+const pendingJobs = computed(() => {
+    const out: Record<string, { queued: number; running: number }> = {};
+    for (const j of jobs.value) {
+        if (j.status !== 'Queued' && j.status !== 'Processing') continue;
+        const row = (out[j.request_id] ??= { queued: 0, running: 0 });
+        if (j.status === 'Processing') row.running++;
+        else row.queued++;
+    }
+    return out;
+});
+const hasScreenData = (r: RequestRecord) =>
+    Object.entries(r.summary?.counts ?? {}).some(
+        ([key, n]) => key.startsWith('screen:') && key !== 'screen:request' && Number(n) > 0
+    );
+const withData = computed(
+    () => new Set([...Object.keys(tabCounts.value), ...requests.value.filter(hasScreenData).map((r) => r.id)])
+);
+// Requests with nothing to show are noise: only the selected one stays regardless.
+const shownRequests = computed(() =>
+    requests.value.filter((r) => r.id === selectedRequestId.value || withData.value.has(r.id))
+);
+
+const forRequest = <T extends { request_id: string }>(items: T[]) =>
+    selectedRequestId.value ? items.filter((i) => i.request_id === selectedRequestId.value) : items;
+const shownLogs = computed(() => forRequest(logs.value));
+const queryStats = computed(() => queryStatsOf(forRequest(queriesStore.payload)));
+
+const selectedQueries = computed(() =>
+    forRequest(queriesStore.payload).filter((q: Payload) => q.queries && !q.queries.transaction)
+);
+
+const nPlusOneRequests = computed(() => {
+    const queriesByRequest = new Map<string, Payload[]>();
+    for (const q of queriesStore.payload) {
+        const list = queriesByRequest.get(q.request_id) ?? [];
+        list.push(q);
+        queriesByRequest.set(q.request_id, list);
+    }
+    const flagged = [...queriesByRequest].filter(([, items]) => queryStatsOf(items).nPlusOne > 0).map(([id]) => id);
+    for (const r of requests.value) if (!loaded.value.has(r.id) && (r.summary?.n_plus_one ?? 0) > 0) flagged.push(r.id);
+    return new Set(flagged);
+});
+
+const laravel = ref('');
+const laravelLabel = computed(() => (laravel.value ? `${laravel.value.split('.')[0]}.x` : ''));
+const memoryLabel = computed(() => {
+    const bytes = selectedRecord.value?.memory;
+    return bytes ? `${Math.max(1, Math.round(bytes / 1048576))} MB` : '';
+});
+const durationLabel = computed(() => {
+    const ms = selectedRecord.value?.duration_ms;
+    if (ms === undefined) return '';
+    return ms >= 1000 ? `${(ms / 1000).toFixed(2)}s` : `${ms.toFixed(2)}ms`;
+});
+
+const shownGates = computed<GateRow[]>(() => {
+    const raw = selectedRecord.value?.payloads ?? [];
+    const out: GateRow[] = [];
+    for (const p of raw) {
+        if (p?.type !== 'gate') continue;
+        const body = p.body ?? p.gate ?? {};
+        const src = p.src?.file ? `${String(p.src.file).split(/[\\/]/).pop()}:${p.src.line ?? ''}` : '';
+        out.push({
+            id: String(p.id ?? out.length),
+            ability: String(body.ability ?? ''),
+            result: body.result === 'allowed' ? 'allowed' : 'denied',
+            target: String(body.target ?? ''),
+            source: src
+        });
+    }
+    return out;
+});
+
+const payloadSource = (p: any) => (p.src?.file ? `${String(p.src.file).split(/[\\/]/).pop()}:${p.src.line ?? ''}` : '');
+const shownCache = computed<CacheRow[]>(() =>
+    (selectedRecord.value?.payloads ?? [])
+        .filter((p: any) => p?.type === 'cache')
+        .map((p: any, i: number) => {
+            const body = p.body ?? {};
+            return {
+                id: String(p.id ?? i),
+                op: String(body.op ?? ''),
+                key: String(body.key ?? ''),
+                store: String(body.store ?? ''),
+                value: body.value,
+                expiration: body.expiration ?? null,
+                source: payloadSource(p)
+            };
+        })
+);
+const shownArtisan = computed<ArtisanRow[]>(() =>
+    (selectedRecord.value?.payloads ?? [])
+        .filter((p: any) => p?.type === 'command' || p?.type === 'schedule')
+        .map((p: any, i: number) => {
+            const body = p.body ?? {};
+            const schedule = p.type === 'schedule';
+            return {
+                id: String(p.id ?? i),
+                kind: schedule ? 'schedule' : 'command',
+                command: String(body.command ?? ''),
+                exitCode: typeof body.exit_code === 'number' ? body.exit_code : null,
+                detail: schedule ? [body.expression, body.description].filter(Boolean).join(' · ') : '',
+                arguments: schedule ? undefined : body.arguments,
+                options: schedule ? undefined : body.options,
+                output: schedule ? String(body.output ?? '') : '',
+                source: payloadSource(p)
+            };
+        })
+);
+
+const dynamicScreens = computed<DynamicScreen[]>(() =>
+    (selectedRecord.value?.payloads ?? [])
+        .filter((p: any) => p?.type === 'lens_screen' && p.body?.id)
+        .map((p: any) => p.body as DynamicScreen)
+);
+const queriesScreens = computed(() => dynamicScreens.value.filter((s) => s.group === 'queries'));
+const mailScreens = computed(() => dynamicScreens.value.filter((s) => s.group === 'mail'));
+const standaloneScreens = computed(() => dynamicScreens.value.filter((s) => s.group === 'standalone'));
+const inspectScreens = computed(() =>
+    dynamicScreens.value.filter((s) => s.group !== 'queries' && s.group !== 'mail' && s.group !== 'standalone')
+);
+
+const queriesSubTab = ref<string>('sql');
+const queriesSubTabs = computed(() => [
+    { id: 'sql', label: 'SQL', count: queryStats.value.count || null },
+    ...queriesScreens.value.map((s) => ({ id: `screen:${s.id}`, label: s.label, count: s.count || null })),
+    ...(shownCache.value.length > 0 && !effectiveHiddenTabs.value.has('cache')
+        ? [{ id: 'cache', label: 'Cache', count: shownCache.value.length }]
+        : [])
+]);
+const activeQueriesSubTab = computed(() =>
+    queriesSubTabs.value.some((t) => t.id === queriesSubTab.value) ? queriesSubTab.value : 'sql'
+);
+
+const mailSubTab = ref<string>('emails');
+const mailSubTabs = computed(() => [
+    ...(shownMails.value.length > 0 || mailScreens.value.length === 0
+        ? [{ id: 'emails', label: 'Emails', count: shownMails.value.length || null }]
+        : []),
+    ...mailScreens.value.map((s) => ({ id: `screen:${s.id}`, label: s.label, count: s.count || null }))
+]);
+const activeMailSubTab = computed(() =>
+    mailSubTabs.value.some((t) => t.id === mailSubTab.value) ? mailSubTab.value : (mailSubTabs.value[0]?.id ?? 'emails')
+);
+
+const inspectSubTab = ref<string>('');
+const inspectSubTabs = computed(() => {
+    const list: { id: string; label: string; count: number | null }[] = [];
+    for (const s of inspectScreens.value) {
+        list.push({ id: `screen:${s.id}`, label: s.label, count: s.count || null });
+    }
+    if (!effectiveHiddenTabs.value.has('auth') && (shownGates.value.length > 0 || selectedRecord.value?.auth || selectedRecord.value?.flags?.length))
+        list.push({ id: 'auth', label: 'Auth', count: shownGates.value.length || null });
+    if (!effectiveHiddenTabs.value.has('artisan') && shownArtisan.value.length > 0)
+        list.push({ id: 'artisan', label: 'Artisan', count: shownArtisan.value.length });
+    if (!effectiveHiddenTabs.value.has('brain') && Object.keys(shownBrains.value).length > 0)
+        list.push({ id: 'brain', label: 'Brain', count: Object.keys(shownBrains.value).length });
+    return list;
+});
+const activeInspectSubTab = computed(() =>
+    inspectSubTabs.value.some((t) => t.id === inspectSubTab.value)
+        ? inspectSubTab.value
+        : (inspectSubTabs.value[0]?.id ?? '')
+);
+
+const activeDynamicScreen = computed(() => {
+    if (activeTab.value === 'queries' && activeQueriesSubTab.value.startsWith('screen:')) {
+        return queriesScreens.value.find((s) => `screen:${s.id}` === activeQueriesSubTab.value) ?? null;
+    }
+    if (activeTab.value === 'mail' && activeMailSubTab.value.startsWith('screen:')) {
+        return mailScreens.value.find((s) => `screen:${s.id}` === activeMailSubTab.value) ?? null;
+    }
+    if (activeTab.value === 'inspect' && activeInspectSubTab.value.startsWith('screen:')) {
+        return inspectScreens.value.find((s) => `screen:${s.id}` === activeInspectSubTab.value) ?? null;
+    }
+    if (activeTab.value.startsWith('screen:')) {
+        return standaloneScreens.value.find((s) => `screen:${s.id}` === activeTab.value) ?? null;
+    }
+    return null;
+});
+
+const waterfallEvents = computed<WaterfallEvent[]>(() => {
+    const record = selectedRecord.value;
+    if (!record) return [];
+    const reqStartMs = (record.started_at ?? 0) * 1000;
+    const list: WaterfallEvent[] = [];
+
+    for (const p of record.payloads ?? []) {
+        const at = typeof p?.at === 'number' ? p.at : reqStartMs;
+        const start = Math.max(0, at - reqStartMs);
+        if (p?.type === 'queries' && !p.body?.transaction) {
+            const sql = String(p.body?.query?.sql ?? '');
+            const ms = Number(p.body?.query?.time ?? 0) || 0;
+            list.push({ label: sql, kind: 'query', start, ms });
+        } else if (p?.type === 'http') {
+            const body = p.body ?? {};
+            list.push({
+                label: `${body.method ?? 'HTTP'} ${body.url ?? ''}`.trim(),
+                kind: 'http',
+                start,
+                ms: Number(body.duration ?? 0) || 0
+            });
+        } else if (p?.type === 'cache') {
+            list.push({ label: `${p.body?.op ?? 'cache'} ${p.body?.key ?? ''}`.trim(), kind: 'cache', start, ms: 0 });
+        } else if (p?.type === 'mail') {
+            list.push({ label: String(p.body?.subject ?? 'Mail'), kind: 'mail', start, ms: 0 });
+        } else if (p?.type === 'lens_screen' && p.body?.id === 'events') {
+            for (const block of p.body?.blocks ?? []) {
+                if (block.kind !== 'table') continue;
+                for (const row of block.rows ?? []) {
+                    list.push({
+                        label: String(row.cells?.[0] ?? 'event'),
+                        kind: 'event',
+                        start: Number(row.duration ?? start) || start,
+                        ms: 0
+                    });
+                }
+            }
+        }
+    }
+
+    return list.slice(0, 60);
+});
+
+const tabIcon = (tab: string): string | null => {
+    if (TAB_ICONS[tab]) return TAB_ICONS[tab];
+    if (tab.startsWith('screen:')) {
+        const screen = dynamicScreens.value.find((s) => `screen:${s.id}` === tab);
+        if (!screen?.icon) return SCREEN_ICON_PRESETS.table;
+        return (
+            SCREEN_ICON_PRESETS[screen.icon] ??
+            (screen.icon.trim().startsWith('<') ? screen.icon : SCREEN_ICON_PRESETS.table)
+        );
+    }
+    return null;
+};
+
+const tabLabel = (tab: string) => {
+    if (tab === 'home') return 'Home';
+    if (tab === 'compare') return 'Compare';
+    if (tab === 'inspect') return 'Inspect';
+    if (tab.startsWith('screen:'))
+        return standaloneScreens.value.find((s) => `screen:${s.id}` === tab)?.label ?? tab.slice(7);
+    return TAB_LABELS[tab];
+};
+const tabCount = (tab: string): number | null => {
+    if (tab.startsWith('screen:')) {
+        return standaloneScreens.value.find((s) => `screen:${s.id}` === tab)?.count ?? null;
+    }
+    if (tab === 'inspect') {
+        const sum = inspectSubTabs.value.reduce((total, item) => total + (item.count ?? 0), 0);
+        return sum || null;
+    }
+    if (tab === 'mail') {
+        const extra = mailScreens.value.reduce((total, s) => total + s.count, 0);
+        return shownMails.value.length + extra || null;
+    }
+    return (
+        {
+            queries: queryStats.value.count,
+            livewire: livewireCount.value,
+            dumps: dumpsCount.value,
+            logs: shownLogs.value.length,
+            jobs: shownJobs.value.length,
+            http: shownHttpCallsCount.value,
+            cache: shownCache.value.length || null,
+            artisan: shownArtisan.value.length || null,
+            auth: shownGates.value.length || null
+        }[tab] ?? null
+    );
+};
+const emptyTab = computed(
+    () =>
+        (DATA_TABS.includes(activeTab.value) &&
+            tabCount(activeTab.value) === 0 &&
+            !(activeTab.value === 'queries' && jobQueryGroups.value.length)) ||
+        (activeTab.value === 'compare' && !comparison.value)
+);
+const queryOverflow = computed(() => {
+    const summary = selectedRecord.value?.summary;
+    return { count: summary?.overflow?.queries ?? 0, ms: summary?.overflow_query_ms ?? 0 };
+});
+const tabOverflow = computed(() => selectedRecord.value?.summary?.overflow?.[activeTab.value] ?? 0);
+const tabLimit = computed(() => selectedRecord.value?.summary?.limit ?? 50);
+const openTab = (tab: (typeof TABS)[number]) => {
+    activeTab.value = tab;
+};
+
+// Queries run by the jobs a request queued live on each job's own record; listed under the request so the pair reads together.
+const selectedRecord = computed(() => requests.value.find((r) => r.id === selectedRequestId.value) ?? null);
+const lensUrl = api.url;
+const lensJson = api.json;
+const baselines = ref<Baseline[]>([]);
+const setBaselines = (data: { baselines?: Baseline[] } | null) => {
+    if (Array.isArray(data?.baselines)) baselines.value = data.baselines;
+};
+const loadBaselines = async () => setBaselines(await lensJson('/baselines'));
+const selectedKey = computed(() => keyOf(selectedRecord.value));
+const selectedBaseline = computed(() => baselines.value.find((b) => b.key === selectedKey.value) ?? null);
+const comparison = computed<Comparison | null>(() => {
+    const record = selectedRecord.value;
+    const baseline = selectedBaseline.value;
+    if (!record || !baseline || baseline.record_id === record.id || !loaded.value.has(record.id)) return null;
+    return compare(baseline, runOf(record, forRequest(queriesStore.payload)));
+});
+const saveBaseline = async (name?: string) => {
+    if (!selectedRecord.value) return;
+    const trimmed = name?.trim();
+    const saved = await lensJson('/baselines', {
+        method: 'POST',
+        body: JSON.stringify({ record: selectedRecord.value.id, ...(trimmed ? { name: trimmed } : {}) })
+    });
+    setBaselines(saved);
+    if (trimmed && selectedKey.value) {
+        const created = Array.isArray(saved?.baselines)
+            ? saved.baselines.find((b: Baseline) => b.key === selectedKey.value)
+            : null;
+        if (created && created.name !== trimmed) {
+            setBaselines(
+                await lensJson('/baselines', {
+                    method: 'PATCH',
+                    body: JSON.stringify({ key: selectedKey.value, name: trimmed })
+                })
+            );
+        }
+    }
+};
+const renameBaseline = async (key: string, name: string) =>
+    setBaselines(await lensJson('/baselines', { method: 'PATCH', body: JSON.stringify({ key, name }) }));
+const removeBaseline = async (key: string) =>
+    setBaselines(await lensJson('/baselines', { method: 'DELETE' }, `&key=${encodeURIComponent(key)}`));
+const copyComparison = async (cmp: Comparison) => {
+    const data = await lensJson(`/compare/${encodeURIComponent(cmp.run.record_id)}`);
+    if (typeof data?.markdown !== 'string') return false;
+    try {
+        await navigator.clipboard.writeText(data.markdown);
+        return true;
+    } catch {
+        return false;
+    }
+};
+watch(comparison, (cmp) => {
+    if (!cmp && activeTab.value === 'compare' && !selectedBaseline.value) activeTab.value = 'home';
+});
+const selectedJob = computed(() =>
+    selectedRecord.value?.kind === 'job'
+        ? (jobs.value.find((j) => j.record_id === selectedRecord.value!.id) ?? null)
+        : null
+);
+const formatMs = (ms: number) => (ms >= 1000 ? `${(ms / 1000).toFixed(2)}s` : `${Math.round(ms)}ms`);
+const jobQueryGroups = computed(() => {
+    const selected = selectedRequestId.value;
+    if (!selected) return [];
+    return requests.value
+        .filter((r) => r.kind === 'job' && r.parent === selected)
+        .map((job) => ({
+            job,
+            queries: queriesStore.payload
+                .filter((q) => q.request_id === job.id && q.queries && !q.queries.transaction)
+                .map((q) => ({
+                    id: q.id,
+                    sql: String(q.queries.query?.sql ?? ''),
+                    ms: Number(q.queries.query?.time) || 0
+                }))
+        }))
+        .filter((g) => g.queries.length);
+});
+const pageQueryStats = computed(() => queryStatsOf(queriesStore.payload));
+const pageQueryTimes = computed(() =>
+    queriesStore.payload
+        .filter((q) => q.queries && !q.queries.transaction)
+        .map((q) => ({
+            ms: Number(q.queries?.query?.time) || 0,
+            sql: String(q.queries?.query?.sql ?? ''),
+            failed: Boolean(q.queries?.failed),
+            requestId: q.request_id ?? ''
+        }))
+);
+const pageDumpsCount = computed(() => payloadStore.payload.filter((item: Payload) => item.type !== 'screen').length);
+const openAllRequests = (tab: (typeof TABS)[number]) => {
+    selectRequest(null);
+    openTab(tab);
+};
+const drillIntoRequest = (id: string) => {
+    selectRequest(id);
+    openTab('queries');
+};
+const shownMails = computed(() => forRequest(mails.value));
+const shownHttpPayloads = computed(() => forRequest(httpPayloads.value));
+const shownHttpCallsCount = computed(() => pairHttpCalls(shownHttpPayloads.value).length);
+const shownBrains = computed(
+    () =>
+        Object.fromEntries(
+            Object.entries(brainStore.brains).filter(
+                ([run]) => !selectedRequestId.value || brainRuns.value[run] === selectedRequestId.value
+            )
+        ) as Record<string, BrainWorkflow>
+);
+// A job row in the list is the worker's record; its own entry lives with the request that queued it, so show that too.
+const shownJobs = computed(() => {
+    const selected = selectedRequestId.value;
+    return selected ? jobs.value.filter((j) => j.request_id === selected || j.record_id === selected) : jobs.value;
+});
+
+const livewireRows = computed<LivewireRow[]>(() =>
+    livewireStore.requests
+        .flatMap((lw) =>
+            lw.components.map((component) => ({
+                key: `${lw.id}:${component.id}`,
+                request_id: lw.request_id ?? '',
+                at: lw.sent_at,
+                component
+            }))
+        )
+        .sort((a, b) => (a.at ?? 0) - (b.at ?? 0))
+);
+// A component outlives the request: keep every entry of the components the selected request touched, so later updates land on the same row.
+const shownLivewire = computed(() => {
+    const selected = selectedRequestId.value;
+    if (!selected) return livewireRows.value;
+    const known = new Set(requests.value.map((r) => r.id));
+    const ids = new Set(
+        livewireRows.value
+            .filter((r) => r.request_id === selected || (followLatest.value && !known.has(r.request_id)))
+            .map((r) => r.component.id)
+    );
+    return livewireRows.value.filter((r) => ids.has(r.component.id));
+});
+const livewireCount = computed(() => new Set(shownLivewire.value.map((r) => r.component.id)).size);
+
+const DATA_TABS: string[] = ['dumps', 'queries', 'livewire', 'logs', 'jobs', 'mail', 'brain', 'http'];
+const NAV_KINDS = ['page', 'redirect', 'inertia'];
+// Jobs finish in the queue worker on their own time; only what the browser did moves the selection.
+const backendIds = new Set<string>();
+const newestRequestId = () => {
+    const list = shownRequests.value.filter((r) => r.kind !== 'job' && !backendIds.has(r.id));
+    const tab = activeTab.value;
+    if (DATA_TABS.includes(tab)) {
+        for (let i = list.length - 1; i >= 0; i--) {
+            if (tabCounts.value[list[i].id]?.[tab as DataTab]) return list[i].id;
+        }
+    }
+    const pages = list.filter((r) => NAV_KINDS.includes(r.kind));
+    return (pages.length ? pages : list).at(-1)?.id ?? null;
+};
+const canFollow = (newest: string | null) => {
+    if (!followLatest.value || !newest || selectedRequestId.value === null || newest === selectedRequestId.value)
+        return false;
+    if (DATA_TABS.includes(activeTab.value)) return true;
+    const ids = shownRequests.value.map((r) => r.id);
+    return ids.indexOf(newest) > ids.indexOf(selectedRequestId.value);
+};
+
+const showRequest = (id: string | null) => {
+    peekedTab.value = null;
+    selectedRequestId.value = id;
+    timeStore.follow = id === null;
+    timeStore.setSelectedRequest(id ?? queriesStore.payload[queriesStore.payload.length - 1]?.request_id ?? null);
+};
+
+const rootRequests = computed(() => shownRequests.value.filter((r) => r.kind !== 'job'));
+const selectRequest = (id: string | null) => {
+    const roots = rootRequests.value;
+    followLatest.value = id === null || id === roots[roots.length - 1]?.id;
+    showRequest(id);
+};
+const unfollowedAt = ref(0);
+watch(followLatest, (following) => {
+    if (!following) unfollowedAt.value = rootRequests.value.length;
+});
+const newSinceUnfollow = computed(() =>
+    followLatest.value ? 0 : Math.max(0, rootRequests.value.length - unfollowedAt.value)
+);
+const goLatest = () => selectRequest(rootRequests.value.at(-1)?.id ?? null);
+
+const fetched = ref(false);
+const { seen, unread, markRead } = useReadState(props.boot.page, {
+    requests,
+    shown: shownRequests,
+    selected: selectedRequestId,
+    fetched
+});
+const { cleared, addCleared } = useClearedIds(props.boot.page);
+const { lensPaused, togglePause } = useLensPause();
+
+const clearRequests = (ids: string[], everything = false) => {
+    const drop = new Set(ids);
+    addCleared(ids);
+    const keep = (item: { request_id?: string | null }) => (item.request_id ? !drop.has(item.request_id) : !everything);
+    requests.value = requests.value.filter((r) => !drop.has(r.id));
+    payloadStore.payload = payloadStore.payload.filter(keep);
+    queriesStore.payload = queriesStore.payload.filter(keep);
+    livewireStore.requests = livewireStore.requests.filter(keep);
+    dropRecordData(drop, everything);
+    if (selectedRequestId.value && drop.has(selectedRequestId.value)) showRequest(newestRequestId());
+};
+const clearAll = () =>
+    clearRequests(
+        requests.value.map((r) => r.id),
+        true
+    );
+
+const copy = (text: string) => navigator.clipboard.writeText(text).catch(() => {});
+const requestUrl = (r: RequestRecord) => (r.path.startsWith('/') ? `${location.origin}${r.path}` : r.path);
+const requestMarkdown = (r: RequestRecord) => {
+    const c = tabCounts.value[r.id] ?? {};
+    const parts = Object.entries(c)
+        .filter(([, n]) => n)
+        .map(([tab, n]) => `${n} ${TAB_LABELS[tab]?.toLowerCase() ?? tab}`);
+    return [
+        `**${methodOf(r)} ${r.path}** · ${r.status} · ${r.duration_ms.toFixed(1)} ms${nPlusOneRequests.value.has(r.id) ? ' · N+1' : ''}`,
+        parts.length ? `- ${parts.join(', ')}` : '',
+        `- \`php artisan lens:queries ${r.id}\``
+    ]
+        .filter(Boolean)
+        .join('\n');
+};
+
+const menu = ref<{ x: number; y: number; items: MenuItem[] } | null>(null);
+const requestItems = (r: RequestRecord): MenuItem[] => {
+    const index = requests.value.findIndex((x) => x.id === r.id);
+    return [
+        { label: 'Copy as Markdown', run: () => copy(requestMarkdown(r)) },
+        { label: 'Copy URL', run: () => copy(requestUrl(r)) },
+        { label: 'Copy lens:queries command', run: () => copy(`php artisan lens:queries ${r.id}`) },
+        ...(methodOf(r) === 'GET' && r.path.startsWith('/')
+            ? [{ label: 'Open URL in a new tab', run: () => window.open(requestUrl(r), '_blank', 'noopener') }]
+            : []),
+        'separator',
+        seen.value.has(r.id)
+            ? { label: 'Mark as unread', run: () => markRead([r.id], false) }
+            : { label: 'Mark as read', run: () => markRead([r.id]) },
+        'separator',
+        { label: 'Clear this request', run: () => clearRequests([r.id]) },
+        ...(index > 0
+            ? [
+                  {
+                      label: 'Clear older requests',
+                      run: () => clearRequests(requests.value.slice(0, index).map((x) => x.id))
+                  }
+              ]
+            : []),
+        { label: 'Clear all', run: clearAll, danger: true }
+    ];
+};
+const openRequestMenu = (id: string, x: number, y: number) => {
+    const r = requests.value.find((x) => x.id === id);
+    if (r) menu.value = { x, y, items: requestItems(r) };
+};
+const hiddenTabsWithData = computed(() =>
+    hiddenTabsWithCounts(
+        settings.value.hiddenTabs,
+        {
+            dumps: dumpsCount.value,
+            queries: queryStats.value.count,
+            logs: shownLogs.value.length,
+            jobs: shownJobs.value.length,
+            mail: tabCount('mail') ?? 0,
+            http: shownHttpCallsCount.value,
+            livewire: livewireOn.value ? livewireCount.value : 0,
+            brain: Object.keys(shownBrains.value).length,
+            cache: shownCache.value.length,
+            artisan: shownArtisan.value.length,
+            auth: shownGates.value.length
+        },
+        peekedTab.value
+    )
+);
+const hiddenTabsTooltip = computed(() =>
+    hiddenTabsWithData.value.map((t) => `${t.label} (${t.count})`).join(', ')
+);
+const openHiddenTab = (id: HideableTab) => {
+    peekedTab.value = id;
+    if (id === 'cache') {
+        activeTab.value = 'queries';
+        queriesSubTab.value = 'cache';
+        return;
+    }
+    if (id === 'auth' || id === 'artisan' || id === 'brain') {
+        activeTab.value = 'inspect';
+        inspectSubTab.value = id;
+        return;
+    }
+    activeTab.value = id;
+};
+const openHiddenTabsMenu = (e: MouseEvent) => {
+    const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    menu.value = {
+        x: rect.left,
+        y: rect.bottom + 4,
+        items: [
+            ...hiddenTabsWithData.value.map((t) => ({
+                label: `${t.label} (${t.count})`,
+                run: () => openHiddenTab(t.id)
+            })),
+            'separator',
+            { label: 'Visible tabs settings…', run: () => selectTab('settings') }
+        ]
+    };
+};
+
+const openMoreMenu = (e: MouseEvent) => {
+    const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    const items: MenuItem[] = [
+        { label: lensPaused.value ? 'Resume Lens in this browser' : 'Pause Lens in this browser', run: togglePause },
+        { label: theme.value === 'dark' ? 'Switch to light theme' : 'Switch to dark theme', run: toggleTheme }
+    ];
+    if (!inTab) items.push({ label: 'Open in a new tab', run: () => emit('expand') });
+    menu.value = { x: rect.right - 220, y: rect.bottom + 4, items };
+};
+const openBodyMenu = (e: MouseEvent) => {
+    const target = e.target as HTMLElement;
+    if (
+        target.closest('a, input, textarea, select, [contenteditable="true"]') ||
+        String(window.getSelection() ?? '').trim()
+    )
+        return;
+    e.preventDefault();
+    const tab = activeTab.value;
+    const items: MenuItem[] = [];
+    if (isRecordingTab(tab))
+        items.push({
+            label: `${mutedTabs.value.has(tab) ? 'Resume' : 'Pause'} ${TAB_LABELS[tab]}`,
+            run: () => toggleMute(tab)
+        });
+    items.push({
+        label: lensPaused.value ? 'Resume Lens in this browser' : 'Pause Lens in this browser',
+        run: togglePause
+    });
+    if (selectedRecord.value) items.push('separator', ...requestItems(selectedRecord.value));
+    else items.push('separator', { label: 'Clear all', run: clearAll, danger: true });
+    menu.value = { x: e.clientX, y: e.clientY, items };
+};
+
+const latestWithTab = computed(() => {
+    const selected = selectedRequestId.value;
+    const tab = activeTab.value;
+    if (!selected || !DATA_TABS.includes(tab) || tabCounts.value[selected]?.[tab as DataTab]) return null;
+    if (tab === 'jobs' && shownJobs.value.length) return null;
+    for (let i = requests.value.length - 1; i >= 0; i--) {
+        const r = requests.value[i];
+        if (r.id === selected || !tabCounts.value[r.id]?.[tab as DataTab]) continue;
+        const label = r.kind === 'job' ? `JOB ${r.path.split('\\').pop() || r.path}` : `${r.method} ${r.path}`;
+        return { id: r.id, label, at: Number(r.started_at) || null };
+    }
+    return null;
+});
+
+const openJobRecord = (recordId: string, tab: DataTab) => {
+    activeTab.value = tab;
+    selectRequest(recordId);
+};
+
+const openRequestTab = (id: string, tab: string) => {
+    if (!DATA_TABS.includes(tab)) return;
+    activeTab.value = tab as DataTab;
+    selectRequest(id);
+};
+
+const onTabKey = (e: KeyboardEvent) => {
+    if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+    const tabs = navTabs.value;
+    const step = e.key === 'ArrowRight' ? 1 : tabs.length - 1;
+    activeTab.value = tabs[(Math.max(0, tabs.indexOf(activeTab.value)) + step) % tabs.length];
+    (root.value?.querySelector('[role="tab"][aria-selected="true"]') as HTMLElement | null)?.focus();
+};
+
+const reloadPage = () => window.location.reload();
+
+const AJAX_TRIES = 3;
+let ajaxTimer: ReturnType<typeof setTimeout> | null = null;
+
+const project = ref<Record<string, unknown>>({});
+
+const ingestRecord = (rec: RequestRecord) => {
+    if (rec.kind === 'limit') {
+        pageLimit.value = true;
+        return;
+    }
+    if (cleared.has(rec.id)) return;
+    const existingIndex = requests.value.findIndex((r) => r.id === rec.id);
+    if (existingIndex >= 0) {
+        requests.value[existingIndex] = rec;
+    } else {
+        requests.value.push(rec);
+        if (inTab && settings.value.tabAlert) noteUnseen(rec);
+    }
+
+    if (!Array.isArray(rec.payloads)) return;
+    if (loaded.value.has(rec.id)) return;
+    loaded.value = new Set(loaded.value).add(rec.id);
+
+    const frame = { project: project.value };
+    const at = new Date((Number(rec.started_at) || Date.now() / 1000) * 1000);
+    for (const payload of rec.payloads.flatMap((item: any) => toInternal(item, frame))) {
+        payload.request_id = rec.id;
+        payload.date_time ??= at;
+        try {
+            if (!keep(payload)) liveApply({ type: payload.type, content: payload });
+        } catch (err) {
+            console.warn('LaraDumps Lens: skipped a payload', err);
+        }
+    }
+};
+
+// Fetch records from backend
+let followTimer: ReturnType<typeof setTimeout> | null = null;
+const followNewest = () => {
+    if (followTimer) clearTimeout(followTimer);
+    followTimer = setTimeout(() => {
+        followTimer = null;
+        const newest = newestRequestId();
+        if (canFollow(newest)) showRequest(newest);
+    }, 400);
+};
+
+const ready = ref(false);
+watchEffect(() => {
+    if (fetched.value && (!selectedRequestId.value || loaded.value.has(selectedRequestId.value))) ready.value = true;
+});
+
+let backendCursor: string | null = null;
+
+const fetchRecords = async (sinceId: string | null = null): Promise<boolean> => {
+    if (isExpired.value) return false;
+
+    try {
+        const res = await api.page({ since: sinceId, jobs: waitingJobRequests(), backend: backendCursor });
+
+        if (res.status === 404) {
+            isExpired.value = true;
+            return false;
+        }
+
+        if (!res.ok) {
+            return false;
+        }
+
+        const data = await res.json();
+        if (data && Array.isArray(data.requests)) {
+            const newRequests: RequestRecord[] = data.requests;
+            if (data.project && typeof data.project === 'object') project.value = data.project;
+            if (typeof data.laravel === 'string') laravel.value = data.laravel;
+            if (typeof data.livewire === 'boolean') {
+                livewireOn.value = data.livewire;
+                if (!data.livewire && activeTab.value === 'livewire') activeTab.value = 'home';
+            }
+            if (data.observers && typeof data.observers === 'object') {
+                observers.value = data.observers as LensObserversState;
+            }
+            if (data.slow_query_ms !== undefined) setSlowQueryMs(data.slow_query_ms);
+            if (data.config_diff && typeof data.config_diff === 'object') {
+                configDiff.value = data.config_diff as ConfigDiff;
+            }
+
+            for (const rec of newRequests) ingestRecord(rec);
+            if (Array.isArray(data.backend) && data.backend.length) {
+                for (const rec of data.backend as RequestRecord[]) {
+                    backendIds.add(rec.id);
+                    ingestRecord(rec);
+                }
+                backendCursor = data.backend[data.backend.length - 1].id;
+            }
+
+            if (data.cursor) {
+                cursor.value = data.cursor;
+            }
+            pageFull.value = data.truncated === true;
+
+            if (data.job_updates && typeof data.job_updates === 'object') {
+                applyJobUpdates(
+                    data.job_updates,
+                    (rec) => !requests.value.some((r) => r.id === rec.id) && ingestRecord(rec)
+                );
+            }
+
+            const newest = newestRequestId();
+            if (!defaultPicked && requests.value.length > 0) {
+                defaultPicked = true;
+                const page = requests.value.find((r) => r.id === props.boot.request);
+                showRequest(
+                    followLatest.value && newest ? newest : (page ?? requests.value[requests.value.length - 1]).id
+                );
+            } else if (canFollow(newest)) {
+                followNewest();
+            }
+
+            return newRequests.length > 0 || (Array.isArray(data.backend) && data.backend.length > 0);
+        }
+    } catch (err) {
+        // Network or parse error
+    }
+    return false;
+};
+
+const neededRecords = computed(() => {
+    const selected = selectedRequestId.value;
+    const all = !selected || (followLatest.value && activeTab.value === 'home');
+    return requests.value
+        .filter(
+            (r) => !loaded.value.has(r.id) && !loading.has(r.id) && (all || r.id === selected || r.parent === selected)
+        )
+        .map((r) => r.id);
+});
+const loadRecords = async (ids: string[]) => {
+    for (let i = 0; i < ids.length; i += 50) {
+        const chunk = ids.slice(i, i + 50);
+        chunk.forEach((id) => loading.add(id));
+        try {
+            for (const rec of await api.records(chunk)) ingestRecord(rec);
+        } catch {
+        } finally {
+            chunk.forEach((id) => loading.delete(id));
+        }
+    }
+};
+watch(neededRecords, (ids) => ids.length && loadRecords(ids));
+
+// Pinned folds down to its bar; floating closes.
+const hide = () => {
+    if (inTab) return;
+    if (pinned.value) collapsed.value = true;
+    else emit('close');
+};
+
+const toggleBarCollapse = () => {
+    if (inTab) return;
+    if (pinned.value) {
+        collapsed.value = !collapsed.value;
+    } else {
+        togglePin();
+    }
+};
+
+const onBarDblClick = (event: MouseEvent) => {
+    const target = event.target as HTMLElement | null;
+    if (target?.closest('button, input, select, [role="button"], [role="tab"]')) return;
+    toggleBarCollapse();
+};
+
+// Resizing drawer
+const onMouseDownResize = (e: MouseEvent) => {
+    e.preventDefault();
+    isDragging.value = true;
+
+    const onMouseMove = (moveEvent: MouseEvent) => {
+        if (collapsed.value) collapsed.value = false;
+        drawerHeight.value = Math.max(
+            BAR_HEIGHT,
+            Math.min(window.innerHeight - moveEvent.clientY, window.innerHeight * 0.85)
+        );
+    };
+
+    const onMouseUp = () => {
+        isDragging.value = false;
+        window.removeEventListener('mousemove', onMouseMove, true);
+        window.removeEventListener('mouseup', onMouseUp, true);
+        window.removeEventListener('blur', onMouseUp);
+        saveState();
+    };
+
+    window.addEventListener('mousemove', onMouseMove, true);
+    window.addEventListener('mouseup', onMouseUp, true);
+    window.addEventListener('blur', onMouseUp);
+};
+
+const resizingPanel = ref(false);
+const onMouseDownPanel = (e: MouseEvent) => {
+    e.preventDefault();
+    resizingPanel.value = true;
+    const startX = e.clientX;
+    const startWidth = panelWidth.value;
+
+    const onMouseMove = (moveEvent: MouseEvent) => {
+        panelWidth.value = clampPanel(startWidth - (moveEvent.clientX - startX));
+    };
+
+    const onMouseUp = () => {
+        resizingPanel.value = false;
+        window.removeEventListener('mousemove', onMouseMove, true);
+        window.removeEventListener('mouseup', onMouseUp, true);
+        window.removeEventListener('blur', onMouseUp);
+        saveState();
+    };
+
+    window.addEventListener('mousemove', onMouseMove, true);
+    window.addEventListener('mouseup', onMouseUp, true);
+    window.addEventListener('blur', onMouseUp);
+};
+
+const resetPanel = () => {
+    panelWidth.value = PANEL_WIDTH;
+    saveState();
+};
+
+// Keyboard listener for Escape
+const picker = ref<InstanceType<typeof RequestPicker> | null>(null);
+const focusFilter = async () => {
+    if (barOnly.value) collapsed.value = false;
+    if (wide.value && !lowDrawer.value) {
+        panelOpen.value = true;
+        await nextTick();
+        root.value?.querySelector<HTMLInputElement>('[aria-label="Filter requests"]')?.focus();
+    } else {
+        picker.value?.openPicker();
+    }
+};
+
+const onKeyDown = (e: KeyboardEvent) => {
+    if (
+        (e.metaKey || e.ctrlKey) &&
+        !e.shiftKey &&
+        !e.altKey &&
+        e.key.toLowerCase() === 'k' &&
+        root.value &&
+        e.composedPath().includes(root.value)
+    ) {
+        e.preventDefault();
+        focusFilter();
+        return;
+    }
+    if (
+        e.altKey &&
+        e.shiftKey &&
+        !e.metaKey &&
+        !e.ctrlKey &&
+        e.code === 'KeyL' &&
+        root.value &&
+        e.composedPath().includes(root.value)
+    ) {
+        e.preventDefault();
+        hide();
+        return;
+    }
+    // Only when focus is inside the drawer, so the host page keeps its own Esc.
+    if (e.key === 'Escape' && root.value && e.composedPath().includes(root.value)) {
+        hide();
+    }
+};
+
+let missedWhileHidden = false;
+const onVisible = () => {
+    if (document.hidden || !missedWhileHidden) return;
+    missedWhileHidden = false;
+    onWindowFocus();
+};
+
+// Focus refresh
+const onWindowFocus = () => {
+    pollSoon();
+    if (cursor.value) {
+        fetchRecords(cursor.value);
+    } else {
+        fetchRecords();
+    }
+};
+
+onMounted(() => {
+    Promise.allSettled([fetchRecords(), loadBaselines()]).then(() => (fetched.value = true));
+    setTimeout(() => (ready.value = true), 5000);
+
+    keyTarget().addEventListener('keydown', onKeyDown as EventListener);
+    window.addEventListener('focus', onWindowFocus);
+    document.addEventListener('visibilitychange', onVisible);
+
+    const waiting = new Set<string>();
+    let tries = 0;
+    const fetchWaiting = async () => {
+        ajaxTimer = null;
+        if (away()) {
+            missedWhileHidden = true;
+            waiting.clear();
+            tries = 0;
+            return;
+        }
+        await fetchRecords(cursor.value);
+        for (const id of waiting) if (requests.value.some((r) => r.id === id)) waiting.delete(id);
+        if (waiting.size === 0 || ++tries >= AJAX_TRIES) {
+            waiting.clear();
+            tries = 0;
+            return;
+        }
+        ajaxTimer = setTimeout(fetchWaiting, 800);
+    };
+    onLivewire = (entry: LivewireEntry) => {
+        if (!entry.request || !cleared.has(entry.request)) livewireStore.live(entry);
+    };
+    if (!inTab) for (const entry of window.__laradumpsLensLivewire ?? []) onLivewire(entry);
+    onAjax = (requestId: string) => {
+        if (pageFull.value) return;
+        if (away()) {
+            missedWhileHidden = true;
+            return;
+        }
+        waiting.add(requestId);
+        ajaxTimer ??= setTimeout(fetchWaiting, 400);
+        pollSoon();
+    };
+    pollSoon();
+});
+
+defineExpose({
+    refresh: () => {
+        // main.ts clears the page padding on close.
+        pushPage();
+        fetchRecords(cursor.value);
+        pollSoon();
+    }
+});
+
+onUnmounted(() => {
+    unmounted = true;
+    if (pollTimer) clearTimeout(pollTimer);
+    if (ajaxTimer) clearTimeout(ajaxTimer);
+    if (followTimer) clearTimeout(followTimer);
+    keepPush.disconnect();
+    keyTarget().removeEventListener('keydown', onKeyDown as EventListener);
+    window.removeEventListener('focus', onWindowFocus);
+    document.removeEventListener('visibilitychange', onVisible);
+    wideQuery.removeEventListener('change', onWide);
+    osDark.removeEventListener('change', onOsTheme);
+});
+</script>
+
+<template>
+    <div
+        ref="root"
+        class="fixed z-[2147483646] flex flex-col bg-base-100 text-base-content text-ld-md border-(--lens-line-strong) shadow-[0_-16px_40px_-20px_rgba(0,0,0,0.35)] font-sans"
+        :class="[
+            inTab ? 'inset-0 border-t' : 'inset-x-0 bottom-0 border-t',
+            lowDrawer ? 'overflow-visible' : 'overflow-clip'
+        ]"
+        :data-lens-skin="themeMode === 'terminal' ? 'terminal' : 'clean'"
+        :data-lens-loading="ready ? undefined : ''"
+        :style="[
+            inTab ? { height: '100%' } : barOnly ? {} : { height: panelHeight },
+            { '--lens-bright': String(settings.darkBrightness / 100), '--lens-warm': `${settings.lightWarmth}%` }
+        ]"
+        role="region"
+        aria-label="LaraDumps Lens"
+    >
+        <div
+            v-if="!inTab"
+            class="group absolute inset-x-0 -top-px z-30 h-2 cursor-row-resize select-none"
+            data-lens-part="splitter"
+            @mousedown="onMouseDownResize"
+            @dblclick.stop="toggleBarCollapse"
+        >
+            <span
+                class="absolute inset-x-0 top-0 h-px bg-(--lens-accent) opacity-0 transition-opacity group-hover:opacity-100"
+                aria-hidden="true"
+            ></span>
+            <span
+                class="absolute left-1/2 top-0 w-12 h-[0.1875rem] -ml-6 rounded-b-ld-xs bg-(--lens-accent) transition-[width,margin] group-hover:w-16 group-hover:-ml-8"
+                aria-hidden="true"
+            ></span>
+        </div>
+
+        <header
+            class="shrink-0 flex items-stretch flex-nowrap h-9 bg-base-100"
+            :class="{ 'border-b border-line': !barOnly }"
+            data-lens-part="bar"
+            @dblclick="onBarDblClick"
+        >
+            <button
+                type="button"
+                class="shrink-0 flex items-center justify-center px-2.5 border-r border-line font-medium text-base-content/80 hover:text-base-content cursor-pointer"
+                data-lens-part="brand"
+                :title="inTab ? undefined : 'Collapse to the button'"
+                :aria-label="inTab ? 'LaraDumps' : 'Collapse LaraDumps to the button'"
+                :disabled="inTab"
+                @click="emit('close')"
+            >
+                <span
+                    class="flex w-4 h-4 shrink-0"
+                    v-html="MARK_SVG"
+                ></span>
+            </button>
+
+            <nav
+                class="flex items-stretch flex-1 min-w-0 overflow-x-auto overflow-y-hidden"
+                data-lens-part="tabs-nav"
+                role="tablist"
+                @keydown="onTabKey"
+            >
+                <button
+                    v-for="tab in navTabs"
+                    :key="tab"
+                    type="button"
+                    role="tab"
+                    :aria-selected="activeTab === tab"
+                    class="group relative flex items-center gap-1 px-2 sm:px-2.5 h-full whitespace-nowrap text-ld-sm font-medium cursor-pointer transition-colors"
+                    data-lens-part="tab"
+                    :class="
+                        activeTab === tab
+                            ? 'text-(--lens-strong) after:absolute after:inset-x-2 after:bottom-0 after:h-0.5 after:bg-(--lens-accent)'
+                            : 'text-muted hover:text-(--lens-strong) hover:bg-(--lens-inset)'
+                    "
+                    @click="selectTab(tab)"
+                >
+                    <svg
+                        v-if="settings.tabIcons && tabIcon(tab)"
+                        class="w-3.5 h-3.5 shrink-0 opacity-75"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.8"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        aria-hidden="true"
+                        v-html="tabIcon(tab)"
+                    ></svg>
+                    <span data-lens-part="tab-label">{{ tabLabel(tab) }}</span>
+                    <span
+                        v-if="tab !== 'home'"
+                        role="button"
+                        tabindex="-1"
+                        class="w-3 h-3 shrink-0 transition-opacity"
+                        :class="
+                            settings.pinnedTab === tab
+                                ? 'flex opacity-90 text-(--lens-accent)'
+                                : 'hidden group-hover:flex opacity-50 hover:opacity-95!'
+                        "
+                        :title="
+                            settings.pinnedTab === tab ? 'Unpin: reloads open Home again' : 'Pin: reloads open this tab'
+                        "
+                        :aria-label="settings.pinnedTab === tab ? `Unpin ${tabLabel(tab)}` : `Pin ${tabLabel(tab)}`"
+                        data-lens-part="tab-pin"
+                        @click.stop="togglePinnedTab(tab)"
+                    >
+                        <svg
+                            class="w-3 h-3"
+                            viewBox="0 0 24 24"
+                            :fill="settings.pinnedTab === tab ? 'currentColor' : 'none'"
+                            stroke="currentColor"
+                            stroke-width="2"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                            aria-hidden="true"
+                        >
+                            <path d="M12 17v5" />
+                            <path d="M9 10.76V6h6v4.76l2.5 3.24H6.5L9 10.76z" />
+                            <path d="M8 3h8" />
+                        </svg>
+                    </span>
+                    <span
+                        v-if="tabCount(tab) !== null && tabCount(tab) !== 0"
+                        class="min-w-[1.0625rem] h-[1.0625rem] px-1 inline-flex items-center justify-center rounded-full font-mono text-[10px] leading-none font-medium tabular-nums"
+                        :class="
+                            activeTab === tab
+                                ? 'bg-(--lens-strong) text-base-100'
+                                : 'bg-(--lens-badge) text-(--lens-strong)'
+                        "
+                        data-lens-part="tab-count"
+                        >{{ tabCount(tab) }}</span
+                    >
+                    <span
+                        v-if="tab === 'queries' && queryStats.nPlusOne > 0"
+                        class="px-1.5 py-px rounded-[0.5625rem] bg-(--lens-warn) text-(--lens-warn-content) text-ld-xs font-semibold"
+                        title="Call sites running the same query with different bindings"
+                        data-lens-part="tab-warn"
+                        >{{ queryStats.nPlusOne }} N+1</span
+                    >
+                    <span
+                        v-if="tab === 'queries' && queryStats.failed > 0"
+                        class="px-1.5 py-px rounded-[0.5625rem] bg-error text-(--lens-warn-content) text-ld-xs font-semibold"
+                        title="Failed queries"
+                        data-lens-part="tab-warn"
+                        >{{ queryStats.failed }} failed</span
+                    >
+                    <span
+                        v-if="mutedTabs.has(tab)"
+                        class="text-(--lens-warn)"
+                        title="Paused"
+                        ><svg
+                            class="w-3 h-3"
+                            viewBox="0 0 24 24"
+                            fill="currentColor"
+                        >
+                            <rect
+                                x="6"
+                                y="5"
+                                width="4"
+                                height="14"
+                                rx="1"
+                            />
+                            <rect
+                                x="14"
+                                y="5"
+                                width="4"
+                                height="14"
+                                rx="1"
+                            /></svg
+                    ></span>
+                </button>
+                <button
+                    v-if="hiddenTabsWithData.length > 0"
+                    type="button"
+                    class="ml-1 self-center shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-ld-xs font-medium border border-line bg-(--lens-inset) text-muted hover:text-(--lens-strong) hover:border-(--lens-line-strong) cursor-pointer whitespace-nowrap"
+                    data-lens-part="hidden-tabs"
+                    :title="`Hidden tabs with data: ${hiddenTabsTooltip}`"
+                    aria-haspopup="menu"
+                    @click="openHiddenTabsMenu"
+                >
+                    +{{ hiddenTabsWithData.length }} hidden
+                </button>
+            </nav>
+
+            <div
+                class="shrink-0 flex items-center gap-1 px-1.5 border-l border-line text-muted text-xs"
+                data-lens-part="meta"
+            >
+                <RequestPicker
+                    ref="picker"
+                    class="hidden sm:block"
+                    :requests="shownRequests"
+                    :selected-id="selectedRequestId"
+                    :counts="tabCounts"
+                    :n-plus-one="nPlusOneRequests"
+                    :max-height="
+                        inTab
+                            ? 'calc(100vh - 48px)'
+                            : lowDrawer
+                              ? 'min(480px, 70vh)'
+                              : `calc(min(${drawerHeight}px, 85vh) - 48px)`
+                    "
+                    :upward="lowDrawer"
+                    :docked="wide && !lowDrawer"
+                    :panel-open="panelOpen"
+                    :unread="unread"
+                    :new-count="newSinceUnfollow"
+                    @select="selectRequest"
+                    @menu="openRequestMenu"
+                    @read-all="markRead([...unread])"
+                    @latest="goLatest"
+                    @toggle-panel="panelOpen = !panelOpen"
+                />
+                <span
+                    v-if="durationLabel"
+                    class="hidden lg:flex -ml-1 shrink-0 font-mono text-ld-xs tabular-nums"
+                    title="Request duration"
+                    >· {{ durationLabel }}</span
+                >
+                <BaselineControl
+                    class="hidden md:block"
+                    :can-save="selectedKey !== null && !!selectedRecord && loaded.has(selectedRecord.id)"
+                    :baseline="selectedBaseline"
+                    :is-baseline-run="selectedBaseline?.record_id === selectedRecord?.id"
+                    :comparison="comparison"
+                    :upward="lowDrawer"
+                    :route-key="selectedKey"
+                    :default-name="selectedRecord?.git?.branch || selectedRecord?.git?.commit || ''"
+                    @save="saveBaseline"
+                    @rename="(name) => selectedBaseline && renameBaseline(selectedBaseline.key, name)"
+                    @remove="selectedBaseline && removeBaseline(selectedBaseline.key)"
+                    @compare="selectTab('compare')"
+                />
+                <div class="flex items-center gap-0.5 shrink-0">
+                    <button
+                        v-if="configDiffCount > 0"
+                        type="button"
+                        class="h-6 px-2 mr-1 inline-flex items-center gap-1 rounded-md text-ld-xs font-medium bg-warning/15 text-warning border border-warning/30 hover:bg-warning/25 cursor-pointer"
+                        :disabled="configFixing"
+                        :title="`${configDiffTitle} — Click to update laradumps.yaml`"
+                        @click="syncConfig"
+                    >
+                        <span>{{ configFixing ? 'Fixing…' : `Fix yaml (${configDiffCount})` }}</span>
+                    </button>
+                    <span
+                        v-else-if="configFixed"
+                        class="px-2 mr-1 text-ld-xs font-medium text-success"
+                    >
+                        yaml updated
+                    </span>
+                    <button
+                        v-if="isRecordingTab(activeTab)"
+                        type="button"
+                        class="w-7 h-7 inline-flex items-center justify-center rounded-md hover:bg-(--lens-raised) cursor-pointer"
+                        :class="
+                            mutedTabs.has(activeTab) ? 'text-(--lens-warn)' : 'text-muted hover:text-(--lens-strong)'
+                        "
+                        :title="
+                            mutedTabs.has(activeTab)
+                                ? `Resume ${TAB_LABELS[activeTab]}: record them again from the next request`
+                                : `Pause ${TAB_LABELS[activeTab]}: the next requests record none, so they stop piling up`
+                        "
+                        :aria-label="`${mutedTabs.has(activeTab) ? 'Resume' : 'Pause'} ${TAB_LABELS[activeTab]}`"
+                        :aria-pressed="mutedTabs.has(activeTab)"
+                        @click="toggleMute(activeTab)"
+                    >
+                        <svg
+                            v-if="mutedTabs.has(activeTab)"
+                            class="w-[0.9375rem] h-[0.9375rem]"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2"
+                            aria-hidden="true"
+                        >
+                            <path d="M7 5l12 7-12 7z" />
+                        </svg>
+                        <svg
+                            v-else
+                            class="w-[0.9375rem] h-[0.9375rem]"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2"
+                            aria-hidden="true"
+                        >
+                            <path d="M9 5v14M15 5v14" />
+                        </svg>
+                    </button>
+                    <button
+                        v-if="lensPaused"
+                        type="button"
+                        class="w-7 h-7 inline-flex items-center justify-center rounded-md hover:bg-(--lens-raised) cursor-pointer"
+                        :class="
+                            lensPaused
+                                ? 'text-(--lens-warn) bg-(--lens-warn)/12'
+                                : 'text-muted hover:text-(--lens-strong)'
+                        "
+                        :title="
+                            lensPaused
+                                ? 'Lens is paused in this browser: your next requests record nothing. Click to resume'
+                                : 'Pause Lens in this browser: your next requests record nothing. Others on this app keep recording'
+                        "
+                        :aria-label="lensPaused ? 'Resume Lens in this browser' : 'Pause Lens in this browser'"
+                        :aria-pressed="lensPaused"
+                        data-lens-part="pause-all"
+                        @click="togglePause"
+                    >
+                        <svg
+                            class="w-[0.9375rem] h-[0.9375rem]"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2"
+                            aria-hidden="true"
+                        >
+                            <circle
+                                cx="12"
+                                cy="12"
+                                r="9"
+                            />
+                            <path
+                                v-if="lensPaused"
+                                d="M10 8.5l5 3.5-5 3.5z"
+                                fill="currentColor"
+                            />
+                            <path
+                                v-else
+                                d="M10 9v6M14 9v6"
+                            />
+                        </svg>
+                    </button>
+                    <button
+                        type="button"
+                        class="w-7 h-7 inline-flex items-center justify-center rounded-md hover:bg-(--lens-raised) hover:text-(--lens-strong) cursor-pointer"
+                        :class="activeTab === 'settings' ? 'text-(--lens-strong) bg-(--lens-raised)' : 'text-muted'"
+                        title="Settings"
+                        aria-label="Settings"
+                        :aria-pressed="activeTab === 'settings'"
+                        @click="selectTab(activeTab === 'settings' ? 'home' : 'settings')"
+                    >
+                        <svg
+                            class="w-[0.9375rem] h-[0.9375rem]"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                            aria-hidden="true"
+                        >
+                            <path
+                                d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"
+                            />
+                            <circle
+                                cx="12"
+                                cy="12"
+                                r="3"
+                            />
+                        </svg>
+                    </button>
+                    <button
+                        type="button"
+                        class="w-7 h-7 inline-flex items-center justify-center rounded-md text-muted hover:bg-(--lens-raised) hover:text-(--lens-strong) cursor-pointer"
+                        title="More"
+                        aria-label="More actions"
+                        aria-haspopup="menu"
+                        data-lens-part="more"
+                        @click="openMoreMenu"
+                    >
+                        <svg
+                            class="w-[0.9375rem] h-[0.9375rem]"
+                            viewBox="0 0 24 24"
+                            fill="currentColor"
+                            aria-hidden="true"
+                        >
+                            <circle
+                                cx="5"
+                                cy="12"
+                                r="1.6"
+                            />
+                            <circle
+                                cx="12"
+                                cy="12"
+                                r="1.6"
+                            />
+                            <circle
+                                cx="19"
+                                cy="12"
+                                r="1.6"
+                            />
+                        </svg>
+                    </button>
+                    <button
+                        v-if="!inTab"
+                        type="button"
+                        class="hidden sm:inline-flex w-7 h-7 items-center justify-center rounded-md text-muted hover:bg-(--lens-raised) hover:text-(--lens-strong) cursor-pointer"
+                        :title="
+                            !pinned
+                                ? 'Dock to the bottom: keep the page beside the panel'
+                                : barOnly
+                                  ? 'Open panel'
+                                  : 'Minimize to the bar (Esc)'
+                        "
+                        :aria-label="!pinned ? 'Dock to the bottom' : barOnly ? 'Open panel' : 'Minimize'"
+                        :aria-expanded="pinned ? !barOnly : undefined"
+                        @click="toggleBarCollapse"
+                    >
+                        <svg
+                            class="w-[0.9375rem] h-[0.9375rem]"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2"
+                            aria-hidden="true"
+                        >
+                            <path :d="barOnly ? 'M6 15l6-6 6 6' : 'M6 9l6 6 6-6'" />
+                        </svg>
+                    </button>
+                    <button
+                        v-if="!inTab"
+                        type="button"
+                        class="w-7 h-7 inline-flex items-center justify-center rounded-md text-muted hover:bg-(--lens-raised) hover:text-(--lens-strong) cursor-pointer"
+                        title="Close (Esc)"
+                        aria-label="Close"
+                        @click="emit('close')"
+                    >
+                        <svg
+                            class="w-[0.9375rem] h-[0.9375rem]"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2"
+                            aria-hidden="true"
+                        >
+                            <path d="M6 6l12 12M18 6L6 18" />
+                        </svg>
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <div
+            v-if="isExpired && !barOnly"
+            class="px-4 py-2 bg-error/20 border-b border-error/30 text-error text-xs flex items-center justify-between"
+        >
+            <span>This page's data expired. Reload the page to record new dumps.</span>
+            <button
+                type="button"
+                class="underline font-bold"
+                @click="reloadPage"
+            >
+                Reload
+            </button>
+        </div>
+        <div
+            v-else-if="pageLimit && !barOnly"
+            class="px-4 py-2 bg-(--lens-warn)/15 border-b border-(--lens-warn)/30 text-(--lens-warn) text-xs flex items-center justify-between"
+            data-lens-part="page-limit"
+        >
+            <span>Recording stopped for this page: size limit reached. Reload the page to start fresh.</span>
+            <button
+                type="button"
+                class="underline font-bold"
+                @click="reloadPage"
+            >
+                Reload
+            </button>
+        </div>
+        <div
+            v-else-if="pageFull && !barOnly"
+            class="px-4 py-2 bg-(--lens-warn)/15 border-b border-(--lens-warn)/30 text-(--lens-warn) text-xs flex items-center justify-between"
+            data-lens-part="page-full"
+        >
+            <span
+                >This page reached Lens's 2 MB limit: newer requests are not recorded. Reload the page to start
+                over.</span
+            >
+            <button
+                type="button"
+                class="underline font-bold"
+                @click="reloadPage"
+            >
+                Reload
+            </button>
+        </div>
+
+        <div
+            v-show="!barOnly"
+            class="flex-1 flex min-h-0 overflow-hidden relative"
+        >
+            <main
+                class="flex-1 min-h-0 min-w-0 flex flex-col bg-base-100 [container-type:size]"
+                @contextmenu="openBodyMenu"
+            >
+                <div
+                    v-if="lensPaused"
+                    class="shrink-0 flex items-center gap-2 px-3 py-1.5 text-xs bg-warning/10 text-warning border-b border-line"
+                >
+                    <span
+                        >Lens paused in this browser: your next requests record nothing. Others keep recording. What is
+                        here stays.</span
+                    >
+                    <button
+                        type="button"
+                        class="ml-auto font-semibold underline cursor-pointer"
+                        @click="togglePause"
+                    >
+                        Resume
+                    </button>
+                </div>
+                <div
+                    v-else-if="isRecordingTab(activeTab) && mutedTabs.has(activeTab)"
+                    class="shrink-0 flex items-center gap-2 px-3 py-1.5 text-xs bg-warning/10 text-warning border-b border-line"
+                >
+                    <span>{{ TAB_LABELS[activeTab] }} paused: new requests record none. What is here stays.</span>
+                    <button
+                        type="button"
+                        class="ml-auto font-semibold underline cursor-pointer"
+                        @click="toggleMute(activeTab)"
+                    >
+                        Resume
+                    </button>
+                </div>
+                <div
+                    v-if="tabOverflow > 0 && TAB_LABELS[activeTab]"
+                    class="shrink-0 px-3 py-1.5 text-xs bg-warning/10 text-warning border-b border-line"
+                    data-lens-part="tab-overflow"
+                >
+                    {{ tabOverflow }} more {{ TAB_LABELS[activeTab].toLowerCase() }} not recorded: Lens keeps
+                    {{ tabLimit }} per tab in a request. Raise <code class="font-mono">lens.max_entries</code> in
+                    laradumps.yaml to keep more.
+                </div>
+                <details
+                    v-if="selectedRecord?.kind === 'job' && DATA_TABS.includes(activeTab) && activeTab !== 'jobs'"
+                    :key="selectedRecord.id"
+                    class="group shrink-0 text-xs border-b border-line"
+                    data-lens-part="job-card"
+                >
+                    <summary class="flex items-center gap-2 px-4 py-2 cursor-pointer list-none hover:bg-base-content/4">
+                        <span
+                            class="w-1.5 h-1.5 shrink-0 rounded-full"
+                            :class="
+                                jobStatusClasses(
+                                    selectedJob?.status ?? (selectedRecord.status >= 500 ? 'Failed' : 'Processed')
+                                ).dot
+                            "
+                        ></span>
+                        <span
+                            class="shrink-0 lowercase text-ld-xs"
+                            data-lens-part="job-status"
+                            :class="
+                                jobStatusClasses(
+                                    selectedJob?.status ?? (selectedRecord.status >= 500 ? 'Failed' : 'Processed')
+                                ).text
+                            "
+                            >{{ selectedJob?.status ?? (selectedRecord.status >= 500 ? 'Failed' : 'Processed') }}</span
+                        >
+                        <span
+                            class="min-w-0 truncate font-mono text-base-content"
+                            :title="selectedRecord.path"
+                            >{{ selectedRecord.path }}</span
+                        >
+                        <span class="hidden sm:inline shrink-0 text-muted">
+                            · queued by
+                            <button
+                                v-if="selectedRecord.parent && requests.some((r) => r.id === selectedRecord!.parent)"
+                                type="button"
+                                class="font-mono text-base-content hover:text-primary hover:underline cursor-pointer"
+                                @click.stop.prevent="selectRequest(selectedRecord.parent)"
+                            >
+                                {{ requestLabel(requests, selectedRecord.parent) }}
+                            </button>
+                            <span v-else>an earlier request</span>
+                        </span>
+                        <span class="ml-auto shrink-0 text-muted tabular-nums">{{
+                            selectedJob ? jobDuration(selectedJob) : formatMs(selectedRecord.duration_ms)
+                        }}</span>
+                        <span
+                            class="shrink-0 text-muted transition-transform group-open:rotate-90"
+                            aria-hidden="true"
+                            >›</span
+                        >
+                    </summary>
+                    <!-- 40% of the panel at most, so a short drawer still shows the tab below. -->
+                    <div class="pr-3 pb-3 pl-6 space-y-2 max-h-[min(16rem,40cqh)] overflow-auto">
+                        <div
+                            v-if="selectedJob?.exception"
+                            class="font-mono text-error break-all"
+                        >
+                            {{ selectedJob.exception }}
+                        </div>
+                        <div
+                            v-if="selectedJob && hasDump(selectedJob.dump)"
+                            v-safe-html="selectedJob.dump"
+                        ></div>
+                        <p
+                            v-else-if="selectedJob && !selectedJob.exception"
+                            class="text-muted"
+                        >
+                            No payload recorded for this job.
+                        </p>
+                        <p
+                            v-else-if="!selectedJob"
+                            class="text-muted"
+                        >
+                            Waiting for the job record…
+                        </p>
+                    </div>
+                </details>
+                <div
+                    v-if="latestWithTab"
+                    class="shrink-0 flex items-center gap-2 px-4 py-1.5 text-xs text-muted border-b border-line"
+                >
+                    <span class="min-w-0 truncate">
+                        Nothing for {{ TAB_LABELS[activeTab] }} in this request. Latest with it:
+                        <span class="font-mono text-base-content">{{ latestWithTab.label }}</span>
+                        <span class="tabular-nums"> at {{ logTime(latestWithTab.at) }}</span>
+                    </span>
+                    <button
+                        type="button"
+                        class="ml-auto shrink-0 font-semibold text-primary cursor-pointer hover:underline"
+                        @click="selectRequest(latestWithTab.id)"
+                    >
+                        Show it →
+                    </button>
+                </div>
+                <div class="flex-1 min-h-0 overflow-auto">
+                    <div
+                        v-if="!ready && activeTab !== 'settings'"
+                        class="h-full flex items-center justify-center text-xs text-muted"
+                        data-lens-part="loading"
+                    >
+                        Loading…
+                    </div>
+                    <div
+                        v-else-if="emptyTab"
+                        class="h-full flex items-center justify-center px-4 py-2 text-muted"
+                        :class="lowDrawer ? 'flex-row gap-2 text-xs' : 'flex-col gap-2.5'"
+                        data-lens-part="empty"
+                    >
+                        <svg
+                            class="shrink-0"
+                            :class="lowDrawer ? 'w-4 h-4' : 'w-9 h-9'"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="1.5"
+                            aria-hidden="true"
+                        >
+                            <path d="M3 13l3-8h12l3 8v6H3z" />
+                            <path d="M3 13h5l1 2h6l1-2h5" />
+                        </svg>
+                        <span>Nothing in {{ tabLabel(activeTab) }} for this request</span>
+                    </div>
+                    <HomeTab
+                        v-else-if="activeTab === 'home'"
+                        :requests="requests"
+                        :stats="pageQueryStats"
+                        :query-times="pageQueryTimes"
+                        :dumps="pageDumpsCount"
+                        :livewire="livewireRows.length"
+                        :logs="logs"
+                        :mails="mails.length"
+                        :jobs="jobs"
+                        :hidden-tabs="[...hiddenTabs]"
+                        :lens-ms="selectedRecord?.lens_ms"
+                        :timeline="selectedRecord?.timeline"
+                        :waterfall-events="waterfallEvents"
+                        :timeline-query-ms="
+                            (selectedRecord?.summary?.query_ms ?? 0) + (selectedRecord?.summary?.overflow_query_ms ?? 0)
+                        "
+                        @open="openAllRequests"
+                        @select="drillIntoRequest"
+                    />
+
+                    <SettingsTab
+                        v-else-if="activeTab === 'settings'"
+                        :settings="settings"
+                        :theme-mode="themeMode"
+                        :resolved-theme="theme"
+                        @theme="setThemeMode"
+                        @brightness="setDarkBrightness"
+                        @warmth="setLightWarmth"
+                        @toggle-tab="toggleHiddenTab"
+                        @toggle-observer="toggleYamlObserver"
+                        :pinned="pinned"
+                        :observers="observers"
+                        :observer-busy="observerBusy"
+                        :observer-notice="observerNotice"
+                        :observer-error="observerError"
+                        @pin="pinned = !pinned"
+                        @tab-alert="settings = { ...settings, tabAlert: !settings.tabAlert }"
+                        @tab-icons="settings = { ...settings, tabIcons: !settings.tabIcons }"
+                    />
+
+                    <div
+                        v-else-if="activeTab === 'dumps'"
+                        class="flex flex-col shrink-0 rounded-sm text-base w-full min-h-full"
+                    >
+                        <div
+                            data-ld-part="toolbar"
+                            class="sticky top-0 z-80 shrink-0 flex items-center w-full h-10 pl-4 pr-2.5 gap-3 border-b border-base-content/[0.06] bg-base-200"
+                        >
+                            <span
+                                class="flex-1 text-ld-md font-semibold text-base-content/90 tabular-nums select-none"
+                            >
+                                {{ screenDumps.length }} {{ screenDumps.length === 1 ? 'dump' : 'dumps' }}
+                            </span>
+                        </div>
+                        <LensDumps :items="screenDumps" />
+                        <div
+                            v-if="screenDumps.length === 0 && payloadStore.payload.length > 0"
+                            class="flex flex-1 items-center justify-center w-full py-20"
+                        >
+                            <EmptyState screen="home" />
+                        </div>
+                    </div>
+
+                    <template v-else-if="activeTab === 'queries'">
+                        <div
+                            v-if="queriesSubTabs.length > 1"
+                            class="flex items-center gap-1 px-3.5 py-1.5 border-b border-line bg-base-200/40"
+                        >
+                            <button
+                                v-for="sub in queriesSubTabs"
+                                :key="sub.id"
+                                type="button"
+                                class="btn btn-xs"
+                                :class="activeQueriesSubTab === sub.id ? 'btn-primary' : 'btn-ghost'"
+                                @click="queriesSubTab = sub.id"
+                            >
+                                <span>{{ sub.label }}</span>
+                                <span
+                                    v-if="sub.count"
+                                    class="badge badge-xs badge-ghost ms-1 tabular-nums"
+                                    >{{ sub.count }}</span
+                                >
+                            </button>
+                        </div>
+                        <QueriesTab
+                            v-if="activeQueriesSubTab === 'sql'"
+                            :key="selectedRequestId ?? 'all'"
+                            :items="selectedQueries"
+                            :overflow="queryOverflow"
+                            :explain-url="explainUrl"
+                        >
+                            <section
+                                v-if="jobQueryGroups.length"
+                                class="border-t border-line text-xs font-sans"
+                                aria-label="Queries from jobs this request queued"
+                            >
+                                <p
+                                    class="sticky top-0 z-10 px-4 pt-2 pb-1 bg-base-100 text-ld-xs text-muted"
+                                    data-lens-part="section"
+                                >
+                                    Ran later in the queue worker, by jobs this request queued
+                                </p>
+                                <div
+                                    v-for="group in jobQueryGroups"
+                                    :key="group.job.id"
+                                    class="py-0.5"
+                                >
+                                    <button
+                                        type="button"
+                                        class="w-full flex items-center gap-2 px-4 py-1 text-left hover:bg-base-content/4 cursor-pointer"
+                                        :title="`Open the queries of ${group.job.path}`"
+                                        @click="selectRequest(group.job.id)"
+                                    >
+                                        <span
+                                            class="text-muted"
+                                            data-lens-part="job-mark"
+                                            >⚙</span
+                                        >
+                                        <span class="font-mono text-base-content truncate flex-1">{{
+                                            group.job.path.split('\\').pop()
+                                        }}</span>
+                                        <span class="text-muted tabular-nums"
+                                            >{{ group.queries.length }}
+                                            {{ group.queries.length === 1 ? 'query' : 'queries' }}</span
+                                        >
+                                        <span class="text-muted">›</span>
+                                    </button>
+                                    <div
+                                        v-for="q in group.queries"
+                                        :key="q.id"
+                                        class="flex gap-2 pl-9 pr-4 pb-1 font-mono text-muted"
+                                    >
+                                        <span class="truncate flex-1">{{ q.sql }}</span>
+                                        <span class="shrink-0 text-muted tabular-nums font-sans"
+                                            >{{ q.ms.toFixed(2) }}ms</span
+                                        >
+                                    </div>
+                                </div>
+                            </section>
+                        </QueriesTab>
+                        <CacheTab
+                            v-else-if="activeQueriesSubTab === 'cache'"
+                            :rows="shownCache"
+                        />
+                        <DynamicScreenTab
+                            v-else-if="activeDynamicScreen"
+                            :screen="activeDynamicScreen"
+                        />
+                    </template>
+
+                    <LivewireTab
+                        v-else-if="activeTab === 'livewire'"
+                        :rows="shownLivewire"
+                    />
+
+                    <CompareTab
+                        v-else-if="activeTab === 'compare' && comparison"
+                        :comparison="comparison"
+                        :copy="copyComparison"
+                        @save-run="saveBaseline"
+                        @remove-baseline="removeBaseline"
+                    />
+
+                    <CacheTab
+                        v-else-if="activeTab === 'cache'"
+                        :rows="shownCache"
+                    />
+
+                    <ArtisanTab
+                        v-else-if="activeTab === 'artisan'"
+                        :rows="shownArtisan"
+                    />
+
+                    <AuthFlagsTab
+                        v-else-if="activeTab === 'auth'"
+                        :auth="selectedRecord?.auth ?? null"
+                        :gates="shownGates"
+                        :flags="selectedRecord?.flags ?? []"
+                        :flags-url="lensUrl('/flags')"
+                    />
+
+                    <LogsTab
+                        v-else-if="activeTab === 'logs'"
+                        :logs="shownLogs"
+                        :requests="requests"
+                    />
+
+                    <JobsTab
+                        v-else-if="activeTab === 'jobs'"
+                        :jobs="shownJobs"
+                        :requests="requests"
+                        :selected-id="selectedRequestId"
+                        :counts="tabCounts"
+                        @open="openJobRecord"
+                    />
+
+                    <HttpTab
+                        v-else-if="activeTab === 'http'"
+                        :items="shownHttpPayloads"
+                    />
+
+                    <div
+                        v-else-if="activeTab === 'brain'"
+                        class="h-full overflow-auto"
+                    >
+                        <BrainView
+                            :items="shownBrains"
+                            hide-header
+                        />
+                    </div>
+
+                    <template v-else-if="activeTab === 'mail'">
+                        <div
+                            v-if="mailSubTabs.length > 1"
+                            class="flex items-center gap-1 px-3.5 py-1.5 border-b border-line bg-base-200/40"
+                        >
+                            <button
+                                v-for="sub in mailSubTabs"
+                                :key="sub.id"
+                                type="button"
+                                class="btn btn-xs"
+                                :class="activeMailSubTab === sub.id ? 'btn-primary' : 'btn-ghost'"
+                                @click="mailSubTab = sub.id"
+                            >
+                                <span>{{ sub.label }}</span>
+                                <span
+                                    v-if="sub.count"
+                                    class="badge badge-xs badge-ghost ms-1 tabular-nums"
+                                    >{{ sub.count }}</span
+                                >
+                            </button>
+                        </div>
+                        <div
+                            v-if="activeMailSubTab === 'emails'"
+                            class="h-full overflow-auto"
+                        >
+                            <MailView
+                                :items="shownMails"
+                                :in-screen-window="false"
+                                hide-header
+                            />
+                        </div>
+                        <DynamicScreenTab
+                            v-else-if="activeDynamicScreen"
+                            :screen="activeDynamicScreen"
+                        />
+                    </template>
+
+                    <template v-else-if="activeTab === 'inspect'">
+                        <div
+                            v-if="inspectSubTabs.length > 1"
+                            class="flex items-center gap-1 px-3.5 py-1.5 border-b border-line bg-base-200/40 overflow-x-auto"
+                        >
+                            <button
+                                v-for="sub in inspectSubTabs"
+                                :key="sub.id"
+                                type="button"
+                                class="btn btn-xs shrink-0"
+                                :class="activeInspectSubTab === sub.id ? 'btn-primary' : 'btn-ghost'"
+                                @click="inspectSubTab = sub.id"
+                            >
+                                <span>{{ sub.label }}</span>
+                                <span
+                                    v-if="sub.count"
+                                    class="badge badge-xs badge-ghost ms-1 tabular-nums"
+                                    >{{ sub.count }}</span
+                                >
+                            </button>
+                        </div>
+                        <AuthFlagsTab
+                            v-if="activeInspectSubTab === 'auth'"
+                            :auth="selectedRecord?.auth ?? null"
+                            :gates="shownGates"
+                            :flags="selectedRecord?.flags ?? []"
+                            :flags-url="lensUrl('/flags')"
+                        />
+                        <ArtisanTab
+                            v-else-if="activeInspectSubTab === 'artisan'"
+                            :rows="shownArtisan"
+                        />
+                        <div
+                            v-else-if="activeInspectSubTab === 'brain'"
+                            class="h-full overflow-auto"
+                        >
+                            <BrainView
+                                :items="shownBrains"
+                                hide-header
+                            />
+                        </div>
+                        <DynamicScreenTab
+                            v-else-if="activeDynamicScreen"
+                            :screen="activeDynamicScreen"
+                        />
+                    </template>
+
+                    <DynamicScreenTab
+                        v-else-if="activeDynamicScreen"
+                        :screen="activeDynamicScreen"
+                    />
+                    <div
+                        v-else-if="activeTab === settings.pinnedTab"
+                        class="h-full flex items-center justify-center px-4 text-xs text-muted"
+                        data-lens-part="pinned-empty"
+                    >
+                        Nothing for {{ tabLabel(activeTab) }} in this request.
+                    </div>
+                </div>
+            </main>
+
+            <aside
+                v-if="showPanel"
+                class="relative shrink-0 flex flex-col min-h-0 border-l border-line bg-base-100 text-ld-md"
+                :style="{ width: `${panelWidth}px` }"
+                data-lens-part="requests"
+                aria-label="Requests"
+            >
+                <div
+                    class="group absolute inset-y-0 -left-1.5 z-10 w-3 cursor-col-resize select-none"
+                    role="separator"
+                    aria-orientation="vertical"
+                    title="Drag to resize, double-click to reset"
+                    @mousedown="onMouseDownPanel"
+                    @dblclick="resetPanel"
+                >
+                    <div
+                        class="mx-auto h-full w-0.5 transition-colors group-hover:bg-base-content/20"
+                        :class="{ 'bg-base-content/20': resizingPanel }"
+                    ></div>
+                </div>
+                <RequestList
+                    mode="panel"
+                    :requests="shownRequests"
+                    :selected-id="selectedRequestId"
+                    :counts="tabCounts"
+                    :n-plus-one="nPlusOneRequests"
+                    :unread="unread"
+                    :new-count="newSinceUnfollow"
+                    @select="selectRequest"
+                    @menu="openRequestMenu"
+                    @read-all="markRead([...unread])"
+                    @latest="goLatest"
+                />
+            </aside>
+        </div>
+        <footer
+            v-if="inTab"
+            class="shrink-0 flex items-center justify-between gap-3 px-3 py-1.5 border-t border-line text-ld-xs text-muted"
+            data-lens-part="tab-footer"
+        >
+            <span
+                ><strong class="font-medium text-(--lens-strong)">LaraDumps</strong> · Built with ♥ by
+                <a
+                    href="https://github.com/luanfreitasdev"
+                    target="_blank"
+                    rel="noopener"
+                    class="text-(--lens-strong) hover:underline"
+                    >Luan Freitas</a
+                ></span
+            >
+            <a
+                href="https://laradumps.dev"
+                target="_blank"
+                rel="noopener"
+                class="text-(--lens-accent) hover:underline"
+                >laradumps.dev →</a
+            >
+        </footer>
+        <ContextMenu
+            v-if="menu"
+            :x="menu.x"
+            :y="menu.y"
+            :items="menu.items"
+            @close="menu = null"
+        />
+    </div>
+</template>

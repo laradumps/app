@@ -80,9 +80,10 @@ const createWindow = (): BrowserWindow => {
         skipTaskbar: true,
         fullscreenable: false,
         webPreferences: {
-            nodeIntegration: true,
-            contextIsolation: false,
-            preload: resolve(__dirname, 'global-ipc-renderer.cjs')
+            contextIsolation: true,
+            nodeIntegration: false,
+            sandbox: true,
+            preload: resolve(__dirname, 'preload.cjs')
         }
     });
 

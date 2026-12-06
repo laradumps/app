@@ -1,9 +1,46 @@
 import { AcceptConnection, Client, ConnectConfig, TcpConnectionDetails } from 'ssh2';
 import { readFileSync } from 'fs';
-import { ipcMain, Notification } from 'electron';
+import { app, dialog, ipcMain, Notification } from 'electron';
+import path from 'path';
 import net from 'net';
-import { Payload } from '@/types/Payload';
-import { ConnectionConfig } from '@/types/ssh.type';
+import { serverToken } from './settings';
+import { ConnectionConfig } from '../shared/types/ssh';
+import { fingerprint, hostId, hostKeyStatus, readKnownHosts, trustHost } from './ssh-host-keys';
+
+const knownHostsFile = () => path.join(app.getPath('userData'), 'ssh-known-hosts.json');
+
+const verifyHostKey = async (host: string, port: number, key: Buffer): Promise<boolean> => {
+    const id = hostId(host, port);
+    const print = fingerprint(key);
+    const known = readKnownHosts(knownHostsFile());
+    const status = hostKeyStatus(known, id, print);
+    if (status === 'trusted') return true;
+
+    const { response } =
+        status === 'new'
+            ? await dialog.showMessageBox({
+                  type: 'question',
+                  buttons: ['Trust and connect', 'Cancel'],
+                  defaultId: 0,
+                  cancelId: 1,
+                  title: 'LaraDumps',
+                  message: `Trust ${host}?`,
+                  detail: `This is the first connection to ${id}. Check that its host key matches before you trust it.\n\nKey fingerprint: ${print}`
+              })
+            : await dialog.showMessageBox({
+                  type: 'warning',
+                  buttons: ['Cancel', 'Trust the new key'],
+                  defaultId: 0,
+                  cancelId: 0,
+                  title: 'LaraDumps',
+                  message: `The host key of ${host} changed`,
+                  detail: `Someone may be intercepting this connection, or the server was reinstalled. Connect only if you expected this change.\n\nSaved key: ${known[id]}\nNew key: ${print}`
+              });
+
+    const trusted = status === 'new' ? response === 0 : response === 1;
+    if (trusted) trustHost(knownHostsFile(), id, print);
+    return trusted;
+};
 
 class SSHClient {
     private readonly config: ConnectConfig;
@@ -20,7 +57,10 @@ class SSHClient {
             password: '',
             privateKey: '',
             passphrase: '',
-            authHandler: undefined
+            authHandler: undefined,
+            hostVerifier: (key: Buffer, verify: (valid: boolean) => void) => {
+                verifyHostKey(connectionConfig.host, connectionConfig.port || 22, key).then(verify, () => verify(false));
+            }
         };
 
         this.name = connectionConfig.name;
@@ -90,31 +130,17 @@ class SSHClient {
                                         jsonStartIndex + expectedLength
                                     );
 
-                                    const payload: Payload = JSON.parse(jsonString);
+                                    // A v5 frame from the remote package: every item opens on this connection's screen.
+                                    const frame = JSON.parse(jsonString);
+                                    for (const item of Array.isArray(frame?.items) ? frame.items : []) {
+                                        if (item?.type === 'patch') continue;
+                                        item.ui = { ...item.ui, screen: this.name, ...(this.newWindow ? { window: true } : {}) };
+                                    }
 
-                                    const fullUrl = `http://${info.destIP}:${info.destPort}/api/dumps`;
-
-                                    await fetch(fullUrl, {
+                                    await fetch(`http://${info.destIP}:${info.destPort}/v5/ingest`, {
                                         method: 'POST',
-                                        headers: { 'Content-Type': 'application/json' },
-                                        body: JSON.stringify(payload)
-                                    });
-
-                                    const screenPayload = {
-                                        ...payload,
-                                        type: 'screen',
-                                        screen: {
-                                            screen_name: this.name,
-                                            new_window: this.newWindow,
-                                            raise_in: 0,
-                                            pinned: false,
-                                            visible: false
-                                        }
-                                    };
-                                    await fetch(fullUrl, {
-                                        method: 'POST',
-                                        headers: { 'Content-Type': 'application/json' },
-                                        body: JSON.stringify(screenPayload)
+                                        headers: { 'Content-Type': 'application/json', 'X-LaraDumps-Token': serverToken() },
+                                        body: JSON.stringify(frame)
                                     });
 
                                     buffer = buffer.substring(jsonStartIndex + expectedLength);
@@ -149,6 +175,9 @@ class SSHClient {
 }
 
 let sshClient: SSHClient | null = null;
+let tunnel: string | null = null;
+
+export const sshTunnel = (): string | null => tunnel;
 
 export const init = async () => {
     ipcMain.on('ssh:connect', connect);
@@ -184,6 +213,7 @@ export const listen = async (event: any, config: ConnectionConfig) => {
     try {
         await sshClient.connect();
         await sshClient.forwardIn(9191);
+        tunnel = config.name || config.host;
         event.reply('ssh:listen-response', {
             connected: true,
             id: config.id
@@ -201,6 +231,7 @@ export const listen = async (event: any, config: ConnectionConfig) => {
 };
 
 export const disconnect = async (event: any) => {
+    tunnel = null;
     if (sshClient) {
         sshClient.disconnect();
     }

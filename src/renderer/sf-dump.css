@@ -1,9 +1,9 @@
 .sf-dump {
-    @apply !leading-6 text-xs;
+    @apply leading-6! text-xs;
 }
 
 samp {
-    @apply !font-mono !text-xs;
+    @apply font-mono! text-xs!;
 }
 
 .sf-js-enabled pre.sf-dump .sf-dump-compact,
@@ -32,6 +32,45 @@ pre.sf-dump:after {
 pre.sf-dump span {
     display: inline-flex;
 }
+/* DumpTree (utils/dumpTree.ts): a hash holds its rows in a block div, so it must stay inline for the rows to go below. */
+pre.sf-dump span:has(> div) {
+    display: inline;
+}
+/* Layout: caret before the key, one guide line per level, a one-line preview while closed. */
+pre.sf-dump .ld-children {
+    margin-left: 0.35em;
+    padding-left: 0.9em;
+    border-left: 1px solid rgb(127 127 127 / 0.25);
+}
+pre.sf-dump .ld-caret-space,
+pre.sf-dump .sf-dump-toggle {
+    display: inline-block;
+    width: 1.2em;
+}
+pre.sf-dump .sf-dump-toggle {
+    opacity: 0.6;
+    cursor: pointer;
+}
+pre.sf-dump .sf-dump-toggle:hover {
+    opacity: 1;
+}
+/* A folded string wraps with its key, toggle at its end (inline-flex would push the whole string below). */
+pre.sf-dump .ld-children .sf-dump-str,
+pre.sf-dump .ld-children .sf-dump-str > * {
+    display: inline;
+}
+pre.sf-dump .ld-more {
+    display: block;
+    padding-left: 1.2em;
+    cursor: pointer;
+}
+pre.sf-dump .ld-more:hover {
+    opacity: 0.9;
+}
+pre.sf-dump .ld-preview {
+    opacity: 0.55;
+    white-space: pre;
+}
 pre.sf-dump a {
     text-decoration: none;
     cursor: pointer;
@@ -49,7 +88,6 @@ pre.sf-dump img {
 }
 pre.sf-dump .sf-dump-ellipsis {
     display: inline-block;
-    overflow: visible;
     text-overflow: ellipsis;
     max-width: 5em;
     white-space: nowrap;
@@ -159,7 +197,7 @@ pre.sf-dump .sf-dump-const {
 }
 
 pre.sf-dump .sf-dump-note {
-    @apply font-semibold text-primary !text-xs;
+    @apply font-semibold text-primary text-xs!;
 }
 pre.sf-dump .sf-dump-ref {
     @apply text-base-content/40;
@@ -203,4 +241,21 @@ pre.sf-dump .sf-dump-ellipsis-note {
 [data-theme] pre.sf-dump .sf-dump-str {
     @apply font-normal tracking-wide;
     color: color-mix(in oklab, var(--color-primary) 30%, var(--color-base-content));
+}
+
+/* Dump tree (utils/dumpTree.ts): same object handle under the mouse, and the text arrows of its search box. */
+pre.sf-dump .sf-dump-ref-hover {
+    background-color: #b729d9;
+    color: #fff !important;
+    border-radius: 2px;
+}
+pre.sf-dump .sf-dump-search-wrapper > a.sf-dump-search-input-next,
+pre.sf-dump .sf-dump-search-wrapper > a.sf-dump-search-input-previous {
+    font-size: 10px;
+    line-height: 19px;
+    padding: 0 5px;
+    cursor: pointer;
+}
+pre.sf-dump .sf-dump-str-toggle {
+    cursor: pointer;
 }

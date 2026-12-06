@@ -1,35 +1,21 @@
 <script setup lang="ts">
+import { isDumpTree, previewText } from '@ui/utils/dumpTree';
 import { nextTick, onMounted, onBeforeUnmount, ref } from 'vue';
 import { CheckIcon } from '@heroicons/vue/20/solid';
 import { Square2StackIcon } from '@heroicons/vue/24/outline';
-import { Payload } from '@/types/Payload';
-import DumpDump from '@/components/dumps/DumpDump.vue';
+import { Payload } from '@ui/types/Payload';
+import DumpDump from '@ui/dumps/DumpDump.vue';
 
 const items = ref<Payload[]>([]);
 const root = ref<HTMLElement | null>(null);
 const copiedKey = ref<string | null>(null);
 let copiedTimeout: ReturnType<typeof setTimeout> | null = null;
 
-const itemKey = (item: Payload, index: number) => `${item.sf_dump_id ?? index}-${index}`;
+const itemKey = (item: Payload, index: number) => `${item.id ?? index}-${index}`;
 
 const resolveCopyValue = (payload: Payload): string => {
-    const original = payload.dump?.original_content;
-    if (original !== undefined && original !== null && original !== '') {
-        return typeof original === 'string' ? original : JSON.stringify(original);
-    }
-
-    if (payload.dump?.variable_type === 'string' && payload.dump.dump != null) {
-        return String(payload.dump.dump);
-    }
-
-    if (payload.sf_dump_id) {
-        const el = document.getElementById(`dump-content-${payload.sf_dump_id}`);
-        if (el?.innerText) {
-            return el.innerText;
-        }
-    }
-
-    return String(payload.dump?.dump ?? '');
+    const dumped = payload.dump?.dump;
+    return isDumpTree(dumped) ? JSON.stringify(dumped.ld, null, 2) : previewText(dumped);
 };
 
 const copyValue = (payload: Payload, index: number) => {
@@ -46,23 +32,6 @@ const copyValue = (payload: Payload, index: number) => {
     });
 };
 
-const initSfDumps = () => {
-    items.value.forEach((item) => {
-        if (
-            item.dump?.dump &&
-            typeof item.dump.dump === 'string' &&
-            item.dump.variable_type !== 'string' &&
-            item.sf_dump_id
-        ) {
-            const el = document.getElementById(`sf-dump-${item.sf_dump_id}`);
-            if (el && !el.hasAttribute('has-dump-js')) {
-                el.setAttribute('has-dump-js', 'true');
-                window.Sfdump(`sf-dump-${item.sf_dump_id}`);
-            }
-        }
-    });
-};
-
 const reportHeight = () => {
     if (root.value) {
         window.ipcRenderer.send('notification:resize', root.value.scrollHeight);
@@ -73,7 +42,6 @@ const onItems = async (_event: any, payloads: Payload[]) => {
     items.value = payloads ?? [];
 
     await nextTick();
-    initSfDumps();
     reportHeight();
 };
 

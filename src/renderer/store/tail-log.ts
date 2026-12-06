@@ -1,3 +1,4 @@
+import { markRaw } from 'vue';
 import { defineStore } from 'pinia';
 import { Log } from '@/store/logs';
 
@@ -88,7 +89,7 @@ export const useTailLogStore = defineStore('tailLogStore', {
                           ? this.incoming
                           : this._bucketForNewEntry();
 
-                    bucket[entry.log_id] = entry;
+                    bucket[entry.log_id] = markRaw(entry);
 
                     if (bucket === this.incoming) {
                         trim(this.incoming, this.pageSize * MAX_BUFFERED_PAGES);

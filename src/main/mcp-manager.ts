@@ -101,6 +101,8 @@ export const startMcpServer = async () => {
     }
 };
 
+export const mcpRunning = (): boolean => mcpServerInstance !== null;
+
 export const stopMcpServer = async () => {
     if (mcpServerInstance) {
         sendLog('Stopping MCP Server...');

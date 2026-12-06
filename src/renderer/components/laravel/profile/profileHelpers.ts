@@ -112,5 +112,22 @@ export const httpMethodColor = (method: string): string => {
     }
 };
 
+// Same hues as httpMethodColor, text only: lists read lighter without a badge per row.
+export const httpMethodText = (method: string): string => {
+    switch (method) {
+        case 'GET':
+            return 'text-sky-400';
+        case 'POST':
+            return 'text-emerald-400';
+        case 'PUT':
+        case 'PATCH':
+            return 'text-amber-400';
+        case 'DELETE':
+            return 'text-red-400';
+        default:
+            return 'text-base-content/60';
+    }
+};
+
 // An entry/value counts as "slow" when at/above 5% of the request total (min 5ms).
 export const slowThresholdMs = (totalMs: number): number => Math.max(5, (totalMs ?? 0) * 0.05);

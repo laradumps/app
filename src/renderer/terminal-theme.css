@@ -1,0 +1,191 @@
+/* Warp-inspired Terminal Theme mode for LaraDumps 5.
+ * Scoped strictly to [data-ld-terminal] so non-terminal themes are untouched. */
+
+@keyframes ld-terminal-blink {
+    0%,
+    49% {
+        opacity: 1;
+    }
+    50%,
+    100% {
+        opacity: 0;
+    }
+}
+
+.ld-cursor-blink {
+    animation: ld-terminal-blink 1.05s steps(1, end) infinite;
+}
+
+[data-ld-terminal] {
+    --ld-font-ui: 'SF Mono', 'JetBrains Mono', 'Cascadia Mono', Menlo, Consolas, ui-monospace, monospace;
+    --ld-font-code: var(--ld-font-ui);
+    --ld-font-mono: var(--ld-font-ui);
+    --color-base-100: #0c0c0c;
+    --color-base-200: #0c0c0c;
+    --color-base-300: #161616;
+    --color-base-content: #e2e2e2;
+    --color-success: #4ec962;
+    --color-info: #56b6c2;
+    --color-warning: #e5c07b;
+    --color-error: #ef6b6b;
+    --color-primary: #5c9cf5;
+    font-family: var(--ld-font-ui);
+    background: #0c0c0c;
+    color: #e2e2e2;
+}
+
+[data-ld-terminal] * {
+    font-family: inherit;
+}
+
+[data-ld-terminal] ::selection {
+    background: #264f78;
+    color: #ffffff;
+}
+
+/* Top terminal title bar & tabs */
+[data-ld-terminal] .ld-terminal-titlebar {
+    background: #141414;
+    border-bottom: 1px solid #222222;
+}
+
+[data-ld-terminal] #ld-terminal-tabs [role='tablist'] {
+    gap: 0;
+    height: 100%;
+    align-items: stretch;
+}
+
+[data-ld-terminal] #ld-terminal-tabs .ld-tab {
+    height: 100%;
+    min-height: 2.5rem;
+    padding: 0 0.75rem;
+    border-radius: 0;
+    border-right: 1px solid #222222;
+    background: transparent;
+    color: #7d7d7d;
+    font-size: 11.5px;
+    transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+[data-ld-terminal] #ld-terminal-tabs .ld-tab:hover {
+    background: #191919;
+    color: #c9c9c9;
+}
+
+[data-ld-terminal] #ld-terminal-tabs .ld-tab.is-active,
+[data-ld-terminal] #ld-terminal-tabs .ld-tab[aria-selected='true'] {
+    background: #1d1d1d;
+    color: #efefef;
+    box-shadow: inset 0 -2px 0 #4ec962;
+}
+
+[data-ld-terminal] #ld-terminal-tabs .ld-tab [data-ld-part='tab-label'] {
+    text-transform: lowercase;
+}
+
+[data-ld-terminal] #ld-terminal-tabs .ld-tab[aria-selected='true'] [data-ld-part='tab-label']::before {
+    content: '❯ ';
+    color: #4ec962;
+}
+
+[data-ld-terminal] #ld-terminal-tabs .ld-tab [data-ld-part='tab-count'] {
+    font-size: 10px;
+    padding: 0 0.3rem;
+    border-radius: 0.25rem;
+    background: #262626;
+    color: #b5b5b5;
+}
+
+/* Warp-style terminal dump blocks */
+[data-ld-terminal] [data-ld-part='dump'] {
+    padding: 0.65rem 1rem 0.7rem 1rem;
+    border-bottom: 1px solid #181818;
+    border-radius: 0;
+    transition: background-color 0.1s ease;
+}
+
+[data-ld-terminal] [data-ld-part='dump']:hover {
+    background: #121212;
+}
+
+[data-ld-terminal] [data-ld-part='dump'][data-ld-selected='true'] {
+    background: #141414;
+    box-shadow: inset 2px 0 0 #4ec962;
+}
+
+/* Hide default colored dot in terminal mode */
+[data-ld-terminal] [data-ld-part='dump'] > span[aria-hidden='true']:first-child {
+    display: none;
+}
+
+/* Metadata header line */
+[data-ld-terminal] [data-ld-part='dump-meta'] {
+    font-size: 11.5px;
+    color: #777777;
+    gap: 0.5rem;
+}
+
+[data-ld-terminal] [data-ld-part='dump-meta']::before {
+    content: '❯';
+    flex-shrink: 0;
+    color: #4ec962;
+    font-weight: 700;
+}
+
+[data-ld-terminal] [data-ld-part='dump'][data-ld-tone='info'] [data-ld-part='dump-meta']::before {
+    color: #56b6c2;
+}
+
+[data-ld-terminal] [data-ld-part='dump'][data-ld-tone='warning'] [data-ld-part='dump-meta']::before {
+    color: #e5c07b;
+}
+
+[data-ld-terminal] [data-ld-part='dump'][data-ld-tone='error'] [data-ld-part='dump-meta']::before {
+    content: '✖';
+    color: #ef6b6b;
+}
+
+[data-ld-terminal] [data-ld-part='dump'][data-ld-tone='success'] [data-ld-part='dump-meta']::before {
+    content: '✔';
+    color: #4ec962;
+}
+
+[data-ld-terminal] [data-ld-part='dump-meta'] a {
+    color: #cccccc;
+    font-weight: 600;
+}
+
+[data-ld-terminal] [data-ld-part='dump-meta'] a:hover {
+    color: #5c9cf5;
+}
+
+/* Flat stdout dump body (no card box) */
+[data-ld-terminal] .ld-dump-card,
+[data-ld-terminal] [data-ld-part='dump']:hover .ld-dump-card {
+    padding: 0.25rem 0 0.1rem 1.15rem;
+    border-radius: 0;
+    background: transparent;
+    border: none;
+}
+
+/* Hover actions aligned cleanly to top-right */
+[data-ld-terminal] [data-ld-part='dump-actions'] {
+    top: 0.55rem;
+    right: 0.85rem;
+    background: #191919;
+    border: 1px solid #2a2a2a;
+    border-radius: 0.375rem;
+}
+
+/* Terminal-style sub-toolbars (Logs / Queries / Jobs) */
+[data-ld-terminal] main {
+    background: #0c0c0c;
+}
+
+[data-ld-terminal] [data-ld-part='terminal-suggestion-badge']::before {
+    content: '[';
+}
+
+[data-ld-terminal] [data-ld-part='terminal-suggestion-badge']::after {
+    content: ']';
+}

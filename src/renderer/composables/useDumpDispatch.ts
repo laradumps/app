@@ -1,41 +1,30 @@
 import { ref } from 'vue';
 import { nextTick } from 'vue';
 import type { IpcRendererEvent } from 'electron';
-import { usePayloadStore } from '@/store/payload';
+import { usePayloadStore } from '@ui/stores/payload';
 import { useScreenStore } from '@/store/screen';
-import { useSettingsStore } from '@/store/settings';
-import { useTimeStore } from '@/store/time';
-import { useJobStore } from '@/store/jobs';
-import { useMailStore } from '@/store/mail';
+import { useSettingsStore } from '@ui/stores/settings';
 import { useLogStore } from '@/store/logs';
-import { useBrainStore } from '@/store/brains';
-import { useLivewireStore } from '@/store/livewire';
 import { useProfileStore } from '@/store/profile';
-import { useQueriesPayloadStore } from '@/store/queries';
-import { useQueriesBlockedStore } from '@/store/queries-blocked';
-import { usePendingRequestsStore } from '@/store/pending-requests';
-import { useCurrentProject } from '@/store/current-project';
+import { useCurrentProject } from '@ui/stores/current-project';
 import { useSplitPanesStore } from '@/store/split-panes';
-import { useToastStore } from '@/store/toast';
+import { useToastStore } from '@ui/stores/toast';
 import {
     usePausePayloadStore,
-    usePauseJobsStore,
     usePauseLogsStore,
-    usePauseQueriesStore,
-    usePauseProfileStore,
-    usePauseLivewireStore
+    usePauseProfileStore
 } from '@/store/pauses';
-import { Payload } from '@/types/Payload';
-import { deepClone } from '@/utils/deep_clone';
+import { Payload } from '@ui/types/Payload';
+import { deepClone } from '@ui/utils/deep_clone';
+import { slimPayload } from '@ui/utils/slimPayload';
 import { checkApplicationPath, sendToScreenWindow, openNewScreenWindow } from '@/utils/ipc';
 import { ipc } from '@/ipc/client';
 import type { ScreenNavigation } from '@/composables/useScreenNavigation';
+import { FIELD_TYPES } from '../../shared/dumpTypes';
 
 type IpcHandler = (event: IpcRendererEvent, ...args: any[]) => void;
 
-type BatchArgs = { type?: string; contents?: { content: Payload }[] };
-
-const NON_SCROLLING_SCREENS = ['jobs', 'mail', 'logs', 'queries', 'tail_logs'];
+const NON_SCROLLING_SCREENS = ['logs'];
 
 const EDGE_PX = 80;
 
@@ -58,25 +47,14 @@ export function useDumpDispatch(nav: ScreenNavigation) {
     const payloadStore = usePayloadStore();
     const screenStore = useScreenStore();
     const settingsStore = useSettingsStore();
-    const timeStore = useTimeStore();
-    const jobStore = useJobStore();
-    const mailStore = useMailStore();
     const logStore = useLogStore();
-    const brainStore = useBrainStore();
-    const livewireStore = useLivewireStore();
     const profileStore = useProfileStore();
-    const queriesStore = useQueriesPayloadStore();
-    const blockedStore = useQueriesBlockedStore();
-    const pendingRequestsStore = usePendingRequestsStore();
     const currentProjectStore = useCurrentProject();
     const splitPanesStore = useSplitPanesStore();
     const toastStore = useToastStore();
     const pausePayloadStore = usePausePayloadStore();
-    const pauseJobsStore = usePauseJobsStore();
     const pauseLogsStore = usePauseLogsStore();
-    const pauseQueries = usePauseQueriesStore();
     const pauseProfileStore = usePauseProfileStore();
-    const pauseLivewireStore = usePauseLivewireStore();
 
     const applicationPath = ref('');
 
@@ -104,6 +82,7 @@ export function useDumpDispatch(nav: ScreenNavigation) {
             content.show_badge_count = true;
         }
 
+        slimPayload(content);
         content.color = content.color || 'gray';
         content.projectInfo = currentProjectStore.projectInfo;
 
@@ -116,16 +95,10 @@ export function useDumpDispatch(nav: ScreenNavigation) {
         if (targetScreen) {
             const newWindow = content.to_screen.new_window;
 
-            if (newWindow || screenStore.hasDetachedWindow(targetScreen)) {
-                const serializablePayload = deepClone(
-                    payloadStore.payload.filter((payload: Payload) => payload.to_screen?.screen_name === targetScreen)
-                );
-
-                if (newWindow) {
-                    openNewScreenWindow(screenStore, targetScreen, { payload: serializablePayload });
-                } else {
-                    sendToScreenWindow(targetScreen, { payload: serializablePayload });
-                }
+            if (newWindow) {
+                openNewScreenWindow(screenStore, targetScreen, { payload: deepClone(payloadStore.get(targetScreen)) });
+            } else if (screenStore.hasDetachedWindow(targetScreen)) {
+                sendToScreenWindow(targetScreen, { append: deepClone([content]), limit });
             }
         }
 
@@ -154,14 +127,14 @@ export function useDumpDispatch(nav: ScreenNavigation) {
         }
     };
 
-    // One shape for the store-backed screen channels (jobs/logs/brain/profiler):
+    // One shape for the store-backed screen channels (logs/profiler):
     // pause-guard, apply to the store, then fan the fresh snapshot out to any
     // detached window.
     const makeScreenHandler = (opts: {
         paused: () => boolean;
         apply: (content: Payload) => void;
         snapshot: () => any;
-        key: 'jobs' | 'logs' | 'brains' | 'profiles';
+        key: 'logs' | 'profiles';
     }): IpcHandler => {
         return (_e, { content }: { content: Payload }) => {
             if (opts.paused() || nav.recentlyClosed(content.to_screen?.screen_name)) return;
@@ -188,34 +161,11 @@ export function useDumpDispatch(nav: ScreenNavigation) {
     const handleDump: IpcHandler = (_e, { content }: { content: Payload }) => dispatch(content);
     const handleXdebug: IpcHandler = (_e, { content }: { content: Payload }) => dispatch(content);
 
-    const handleLivewire: IpcHandler = (_e, { content }: { content: Payload }) => {
-        const isFocus = Array.isArray(content.livewire?.focus);
-        if (!isFocus && (pausePayloadStore.is_paused || pauseLivewireStore.is_paused)) return;
-        if (nav.recentlyClosed(content.to_screen?.screen_name)) return;
-        checkApplicationPath(content, applicationPath);
-        livewireStore.add(content);
-        if (content.to_screen) nav.addScreen(content.to_screen);
-    };
-
-    const handleJobs = makeScreenHandler({
-        paused: () => pausePayloadStore.is_paused || pauseJobsStore.is_paused,
-        apply: (content) => jobStore.addOrUpdateJob(content),
-        snapshot: () => jobStore.jobs,
-        key: 'jobs'
-    });
-
     const handleLogApplication = makeScreenHandler({
         paused: () => pausePayloadStore.is_paused || pauseLogsStore.is_paused,
         apply: (content) => logStore.add(content),
         snapshot: () => logStore.logs,
         key: 'logs'
-    });
-
-    const handleBrain = makeScreenHandler({
-        paused: () => pausePayloadStore.is_paused,
-        apply: (content) => brainStore.addOrUpdateBrain(content),
-        snapshot: () => brainStore.brains,
-        key: 'brains'
     });
 
     const handleProfile = makeScreenHandler({
@@ -227,12 +177,6 @@ export function useDumpDispatch(nav: ScreenNavigation) {
         snapshot: () => profileStore.profiles,
         key: 'profiles'
     });
-
-    const handleMail: IpcHandler = (_e, { content }: { content: Payload }) => {
-        if (pausePayloadStore.is_paused) return;
-        checkApplicationPath(content, applicationPath);
-        mailStore.addOrUpdateMail(content.mail, content.ide_handle, content.context, content.related_job);
-    };
 
     const handleLabel: IpcHandler = (_e, { content }: { content: Payload }) => {
         if (pausePayloadStore.is_paused) return;
@@ -274,48 +218,6 @@ export function useDumpDispatch(nav: ScreenNavigation) {
         payloadStore.updateValidatePayload(content);
     };
 
-    let lastPayloadTimeout: ReturnType<typeof setTimeout> | null = null;
-    let lastPayloadReceivedTime = 0;
-
-    const handleDumpBatches: IpcHandler = (_e, args: BatchArgs) => {
-        if (pausePayloadStore.is_paused || pauseQueries.is_paused || nav.recentlyClosed('queries')) return;
-        if (args.type !== 'batch' || !args.contents) return;
-
-        lastPayloadReceivedTime = Date.now();
-
-        if (lastPayloadTimeout) {
-            clearTimeout(lastPayloadTimeout);
-            lastPayloadTimeout = null;
-        }
-
-        args.contents.forEach(({ content }) => {
-            const requestId = content.request_id;
-            const sqlQuery = content.queries.query?.sql;
-
-            pendingRequestsStore.add(requestId, 'queries', sqlQuery);
-            const storedQuery = pendingRequestsStore.get(requestId, 'queries');
-
-            if (blockedStore.blocked.includes(storedQuery)) {
-                console.log(`all sql queries are blocked for request id ${requestId}`);
-                return;
-            }
-
-            content.queries && timeStore.increment(content.request_id, content.id, content.queries);
-            checkApplicationPath(content, applicationPath);
-            queriesStore.add(content);
-            nav.addScreen({ ...content.to_screen, screen_name: 'queries' });
-        });
-
-        lastPayloadTimeout = setTimeout(() => {
-            if (Date.now() - lastPayloadReceivedTime >= 200) {
-                const lastPayload: Payload = queriesStore.payload[queriesStore.payload.length - 1];
-                if (lastPayload) {
-                    timeStore.selected = lastPayload.request_id;
-                }
-            }
-        }, 200);
-    };
-
     const handleTimeTrack: IpcHandler = (_e, { content }: { content: Payload }) => {
         if (pausePayloadStore.is_paused) return;
 
@@ -334,17 +236,18 @@ export function useDumpDispatch(nav: ScreenNavigation) {
     // Channel → handler map, consumed both to register and to tear down, so the
     // two directions can never drift apart.
     const DUMP_HANDLERS: Record<string, IpcHandler> = {
-        livewire: handleLivewire,
-        jobs: handleJobs,
+        ...Object.fromEntries(FIELD_TYPES.map((type) => [type, passthroughHandler])),
         html: passthroughHandler,
         mailable: passthroughHandler,
-        table_v2: passthroughHandler,
         table: passthroughHandler,
-        'http-client': passthroughHandler,
         model: passthroughHandler,
         json: passthroughHandler,
         query: passthroughHandler,
-        mail: handleMail,
+        jobs: passthroughHandler,
+        mail: passthroughHandler,
+        queries: passthroughHandler,
+        brain: passthroughHandler,
+        http: passthroughHandler,
         label: handleLabel,
         context: handleContext,
         log_application: handleLogApplication,
@@ -352,10 +255,8 @@ export function useDumpDispatch(nav: ScreenNavigation) {
         screen: handleScreen,
         json_validate: handleJsonValidate,
         validate: handleValidate,
-        'dump.batches': handleDumpBatches,
         dump_group: handleDump,
         time_track: handleTimeTrack,
-        brain: handleBrain,
         profiler: handleProfile,
         'tail-log:entries': nav.handleTailEntries,
         'tail-log:reset': nav.handleTailReset,
@@ -371,10 +272,7 @@ export function useDumpDispatch(nav: ScreenNavigation) {
         handleXdebug,
         DUMP_HANDLERS,
         // kept for direct wiring / testing
-        handleLivewire,
-        handleJobs,
         handleLogApplication,
-        handleBrain,
         handleProfile
     };
 }

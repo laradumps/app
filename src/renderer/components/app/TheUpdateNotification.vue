@@ -2,8 +2,8 @@
 import { ref, computed, onMounted, onUnmounted } from 'vue';
 import { ArrowDownTrayIcon } from '@heroicons/vue/24/solid';
 import { ChevronDownIcon } from '@heroicons/vue/24/outline';
-import { useSettingsStore } from '@/store/settings';
-import { UpdateInfo } from 'electron-updater';
+import { useSettingsStore } from '@ui/stores/settings';
+import type { UpdateInfo } from 'electron-updater';
 import { DownloadInfo } from '@/types/Updater';
 import { escapeHtml, isHtmlContent, sanitizeReleaseNotesHtml } from '@/utils/sanitizeReleaseNotesHtml';
 
@@ -14,7 +14,7 @@ const showReleaseNotes = ref(false);
 const show = computed(() => settingsStore.updateAvailable);
 const downloading = computed(() => settingsStore.updateDownloading);
 const progress = computed(() => settingsStore.updateProgress);
-const isAutoInstallMode = computed(() => settingsStore.settings.check_for_updates === 'auto_install');
+const isAutoInstallMode = computed(() => settingsStore.settings.check_for_updates !== 'manual_download');
 
 const rawReleaseNotes = computed(() => {
     const notes = updateInfo.value.releaseNotes;
@@ -97,7 +97,6 @@ const onUpdateAvailable = (_: any, info: UpdateInfo) => {
     showReleaseNotes.value = false;
 
     if (isAutoInstallMode.value) {
-        console.log('[Renderer] Auto-downloading update in background (auto_install mode)...');
         settingsStore.setUpdateDownloading(true);
         downloadAndInstall();
 

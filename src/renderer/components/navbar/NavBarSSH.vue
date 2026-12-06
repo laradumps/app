@@ -7,18 +7,16 @@ import MenuRow from '@/components/navbar/MenuRow.vue';
 import MenuSubpanel from '@/components/navbar/MenuSubpanel.vue';
 
 import { useSSHStore } from '@/store/ssh';
+import { storeToRefs } from 'pinia';
 import { Ref } from 'vue';
-import { ConnectionConfig } from '@/types/ssh.type';
+import { ConnectionConfig } from '../../../shared/types/ssh';
 import { onUnmounted } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { PlusIcon } from '@heroicons/vue/24/outline';
-import Divider from '@/components/common/Divider.vue';
 import { ArrowUpTrayIcon } from '@heroicons/vue/20/solid';
 import { useConfirm } from '@/composables/useConfirm';
 
-const i18n = useI18n();
 const confirmAction = useConfirm();
-const connected = ref(false);
 const sshStore = useSSHStore();
 const form: Ref<ConnectionConfig> = ref({
     id: Date.now(),
@@ -35,17 +33,26 @@ const form: Ref<ConnectionConfig> = ref({
 });
 const editId = ref<number | null>(null);
 const emit = defineEmits(['connected']);
-const listenId = ref<number | null>();
+const { listenId, connected } = storeToRefs(sshStore);
 const view = inject<Ref<string>>('menuView', ref('root'));
 
 const listening = computed(() => sshStore.connections.find((c: ConnectionConfig) => c.id === listenId.value)?.name);
 
+const onMenuSsh = (event: Event) => {
+    const { action, id } = (event as CustomEvent<{ action: string; id?: number }>).detail;
+    if (action === 'add') addConnection();
+    else if (action === 'edit' && id) editConnection(id);
+    else if (action === 'listen' && id) listen(id, listenId.value !== id);
+};
+
 onMounted(() => {
+    window.addEventListener('ld-ssh', onMenuSsh);
     window.ipcRenderer.on('ssh:connect-response', connectResponse);
     window.ipcRenderer.on('ssh:listen-response', listenResponse);
 });
 
 onUnmounted(() => {
+    window.removeEventListener('ld-ssh', onMenuSsh);
     window.ipcRenderer.removeAllListeners('ssh:connect-response');
     window.ipcRenderer.removeAllListeners('ssh:listen-response');
     window.ipcRenderer.removeAllListeners('choose-file-response');
@@ -69,6 +76,7 @@ const connectResponse = (event: any, response: any) => {
         sshStore.addConnection(response.config);
         ssh_modal.close();
         emit('connected');
+        if (!listenId.value) listen(response.config.id, true);
     }
 
     if (response.data.state === 'edit' && response.connected) {
@@ -78,10 +86,10 @@ const connectResponse = (event: any, response: any) => {
     }
 };
 
-const listen = (id: number, event: any) => {
+const listen = (id: number, checked: boolean) => {
     connected.value = false;
     window.ipcRenderer.send('ssh:disconnect');
-    listenId.value = event.target.checked ? id : null;
+    listenId.value = checked ? id : null;
     if (listenId.value) {
         sshStore.setConnecting(true);
         let conn = sshStore.getConnection(id);
@@ -98,6 +106,7 @@ const listen = (id: number, event: any) => {
 
 const listenResponse = (event: any, response: { connected: boolean }) => {
     sshStore.setConnecting(false);
+    if (!response.connected) sshFailed();
 
     connected.value = response.connected;
 
@@ -154,6 +163,8 @@ const editConnection = (id: number) => {
     editId.value = id;
     ssh_modal.showModal();
 };
+
+const closeModal = () => ssh_modal.close();
 
 const chooseFile = () => {
     window.ipcRenderer.send('choose-file');
@@ -227,7 +238,7 @@ window.ipcRenderer.on('choose-file-response', (_, filePath) => {
                 class="toggle toggle-xs toggle-accent shrink-0"
                 :aria-label="connection.name"
                 :checked="connection.id === listenId"
-                @change="listen(connection.id, $event)"
+                @change="listen(connection.id, ($event.target as HTMLInputElement).checked)"
             />
         </div>
 
@@ -240,166 +251,163 @@ window.ipcRenderer.on('choose-file-response', (_, filePath) => {
         </MenuRow>
     </MenuSubpanel>
 
-    <dialog
-        id="ssh_modal"
-        data-keep-open
-        class="modal"
-    >
-        <div class="modal-box">
-            <h3 class="text-lg font-bold">
-                {{ editId ? $t('ssh.edit_connection') : $t('ssh.add_connection') }}
-            </h3>
-            <div class="py-4">
-                <form
-                    class="mx-auto space-y-3 text-left text-sm"
-                    @submit.prevent="connect"
-                >
-                    <div class="grid grid-cols-3 items-center">
-                        <div>{{ $t('ssh.name') }}</div>
+    <Teleport to="body">
+        <dialog
+            id="ssh_modal"
+            data-keep-open
+            class="modal"
+        >
+            <form
+                class="modal-box max-w-md space-y-4 text-sm"
+                @submit.prevent="connect"
+            >
+                <h3 class="font-semibold text-base">
+                    {{ editId ? $t('ssh.edit_connection') : $t('ssh.add_connection') }}
+                </h3>
+
+                <label class="block space-y-1">
+                    <span class="text-xs text-base-content/70">{{ $t('ssh.name') }}</span>
+                    <input
+                        type="text"
+                        v-model="form.name"
+                        placeholder="production-server"
+                        class="input input-sm w-full"
+                    />
+                </label>
+
+                <div class="grid grid-cols-[1fr_6rem] gap-2">
+                    <label class="block space-y-1">
+                        <span class="text-xs text-base-content/70">{{ $t('ssh.host') }}</span>
                         <input
                             type="text"
-                            id="name"
-                            v-model="form.name"
-                            placeholder="production-server"
-                            class="input input-base w-full col-span-2"
-                        />
-                    </div>
-                    <Divider />
-                    <div class="grid grid-cols-3 items-center">
-                        <div>{{ $t('ssh.host') }}</div>
-                        <input
-                            type="text"
-                            id="host"
                             v-model="form.host"
                             placeholder="1.2.3.4"
-                            class="input input-bordered input-base w-full col-span-2"
+                            class="input input-sm w-full font-mono"
                         />
-                    </div>
-                    <Divider />
-                    <div class="grid grid-cols-3 items-center">
-                        <div>{{ $t('ssh.port') }}</div>
+                    </label>
+                    <label class="block space-y-1">
+                        <span class="text-xs text-base-content/70">{{ $t('ssh.port') }}</span>
                         <input
                             type="number"
-                            id="port"
                             v-model="form.port"
-                            class="input input-bordered input-base w-full col-span-2"
+                            class="input input-sm w-full font-mono"
                         />
-                    </div>
-                    <Divider />
-                    <div class="grid grid-cols-3 items-center">
-                        <div>{{ $t('ssh.auth_type') }}</div>
-                        <select
-                            id="auth-type"
-                            v-model="form.auth_type"
-                            :placeholder="$t('ssh.auth_type')"
-                            class="grow select select-bordered select-base w-full col-span-2"
+                    </label>
+                </div>
+
+                <label class="block space-y-1">
+                    <span class="text-xs text-base-content/70">{{ $t('ssh.username') }}</span>
+                    <input
+                        type="text"
+                        v-model="form.username"
+                        placeholder="forge"
+                        class="input input-sm w-full font-mono"
+                    />
+                </label>
+
+                <label class="block space-y-1">
+                    <span class="text-xs text-base-content/70">{{ $t('ssh.auth_type') }}</span>
+                    <select
+                        v-model="form.auth_type"
+                        class="select select-sm w-full"
+                    >
+                        <option value="key">Private Key (Recommended)</option>
+                        <option value="password">Password</option>
+                    </select>
+                </label>
+
+                <label
+                    v-if="form.auth_type === 'password'"
+                    class="block space-y-1"
+                >
+                    <span class="text-xs text-base-content/70">{{ $t('ssh.password') }}</span>
+                    <input
+                        type="password"
+                        v-model="form.password"
+                        class="input input-sm w-full"
+                    />
+                </label>
+
+                <template v-else>
+                    <div class="space-y-1">
+                        <label
+                            for="ssh-key"
+                            class="text-xs text-base-content/70"
+                            >{{ $t('ssh.private_key') }}</label
                         >
-                            <option value="key">Private Key (Recommended)</option>
-                            <option value="password">Password</option>
-                        </select>
-                    </div>
-                    <Divider />
-                    <div class="grid grid-cols-3 items-center">
-                        <div>{{ $t('ssh.username') }}</div>
-                        <input
-                            type="text"
-                            id="username"
-                            v-model="form.username"
-                            class="input input-bordered input-base w-full col-span-2"
-                        />
-                    </div>
-                    <Divider />
-                    <div
-                        v-if="form.auth_type === 'password'"
-                        class="grid grid-cols-3 items-center"
-                    >
-                        <div>{{ $t('ssh.password') }}</div>
-                        <input
-                            type="password"
-                            id="password"
-                            v-model="form.password"
-                            class="input input-bordered input-base w-full col-span-2"
-                        />
-                    </div>
-                    <div
-                        v-if="form.auth_type === 'key'"
-                        class="grid grid-cols-3 items-center"
-                    >
-                        <div>{{ $t('ssh.private_key') }}</div>
-                        <div class="join col-span-2">
-                            <div class="w-full">
-                                <label class="input join-item input-bordered input-base">
-                                    <input
-                                        type="text"
-                                        id="key"
-                                        v-model="form.private_key"
-                                        placeholder="/Users/username/.ssh/id_rsa"
-                                        class="w-full placeholder:opacity-70"
-                                    />
-                                </label>
-                            </div>
+                        <div class="join w-full">
+                            <input
+                                id="ssh-key"
+                                type="text"
+                                v-model="form.private_key"
+                                placeholder="~/.ssh/id_rsa"
+                                class="input input-sm join-item flex-1 font-mono"
+                            />
                             <button
                                 type="button"
+                                :aria-label="$t('ssh.private_key')"
+                                class="btn btn-sm join-item"
                                 @click="chooseFile"
-                                class="btn btn-neutral join-item"
                             >
-                                <span class="text-xs">
-                                    <ArrowUpTrayIcon class="w-4" />
-                                </span>
+                                <ArrowUpTrayIcon class="size-4" />
                             </button>
                         </div>
                     </div>
-                    <Divider v-if="form.auth_type === 'key'" />
-                    <div
-                        v-if="form.auth_type === 'key'"
-                        class="grid grid-cols-3 items-center"
-                    >
-                        <div>Passphrase</div>
+                    <label class="block space-y-1">
+                        <span class="text-xs text-base-content/70">Passphrase</span>
                         <input
                             type="password"
-                            id="passphrase"
                             v-model="form.passphrase"
                             :disabled="form.private_key === ''"
-                            class="input input-bordered input-base w-full col-span-2"
+                            class="input input-sm w-full"
                         />
-                    </div>
-                    <Divider />
-                    <div class="grid grid-cols-3 items-center">
-                        <label>Show in new window</label>
-                        <input
-                            type="checkbox"
-                            v-model="form.new_window"
-                            class="toggle toggle-primary col-span-2"
+                    </label>
+                </template>
+
+                <label class="flex items-center justify-between gap-3 pt-1">
+                    <span>Show in new window</span>
+                    <input
+                        type="checkbox"
+                        v-model="form.new_window"
+                        class="toggle toggle-sm toggle-primary"
+                    />
+                </label>
+
+                <div class="modal-action">
+                    <button
+                        v-if="editId"
+                        type="button"
+                        class="btn btn-sm btn-ghost text-error mr-auto"
+                        @click="removeEditing"
+                    >
+                        {{ $t('remove') }}
+                    </button>
+                    <button
+                        type="button"
+                        class="btn btn-sm btn-ghost"
+                        @click="closeModal"
+                    >
+                        {{ $t('installer.cancel') }}
+                    </button>
+                    <button
+                        type="submit"
+                        class="btn btn-sm btn-primary min-w-20"
+                        :disabled="sshStore.connecting"
+                    >
+                        <ArrowPathIcon
+                            v-if="sshStore.connecting"
+                            class="size-4 animate-spin"
                         />
-                    </div>
-                    <Divider />
-                    <div class="flex items-center justify-end gap-3">
-                        <button
-                            v-if="editId"
-                            type="button"
-                            class="btn btn-ghost text-error mt-6 mr-auto"
-                            @click="removeEditing"
-                        >
-                            {{ $t('remove') }}
-                        </button>
-                        <div class="modal-action">
-                            <form method="dialog">
-                                <button class="btn">Close</button>
-                            </form>
-                        </div>
-                        <button
-                            class="btn btn-primary mt-6 w-[100px] text-xs"
-                            @click="connect"
-                        >
-                            <ArrowPathIcon
-                                v-if="sshStore.connecting"
-                                class="w-4 animate-spin"
-                            />
-                            <span v-else>{{ $t('ssh.connect') }}</span>
-                        </button>
-                    </div>
-                </form>
-            </div>
-        </div>
-    </dialog>
+                        <span v-else>{{ $t('ssh.connect') }}</span>
+                    </button>
+                </div>
+            </form>
+            <form
+                method="dialog"
+                class="modal-backdrop"
+            >
+                <button>{{ $t('installer.cancel') }}</button>
+            </form>
+        </dialog>
+    </Teleport>
 </template>
