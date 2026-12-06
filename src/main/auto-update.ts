@@ -2,9 +2,17 @@ import { autoUpdater, UpdateInfo } from 'electron-updater';
 import { BrowserWindow, ipcMain, app, shell } from 'electron';
 import { download } from 'electron-dl';
 import fs from 'fs';
+import { getSettings } from './settings';
+import { channelForBeta, selectDmgFile } from './update-channel';
 
 let globalUpdateInfo: UpdateInfo;
 let mainWindow: BrowserWindow;
+
+export const applyUpdateChannel = (beta: boolean): void => {
+    const config = channelForBeta(beta);
+    autoUpdater.allowPrerelease = config.allowPrerelease;
+    autoUpdater.channel = config.channel;
+};
 
 export const init = async (window: BrowserWindow) => {
     mainWindow = window;
@@ -15,6 +23,7 @@ export const init = async (window: BrowserWindow) => {
 
     autoUpdater.autoDownload = false;
     autoUpdater.autoInstallOnAppQuit = false;
+    applyUpdateChannel(Boolean(getSettings().beta_channel));
 
     autoUpdater.on('checking-for-update', () => {
         console.log('[AutoUpdater] Checking for updates...');
@@ -28,6 +37,7 @@ export const init = async (window: BrowserWindow) => {
 
     autoUpdater.on('update-not-available', () => {
         console.log('[AutoUpdater] No updates available');
+        window.webContents.send('autoUpdater:update-not-available');
     });
 
     autoUpdater.on('error', (err) => {
@@ -43,6 +53,18 @@ export const init = async (window: BrowserWindow) => {
     autoUpdater.on('update-downloaded', async (info: UpdateInfo): Promise<void> => {
         console.log('[AutoUpdater] Update downloaded');
         window.webContents.send('autoUpdater:update-downloaded', info);
+    });
+
+    ipcMain.on('main:check-for-updates', async (_event, payload?: { beta?: boolean }): Promise<void> => {
+        if (typeof payload?.beta === 'boolean') {
+            applyUpdateChannel(payload.beta);
+        }
+        try {
+            await autoUpdater.checkForUpdates();
+        } catch (err) {
+            const message = err instanceof Error ? err.message : String(err);
+            mainWindow.webContents.send('autoUpdater:error', message);
+        }
     });
 
     ipcMain.on('main:download-update', async (): Promise<void> => {
@@ -61,7 +83,7 @@ export const init = async (window: BrowserWindow) => {
         if (process.platform === 'darwin') {
             const downloadPath = app.getPath('downloads');
             const files = globalUpdateInfo.files;
-            const dmgFile = files.find((file) => file.url.includes('.dmg'));
+            const dmgFile = selectDmgFile(files, process.arch);
 
             if (dmgFile) {
                 const dmgPath = `${downloadPath}/${dmgFile.url}`;
@@ -83,7 +105,7 @@ const downloadUpdateMacOS = async (): Promise<void> => {
     const tag = (globalUpdateInfo as any).tag;
     const files = globalUpdateInfo.files || [];
 
-    const dmgFile = files.find((file) => file.url.includes('.dmg'));
+    const dmgFile = selectDmgFile(files, process.arch);
     if (!dmgFile) {
         console.error('[AutoUpdater] No DMG file found');
         mainWindow.webContents.send('autoUpdater:error', 'No DMG file found');

@@ -16,6 +16,7 @@ export interface Settings {
     theme: string;
     language: string;
     check_for_updates: string;
+    beta_channel: boolean;
     auto_launch: string;
     scroll_direction: 'top' | 'bottom';
     ide_handler: string;
