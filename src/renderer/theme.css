@@ -1281,7 +1281,7 @@ html[data-fluent] .ld-page-nav [aria-current='page']::before {
     background-color: var(--ld-accent, var(--color-primary));
 }
 
-html:is([data-mac-native], [data-fluent]) [data-ld-part='window']:is([data-theme='dim'], [data-theme='dark']) {
+html:is([data-mac-native], [data-fluent]) [data-ld-part='window'][data-theme='dark'] {
     --color-base-100: #161615;
     --color-base-200: #111110;
     --color-base-300: #222220;
