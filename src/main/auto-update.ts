@@ -4,7 +4,12 @@ import { download } from 'electron-dl';
 import fs from 'fs';
 import path from 'path';
 import { getSettings } from './settings';
-import { selectDmgFile, updateChannelConfig, type UpdateChannelConfig } from '../shared/update-channel';
+import {
+    selectDmgFile,
+    shouldUseDmgForMacUpdate,
+    updateChannelConfig,
+    type UpdateChannelConfig
+} from '../shared/update-channel';
 
 const updateDir = (): string => path.join(app.getPath('temp'), 'laradumps-update');
 const UPDATE_CHECK_INTERVAL_MS = 4 * 60 * 60 * 1000;
@@ -40,10 +45,6 @@ export const init = async (window: BrowserWindow) => {
 
     if (initialized) return;
     initialized = true;
-
-    if (process.platform === 'darwin') {
-        process.env.ELECTRON_BUILDER_ALLOW_UNRESOLVED_DEPENDENCIES = 'true';
-    }
 
     autoUpdater.autoDownload = false;
     autoUpdater.autoInstallOnAppQuit = true;
@@ -124,7 +125,7 @@ export const init = async (window: BrowserWindow) => {
     ipcMain.on('main:download-update', async (): Promise<void> => {
         console.log('[AutoUpdater] User requested download');
 
-        if (process.platform === 'darwin') {
+        if (process.platform === 'darwin' && shouldUseDmgForMacUpdate(globalUpdateInfo?.version)) {
             await downloadUpdateMacOS();
         } else if (process.platform === 'linux' && !process.env.APPIMAGE) {
             await shell.openExternal('https://github.com/laradumps/app/releases/latest');
@@ -143,7 +144,7 @@ export const init = async (window: BrowserWindow) => {
     ipcMain.on('main:install-update', async (): Promise<void> => {
         console.log('[AutoUpdater] User requested install');
 
-        if (process.platform === 'darwin') {
+        if (process.platform === 'darwin' && shouldUseDmgForMacUpdate(globalUpdateInfo?.version)) {
             const downloadPath = updateDir();
             const files = globalUpdateInfo.files || [];
             const dmgFile = selectDmgFile(files, process.arch);
@@ -197,7 +198,8 @@ const downloadUpdateMacOS = async (): Promise<void> => {
             }
         });
     } catch (error) {
-        console.error('[AutoUpdater] Download error:', error);
-        mainWindow.webContents.send('autoUpdater:error', error.message);
+        const message = error instanceof Error ? error.message : String(error);
+        console.error('[AutoUpdater] Download error:', message);
+        mainWindow.webContents.send('autoUpdater:error', message);
     }
 };

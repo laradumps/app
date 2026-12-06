@@ -119,10 +119,12 @@
             "sq"
         ],
         "extraResources": [
-            "build/*"
+            "build/*",
+            "!build/entitlements*.plist"
         ],
         "extraFiles": [
-            "build/**/*"
+            "build/**/*",
+            "!build/entitlements*.plist"
         ],
         "publish": {
             "provider": "github",
@@ -193,7 +195,16 @@
             "packageCategory": "Development"
         },
         "mac": {
-            "darkModeSupport": true
+            "category": "public.app-category.developer-tools",
+            "darkModeSupport": true,
+            "hardenedRuntime": true,
+            "gatekeeperAssess": false,
+            "entitlements": "build/entitlements.mac.plist",
+            "entitlementsInherit": "build/entitlements.mac.plist",
+            "target": [
+                "dmg",
+                "zip"
+            ]
         },
         "dmg": {
             "title": "${productName} ${version}",
