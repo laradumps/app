@@ -3,7 +3,7 @@ import { computed, ref } from 'vue';
 import type { Payload } from '@ui/types/Payload';
 import type { IdeHandle } from '@ui/types/IdeHandle';
 import { generateLink } from '@ui/utils/ideHandler';
-import { suggestRelation } from '../query-stats';
+import { slowQueryMs, suggestRelation } from '../query-stats';
 
 const props = defineProps<{
     items: Payload[];
@@ -41,7 +41,8 @@ const formatTime = (ms: number | null) => {
     if (ms >= 1000) return `${(ms / 1000).toFixed(2)}s`;
     return `${ms.toFixed(2)}ms`;
 };
-const timeColor = (ms: number | null) => (ms === null ? 'text-muted' : ms > 50 ? 'text-error' : ms > 5 ? 'text-(--lens-warn)' : 'text-muted');
+const isSlow = (ms: number | null) => ms !== null && ms >= slowQueryMs.value;
+const timeColor = (ms: number | null) => (ms === null ? 'text-muted' : isSlow(ms) ? 'text-error' : ms > 5 ? 'text-(--lens-warn)' : 'text-muted');
 
 const relative = (file: string, handle?: IdeHandle) => {
     for (const root of [handle?.workdir, handle?.project_path]) {
@@ -61,9 +62,13 @@ const explainOf = (nodes: unknown) => {
 
 const rows = computed(() => {
     const shapes = new Map<string, { sqls: Set<string>; runs: number }>();
+    const identical = new Map<string, number>();
+    const identicalKey = (item: Payload) =>
+        `${item.request_id ?? ''}\0${item.queries.query.connectionName ?? ''}\0${item.queries.query.sql ?? ''}`;
     const shapeKey = (item: Payload) =>
         `${item.queries.query.connectionName ?? ''}\0${item.queries.query.pattern}\0${item.ide_handle?.real_path ?? ''}:${item.ide_handle?.line ?? ''}`;
     for (const item of props.items) {
+        identical.set(identicalKey(item), (identical.get(identicalKey(item)) ?? 0) + 1);
         if (!item.queries.query.pattern) continue;
         const shape = shapes.get(shapeKey(item)) ?? { sqls: new Set<string>(), runs: 0 };
         shape.sqls.add(item.queries.query.sql);
@@ -90,6 +95,8 @@ const rows = computed(() => {
             file: handle?.class_name && handle.class_name !== 'empty' ? `${handle.class_name}:${handle.line}` : '',
             nPlusOne: shape && shape.sqls.size > 1 ? shape.runs : 0,
             nPlusOneHint: shape && shape.sqls.size > 1 ? suggestRelation(String(q.query.sql ?? '')) : null,
+            duplicate: (identical.get(identicalKey(item)) ?? 0) > 1 ? (identical.get(identicalKey(item)) ?? 0) : 0,
+            slow: isSlow(ms),
             trace: (q.trace?.length ? q.trace : handle?.real_path ? [{ file: handle.real_path, line: Number(handle.line) }] : []).map((frame) => ({
                 label: `${relative(frame.file, handle)}:${frame.line}`,
                 href: handle ? generateLink({ ...handle, real_path: frame.file, line: String(frame.line) }) : undefined
@@ -270,6 +277,18 @@ const copyAll = () => copy(shown.value.map((r) => `${r.sql};`).join('\n\n'), 'al
                             class="px-1.5 py-px rounded bg-(--lens-selected) text-warning font-mono font-medium text-ld-2xs uppercase"
                             title="Same query with different bindings, run from the same line"
                             >N+1 ×{{ q.nPlusOne }} same shape</span
+                        >
+                        <span
+                            v-if="q.duplicate"
+                            class="px-1.5 py-px rounded bg-(--lens-selected) text-warning font-mono font-medium text-ld-2xs uppercase"
+                            title="The exact same query, bindings included, ran more than once"
+                            >duplicate ×{{ q.duplicate }}</span
+                        >
+                        <span
+                            v-if="q.slow"
+                            class="px-1.5 py-px rounded bg-(--lens-selected) text-error font-mono font-medium text-ld-2xs uppercase"
+                            :title="`Slower than lens.slow_query_ms (${slowQueryMs} ms)`"
+                            >slow</span
                         >
                         <span
                             v-if="q.nPlusOneHint"

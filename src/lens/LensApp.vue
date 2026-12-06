@@ -9,7 +9,7 @@ export const notifyLivewire = (entry: LivewireEntry) => onLivewire(entry);
 </script>
 
 <script setup lang="ts">
-import { ref, computed, nextTick, onMounted, onUnmounted, provide, watch, watchEffect } from 'vue';
+import { ref, reactive, computed, nextTick, onMounted, onUnmounted, provide, watch, watchEffect } from 'vue';
 import type { RequestRecord } from './request-tree';
 import RequestPicker from './RequestPicker.vue';
 import { setSlowQueryMs } from './query-stats';
@@ -902,9 +902,14 @@ const jobQueryGroups = computed(() => {
         }))
         .filter((g) => g.queries.length);
 });
-const pageQueryStats = computed(() => queryStatsOf(queriesStore.payload));
+const onPage = <T extends { request_id: string }>(items: T[]) =>
+    backendIds.size ? items.filter((i) => !backendIds.has(i.request_id)) : items;
+const pageRequests = computed(() => requests.value.filter((r) => !backendIds.has(r.id)));
+const pageLogs = computed(() => onPage(logs.value));
+const pageJobs = computed(() => onPage(jobs.value));
+const pageQueryStats = computed(() => queryStatsOf(onPage(queriesStore.payload)));
 const pageQueryTimes = computed(() =>
-    queriesStore.payload
+    onPage(queriesStore.payload)
         .filter((q) => q.queries && !q.queries.transaction)
         .map((q) => ({
             ms: Number(q.queries?.query?.time) || 0,
@@ -913,7 +918,9 @@ const pageQueryTimes = computed(() =>
             requestId: q.request_id ?? ''
         }))
 );
-const pageDumpsCount = computed(() => payloadStore.payload.filter((item: Payload) => item.type !== 'screen').length);
+const pageDumpsCount = computed(
+    () => onPage(payloadStore.payload).filter((item: Payload) => item.type !== 'screen').length
+);
 const openAllRequests = (tab: (typeof TABS)[number]) => {
     selectRequest(null);
     openTab(tab);
@@ -968,7 +975,7 @@ const livewireCount = computed(() => new Set(shownLivewire.value.map((r) => r.co
 const DATA_TABS: string[] = ['dumps', 'queries', 'livewire', 'logs', 'jobs', 'mail', 'brain', 'http'];
 const NAV_KINDS = ['page', 'redirect', 'inertia'];
 // Jobs finish in the queue worker on their own time; only what the browser did moves the selection.
-const backendIds = new Set<string>();
+const backendIds = reactive(new Set<string>());
 const newestRequestId = () => {
     const list = shownRequests.value.filter((r) => r.kind !== 'job' && !backendIds.has(r.id));
     const tab = activeTab.value;
@@ -2216,14 +2223,14 @@ onUnmounted(() => {
                     </div>
                     <HomeTab
                         v-else-if="activeTab === 'home'"
-                        :requests="requests"
+                        :requests="pageRequests"
                         :stats="pageQueryStats"
                         :query-times="pageQueryTimes"
                         :dumps="pageDumpsCount"
                         :livewire="livewireRows.length"
-                        :logs="logs"
-                        :mails="mails.length"
-                        :jobs="jobs"
+                        :logs="pageLogs"
+                        :mails="onPage(mails).length"
+                        :jobs="pageJobs"
                         :hidden-tabs="[...hiddenTabs]"
                         :lens-ms="selectedRecord?.lens_ms"
                         :timeline="selectedRecord?.timeline"

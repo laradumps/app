@@ -1,4 +1,4 @@
-import { LENS_SVG } from './icon';
+import { LENS_SVG, LENS_SVG_FULL } from './icon';
 import { isolateLensHost } from './dom-isolation';
 import { LIVEWIRE_EVENT, openChannel, TAB_LOCK, type TabMessage } from './tab-link';
 /**
@@ -199,6 +199,11 @@ declare global {
         .lens-pill-btn:hover { background: var(--hover); }
         .lens-pill-btn:focus-visible { outline: 1px solid var(--muted); outline-offset: -1px; }
         .lens-brand { display: flex; width: 28px; height: 28px; flex-shrink: 0; }
+        .lens-pill-btn.lens-pill-icon { width: 36px; min-width: 36px; padding: 0; overflow: hidden; }
+        .lens-pill-icon .lens-brand { width: 100%; height: 100%; }
+        .lens-pill-icon:hover .lens-brand { filter: brightness(1.3); }
+        :host([data-theme=light]) .lens-pill-icon .lens-brand { width: 28px; height: 28px; }
+        :host([data-theme=light]) .lens-pill-icon:hover .lens-brand { filter: none; }
         .lens-stat-item { display: inline-flex; align-items: center; gap: 3px; }
         .lens-muted { color: var(--muted); }
         .lens-dot { position: absolute; top: 5px; right: 5px; width: 6px; height: 6px; border-radius: 999px; background: var(--warn); box-shadow: 0 0 0 1.5px var(--bg); pointer-events: none; }
@@ -414,8 +419,8 @@ declare global {
         ].filter(Boolean).join(', ');
 
         pillContainer.innerHTML = `
-            <button type="button" class="lens-pill-btn" aria-label="${sentence}" title="${sentence}${issues ? ` (${issues})` : ''} · Double-click to hide">
-                <span class="lens-brand">${LENS_SVG}</span>
+            <button type="button" class="lens-pill-btn lens-pill-icon" aria-label="${sentence}" title="${sentence}${issues ? ` (${issues})` : ''} · Double-click to hide">
+                <span class="lens-brand">${LENS_SVG_FULL}</span>
                 ${dot}
             </button>
         `;
