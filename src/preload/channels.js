@@ -28,6 +28,7 @@ export const SEND = [
     'main:set-traffic-lights-position',
     'main:set-title-bar-overlay',
     'main:set-background-material',
+    'main:set-app-icon',
     'main:update-zoom-level',
     'mcp:check-status',
     'mcp:restart',

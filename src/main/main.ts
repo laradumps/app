@@ -24,6 +24,7 @@ import { autoUpdater } from 'electron-updater';
 import { selectProjectDirectory } from './project-setup';
 import { windowsChrome, windowsMaterial } from './window/chrome';
 import { windowsTaskbar } from './window/windows-taskbar';
+import { appIconPath, applyAppIcon } from './window/app-icon';
 
 import path, { join, resolve } from 'path';
 import fs from 'fs';
@@ -202,12 +203,8 @@ function createWindow(): BrowserWindow {
             preload: resolve(__dirname, 'preload.cjs')
         },
         show: false,
-        icon: path.join(__dirname, 'icon.png')
+        icon: appIconPath(settings.getSettings().app_icon)
     };
-
-    if (process.platform === 'linux' && !isDev) {
-        browserWindowOptions.icon = resolve(__dirname, 'icon.png');
-    }
 
     windowsChrome(browserWindowOptions);
 
@@ -532,6 +529,7 @@ app.whenReady().then(async (): Promise<void> => {
     if (lastCrash) void showCrash(lastCrash, 'LaraDumps restarted after an error');
     taskbar = windowsTaskbar(() => (mainWindow && !mainWindow.isDestroyed() ? mainWindow : undefined));
     mainWindow = createWindow();
+    if (isMac && settings.getSettings().app_icon !== 'classic') applyAppIcon(settings.getSettings().app_icon);
     bindHttpWindow(() => (mainWindow && !mainWindow.isDestroyed() ? mainWindow : null));
 
     await xdebug.init(mainWindow);

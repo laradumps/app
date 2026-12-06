@@ -14,6 +14,7 @@ export const DEFAULT_SETTINGS: Settings = {
     dump_order: 'normal',
     screen_layout: 'horizontal',
     show_screen_icons: false,
+    app_icon: 'classic',
     shortcuts: {
         always_on_top: {
             originalValue: appPlatform === 'darwin' ? '⌥⇧T' : 'Ctrl+Shift+T',

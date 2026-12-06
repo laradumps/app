@@ -1,4 +1,4 @@
-import { MARK_SVG } from './icon';
+import { LENS_SVG } from './icon';
 import { isolateLensHost } from './dom-isolation';
 import { LIVEWIRE_EVENT, openChannel, TAB_LOCK, type TabMessage } from './tab-link';
 /**
@@ -198,7 +198,7 @@ declare global {
         }
         .lens-pill-btn:hover { background: var(--hover); }
         .lens-pill-btn:focus-visible { outline: 1px solid var(--muted); outline-offset: -1px; }
-        .lens-brand { display: flex; width: 16px; height: 16px; flex-shrink: 0; }
+        .lens-brand { display: flex; width: 28px; height: 28px; flex-shrink: 0; }
         .lens-stat-item { display: inline-flex; align-items: center; gap: 3px; }
         .lens-muted { color: var(--muted); }
         .lens-dot { position: absolute; top: 5px; right: 5px; width: 6px; height: 6px; border-radius: 999px; background: var(--warn); box-shadow: 0 0 0 1.5px var(--bg); pointer-events: none; }
@@ -216,7 +216,7 @@ declare global {
         :host([data-theme=light]) .lens-placeholder { background: #fff; box-shadow: 0 -16px 40px -20px rgb(0 0 0 / .1); }
         :host([data-skin=terminal]) .lens-placeholder { background: #0c0c0c; border-top-color: #4ec962; }
         .lens-placeholder-bar { display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px; border-bottom: 1px solid var(--line); color: var(--muted); font-size: 12px; }
-        .lens-placeholder-bar .lens-brand { width: 16px; height: 16px; }
+        .lens-placeholder-bar .lens-brand { width: 28px; height: 28px; }
     `;
 
     shadow.appendChild(style);
@@ -382,7 +382,7 @@ declare global {
         if (s.paused) {
             pillContainer.innerHTML = `
                 <button type="button" class="lens-pill-btn" title="Lens is paused: this browser records nothing. Click to resume" aria-label="LaraDumps paused. Resume recording">
-                    <span class="lens-brand">${MARK_SVG}</span>
+                    <span class="lens-brand">${LENS_SVG}</span>
                     <span class="lens-muted">paused</span>
                     <span class="lens-stat-item">▶</span>
                 </button>
@@ -415,7 +415,7 @@ declare global {
 
         pillContainer.innerHTML = `
             <button type="button" class="lens-pill-btn" aria-label="${sentence}" title="${sentence}${issues ? ` (${issues})` : ''} · Double-click to hide">
-                <span class="lens-brand">${MARK_SVG}</span>
+                <span class="lens-brand">${LENS_SVG}</span>
                 ${dot}
             </button>
         `;
@@ -591,7 +591,7 @@ declare global {
         const box = document.createElement('div');
         box.className = 'lens-placeholder';
         box.style.height = height;
-        box.innerHTML = `<div class="lens-placeholder-bar"><span class="lens-brand">${MARK_SVG}</span><span>Loading Lens…</span></div>`;
+        box.innerHTML = `<div class="lens-placeholder-bar"><span class="lens-brand">${LENS_SVG}</span><span>Loading Lens…</span></div>`;
         shadow.appendChild(box);
         if (saved.pinned) whenBody((body) => (body.style.paddingBottom = height));
         const pill = pillContainer.querySelector('.lens-pill-btn') as HTMLElement | null;

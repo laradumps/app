@@ -119,6 +119,8 @@ export default {
         screen_layout: 'Screen Layout',
         use_theme_layout: "Use the theme's layout",
         show_screen_icons: 'Display Icons',
+        app_icon: 'App icon',
+        app_icon_hint: 'Shown in the Dock or taskbar while LaraDumps is open.',
         dump_order: 'Dump Order',
         show_context: 'Show context (Laravel)',
         laravel_docs: 'Laravel Docs',

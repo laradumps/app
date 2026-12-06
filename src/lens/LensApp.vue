@@ -46,7 +46,7 @@ import {
     type ThemeMode
 } from './settings';
 import { queryStatsOf } from './query-stats';
-import { MARK_SVG } from './icon';
+import { LENS_SVG } from './icon';
 import EmptyState from '@ui/components/EmptyState.vue';
 import { useLiveApply } from '@ui/live-apply';
 import { usePayloadStore } from '@ui/stores/payload';
@@ -1606,8 +1606,8 @@ onUnmounted(() => {
                 @click="emit('close')"
             >
                 <span
-                    class="flex w-4 h-4 shrink-0"
-                    v-html="MARK_SVG"
+                    class="flex w-7 h-7 shrink-0"
+                    v-html="LENS_SVG"
                 ></span>
             </button>
 

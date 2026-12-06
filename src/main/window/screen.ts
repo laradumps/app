@@ -3,6 +3,7 @@ import { join, resolve } from 'path';
 import { format } from 'url';
 import * as settings from '../settings';
 import { windowsChrome, windowsMaterial } from './chrome';
+import { appIconPath } from './app-icon';
 
 const isDev = process.env.NODE_ENV === 'development';
 const isMac: boolean = process.platform === 'darwin';
@@ -29,9 +30,7 @@ const createScreenWindow = (mainEvent: BrowserWindow, screen: String) => {
         }
     };
 
-    if ((process.platform === 'linux' && !isDev) || isDev) {
-        screenWindowOptions.icon = resolve(__dirname, 'icon.png');
-    }
+    screenWindowOptions.icon = appIconPath(settings.getSettings().app_icon);
 
     windowsChrome(screenWindowOptions);
 

@@ -1,4 +1,4 @@
-import { LOGO_SVG } from './icon.ts';
+import { LENS_FAVICON } from './icon.ts';
 
 export type Unseen = { requests: number; dumps: number; errors: number };
 
@@ -16,7 +16,7 @@ export const alertTitle = (unseen: Unseen, blink: boolean): string => {
 const favicon = (dot: string | null) =>
     'data:image/svg+xml,' +
     encodeURIComponent(
-        `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">${LOGO_SVG}` +
+        `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">${LENS_FAVICON}` +
             (dot ? `<circle cx="800" cy="224" r="210" fill="${dot}" stroke="#fff" stroke-width="40"/>` : '') +
             '</svg>'
     );

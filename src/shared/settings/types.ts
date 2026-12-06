@@ -1,4 +1,5 @@
 import type { InstalledTheme } from '../theme';
+import type { AppIcon } from './app-icon';
 
 export interface Shortcut {
     label: string;
@@ -27,6 +28,7 @@ export interface Settings {
     dump_order: 'normal' | 'reversed';
     screen_layout: 'horizontal' | 'vertical';
     show_screen_icons: boolean;
+    app_icon: AppIcon;
     window_width: number;
     window_height: number;
     /** macOS: last window position, restored at launch. */

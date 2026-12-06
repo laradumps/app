@@ -6,6 +6,10 @@ import { useSettingsSave } from '@/composables/useSettingsSave';
 import SettingsRow from '../SettingsRow.vue';
 import SelectInput from '@/components/common/SelectInput.vue';
 import { appPlatform } from '../../../../shared/platform';
+import classicIcon from '../../../../img/app-icons/classic.png';
+import carbonIcon from '../../../../img/app-icons/carbon.png';
+import callIcon from '../../../../img/app-icons/call.png';
+import consoleIcon from '../../../../img/app-icons/console.png';
 
 const settingsStore = useSettingsStore();
 const { save } = useSettingsSave();
@@ -15,6 +19,18 @@ const layoutOptions = computed(() => [
     { value: 'horizontal', label: t('settings.layout_top'), side: false },
     { value: 'vertical', label: t('settings.layout_side'), side: true }
 ]);
+
+const appIcons = [
+    { value: 'classic', label: 'Classic', src: classicIcon },
+    { value: 'carbon', label: 'Carbon', src: carbonIcon },
+    { value: 'call', label: 'ds()', src: callIcon },
+    { value: 'console', label: 'Console', src: consoleIcon }
+];
+
+const saveAppIcon = async () => {
+    window.ipcRenderer.send('main:set-app-icon', settingsStore.settings.app_icon);
+    await save();
+};
 
 const platform = appPlatform;
 const blurSupported = platform === 'darwin' || platform === 'win32';
@@ -113,6 +129,44 @@ const saveWindowOpacity = async () => {
                 v-model="settingsStore.settings.show_screen_icons"
                 @change="save()"
             />
+        </SettingsRow>
+
+        <SettingsRow
+            :label="$t('settings.app_icon')"
+            :hint="$t('settings.app_icon_hint')"
+        >
+            <div
+                role="radiogroup"
+                :aria-label="$t('settings.app_icon')"
+                class="flex flex-wrap gap-2"
+            >
+                <label
+                    v-for="icon in appIcons"
+                    :key="icon.value"
+                    class="flex w-16 flex-col items-center gap-1 rounded-lg border p-1.5 cursor-pointer transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-primary"
+                    :class="
+                        (settingsStore.settings.app_icon ?? 'classic') === icon.value
+                            ? 'border-primary'
+                            : 'border-base-300 hover:border-base-content/30'
+                    "
+                >
+                    <input
+                        type="radio"
+                        name="app_icon"
+                        class="sr-only"
+                        :value="icon.value"
+                        v-model="settingsStore.settings.app_icon"
+                        @change="saveAppIcon()"
+                    />
+                    <img
+                        :src="icon.src"
+                        alt=""
+                        class="size-10"
+                        draggable="false"
+                    />
+                    <span class="text-xs font-medium">{{ icon.label }}</span>
+                </label>
+            </div>
         </SettingsRow>
 
         <template v-if="blurSupported">

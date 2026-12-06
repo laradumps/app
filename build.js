@@ -1,5 +1,5 @@
 import { buildSync } from 'esbuild';
-import { copyFileSync } from 'fs';
+import { copyFileSync, cpSync } from 'fs';
 
 const dev = process.argv[2] === '--dev';
 
@@ -45,3 +45,4 @@ const require = createRequire(import.meta.url);
 
 copyFileSync('build/icon.png', 'dist/icon.png');
 copyFileSync('build/icon.icns', 'dist/icon.icns');
+cpSync('src/img/app-icons', 'dist/app-icons', { recursive: true });
