@@ -79,9 +79,9 @@ onUnmounted(() => window.removeEventListener('pointerdown', onOutside, true));
         <button
             ref="button"
             type="button"
-            class="flex items-center gap-1.5 max-w-[22rem] h-8 px-2.5 rounded-md text-(--lens-strong) font-mono text-ld-xs cursor-pointer hover:bg-(--lens-raised)"
+            class="flex items-center gap-1 sm:gap-1.5 max-w-[10.5rem] sm:max-w-[18rem] md:max-w-[22rem] h-7 px-2 rounded-md text-(--lens-strong) font-mono text-ld-xs cursor-pointer hover:bg-(--lens-raised)"
             data-lens-part="request-button"
-            :title="docked ? (panelOpen ? 'Hide the requests' : 'Show the requests') : 'Pick a request'"
+            :title="docked ? (panelOpen ? 'Hide requests' : 'Show requests') : 'Pick a request'"
             :aria-expanded="docked ? panelOpen : open"
             :aria-haspopup="docked ? undefined : 'listbox'"
             @click="toggle"
@@ -93,19 +93,23 @@ onUnmounted(() => window.removeEventListener('pointerdown', onOutside, true));
                     >{{ methodOf(current.r) }}</span
                 >
                 <span class="min-w-0 truncate">{{ pathOf(current.r) }}</span>
-                <span class="shrink-0 text-muted" :title="`Request ${current.n} of ${requests.length}`">· {{ current.n }}/{{ requests.length }}</span>
+                <span
+                    class="hidden sm:inline shrink-0 text-faint tabular-nums"
+                    :title="`Request ${current.n} of ${requests.length}`"
+                    >{{ current.n }}/{{ requests.length }}</span
+                >
                 <span
                     v-if="newCount"
-                    class="shrink-0 px-1.5 rounded-full bg-(--lens-accent) text-(--lens-warn-content) text-ld-2xs font-semibold"
+                    class="shrink-0 px-1.5 py-px rounded-md bg-(--lens-accent-soft) text-(--lens-accent-text) ring-1 ring-inset ring-(--lens-accent-ring) text-[10px] font-semibold tabular-nums"
                     >+{{ newCount }}</span
                 >
             </template>
             <template v-else>
                 <span>All requests</span>
-                <span class="shrink-0 text-muted">{{ requests.length }}</span>
+                <span class="shrink-0 text-muted tabular-nums">{{ requests.length }}</span>
             </template>
             <svg
-                class="w-3 h-3 shrink-0 transition-transform"
+                class="w-3 h-3 shrink-0 text-muted transition-transform"
                 :class="docked ? (panelOpen ? '-rotate-90' : 'rotate-90') : ''"
                 viewBox="0 0 24 24"
                 fill="none"
@@ -119,9 +123,12 @@ onUnmounted(() => window.removeEventListener('pointerdown', onOutside, true));
 
         <div
             v-if="open && !docked"
-            class="absolute z-40 flex flex-col w-[32.5rem] max-w-[calc(100vw-1.5rem)] rounded-ld-lg border border-(--lens-line-strong) bg-(--lens-popover) shadow-[0_16px_40px_rgba(0,0,0,0.45)] overflow-hidden text-ld-md text-base-content"
+            class="absolute z-40 flex flex-col w-[min(30rem,calc(100vw-0.75rem))] rounded-ld-lg border border-(--lens-line-strong) bg-(--lens-popover) shadow-lg overflow-hidden text-ld-md text-base-content"
             data-lens-part="request-picker"
-            :class="[alignLeft ? 'left-0' : 'right-0', upward ? 'bottom-[calc(100%+0.375rem)]' : 'top-[calc(100%+0.375rem)]']"
+            :class="[
+                alignLeft ? 'left-0' : 'right-0',
+                upward ? 'bottom-[calc(100%+0.375rem)]' : 'top-[calc(100%+0.375rem)]'
+            ]"
             :style="{ maxHeight }"
         >
             <RequestList
@@ -133,7 +140,10 @@ onUnmounted(() => window.removeEventListener('pointerdown', onOutside, true));
                 :unread="unread"
                 :new-count="newCount"
                 @select="pick"
-                @latest="emit('latest'); close(true)"
+                @latest="
+                    emit('latest');
+                    close(true);
+                "
                 @menu="(id, x, y) => emit('menu', id, x, y)"
                 @read-all="emit('read-all')"
                 @close="close(true)"

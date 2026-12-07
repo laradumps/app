@@ -129,16 +129,15 @@ const reloadPage = () => window.location.reload();
 </script>
 
 <template>
-    <div class="h-full overflow-auto p-3.5 space-y-4 text-ld-md">
-        <!-- Reload banner when flag overrides changed -->
+    <div class="h-full overflow-auto p-3 sm:p-4 space-y-4 text-ld-md">
         <div
             v-if="dirty"
-            class="flex items-center justify-between gap-3 px-3 py-2 rounded-lg border border-(--lens-accent)/45 bg-(--lens-accent)/10 text-xs"
+            class="flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 px-3 py-2 rounded-lg border border-(--lens-warn-ring) bg-(--lens-warn-soft) text-xs"
         >
-            <span class="text-(--lens-strong)">Overrides saved in cookie (DB untouched). Reload to apply them.</span>
+            <span class="text-(--lens-strong)">Flag overrides saved in cookie. Reload to apply.</span>
             <button
                 type="button"
-                class="shrink-0 px-2.5 py-1 rounded-md bg-(--lens-accent) text-(--lens-warn-content) font-semibold cursor-pointer"
+                class="shrink-0 px-2.5 py-1 rounded-md bg-(--lens-accent) text-(--lens-accent-content) font-semibold cursor-pointer"
                 @click="reloadPage"
             >
                 Reload
@@ -146,18 +145,25 @@ const reloadPage = () => window.location.reload();
         </div>
 
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            <!-- Auth & Gates -->
             <section class="min-w-0 space-y-2.5">
                 <div class="flex items-center justify-between gap-2">
-                    <h3 class="text-ld-xs font-semibold uppercase tracking-wider text-muted">Auth &amp; Gates</h3>
+                    <h3 class="text-xs font-medium text-muted">Auth &amp; Gates</h3>
                     <span
                         v-if="auth"
                         class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md border border-line bg-(--lens-inset) text-xs font-mono text-(--lens-strong)"
                     >
                         <span class="size-1.5 rounded-full bg-(--lens-post)"></span>
                         <span>{{ auth.label }}</span>
-                        <span v-if="auth.id !== null" class="text-muted">#{{ auth.id }}</span>
-                        <span v-if="auth.guard" class="text-ld-2xs text-muted">({{ auth.guard }})</span>
+                        <span
+                            v-if="auth.id !== null"
+                            class="text-muted"
+                            >#{{ auth.id }}</span
+                        >
+                        <span
+                            v-if="auth.guard"
+                            class="text-ld-2xs text-muted"
+                            >({{ auth.guard }})</span
+                        >
                     </span>
                     <span
                         v-else
@@ -169,21 +175,25 @@ const reloadPage = () => window.location.reload();
 
                 <div
                     v-if="gates.length"
-                    class="rounded-lg border border-line divide-y divide-(--lens-divider) overflow-hidden"
+                    class="rounded-lg border border-line bg-(--lens-inset) divide-y divide-(--lens-divider) overflow-hidden"
                 >
                     <div
                         v-for="g in gates"
                         :key="g.id"
-                        class="flex items-center gap-2.5 px-3 py-2 text-xs"
-                        :class="g.result === 'denied' ? 'bg-error/6' : ''"
+                        class="flex flex-wrap sm:flex-nowrap items-center gap-2 px-3 py-2 text-xs"
+                        :class="g.result === 'denied' ? 'bg-(--lens-error-soft)/35' : ''"
                     >
                         <span
-                            class="shrink-0 px-1.5 py-0.5 rounded font-mono text-ld-2xs font-semibold uppercase"
-                            :class="g.result === 'allowed' ? 'bg-(--lens-post)/15 text-(--lens-post)' : 'bg-error/15 text-error'"
+                            class="shrink-0 px-1.5 py-px rounded-md ring-1 ring-inset font-mono text-ld-2xs font-medium"
+                            :class="
+                                g.result === 'allowed'
+                                    ? 'bg-(--lens-post-soft) text-(--lens-post) ring-(--lens-post-ring)'
+                                    : 'bg-(--lens-error-soft) text-(--lens-error) ring-(--lens-error-ring)'
+                            "
                         >
                             {{ g.result === 'allowed' ? 'allow' : 'deny' }}
                         </span>
-                        <span class="font-mono font-semibold text-(--lens-strong) truncate">{{ g.ability }}</span>
+                        <span class="font-mono font-medium text-(--lens-strong) truncate">{{ g.ability }}</span>
                         <span
                             v-if="g.target"
                             class="font-mono text-muted truncate"
@@ -192,7 +202,7 @@ const reloadPage = () => window.location.reload();
                         >
                         <span
                             v-if="g.source"
-                            class="ml-auto shrink-0 font-mono text-ld-xs text-(--lens-faint)"
+                            class="ml-auto shrink-0 font-mono text-ld-xs text-faint"
                             >{{ g.source }}</span
                         >
                     </div>
@@ -205,28 +215,27 @@ const reloadPage = () => window.location.reload();
                 </p>
             </section>
 
-            <!-- Feature Flag Simulator (in-memory, DB untouched) -->
             <section class="min-w-0 space-y-2.5">
                 <div class="flex items-center justify-between gap-2">
-                    <h3 class="text-ld-xs font-semibold uppercase tracking-wider text-muted">
-                        Feature Flags <span class="normal-case font-normal">(in-memory)</span>
+                    <h3 class="text-xs font-medium text-muted">
+                        Feature Flags <span class="text-faint">(in-memory)</span>
                     </h3>
                     <button
                         v-if="Object.keys(overrides).length"
                         type="button"
-                        class="text-ld-xs text-error hover:underline cursor-pointer"
+                        class="text-ld-xs text-(--lens-error) hover:underline cursor-pointer"
                         @click="clearAllOverrides"
                     >
                         Reset all ({{ Object.keys(overrides).length }})
                     </button>
                 </div>
 
-                <div class="flex items-center gap-2">
+                <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
                     <input
                         v-if="catalog.length > 5"
                         v-model="filter"
                         type="search"
-                        :placeholder="`Filter ${catalog.length} flags...`"
+                        :placeholder="`Filter ${catalog.length} flags…`"
                         class="flex-1 min-w-0 h-8 px-2.5 rounded-md border border-(--lens-line-strong) bg-(--lens-inset) text-(--lens-strong) text-xs outline-none focus:border-(--lens-accent)"
                     />
                     <form
@@ -236,7 +245,7 @@ const reloadPage = () => window.location.reload();
                         <input
                             v-model="newFlag"
                             type="text"
-                            placeholder="Add custom flag..."
+                            placeholder="Add custom flag…"
                             class="flex-1 min-w-0 h-8 px-2.5 rounded-md border border-(--lens-line-strong) bg-(--lens-inset) text-(--lens-strong) font-mono text-xs outline-none focus:border-(--lens-accent)"
                         />
                         <button
@@ -250,12 +259,12 @@ const reloadPage = () => window.location.reload();
 
                 <div
                     v-if="mergedFlags.length"
-                    class="rounded-lg border border-line divide-y divide-(--lens-divider) overflow-hidden"
+                    class="rounded-lg border border-line bg-(--lens-inset) divide-y divide-(--lens-divider) overflow-hidden"
                 >
                     <div
                         v-for="f in mergedFlags"
                         :key="f.name"
-                        class="flex items-center gap-2.5 px-3 py-2 text-xs hover:bg-(--lens-inset)/60 transition-colors"
+                        class="flex items-center gap-2.5 px-3 py-2 text-xs hover:bg-(--lens-raised)/50 transition-colors"
                     >
                         <label class="flex items-center gap-2.5 flex-1 min-w-0 cursor-pointer select-none">
                             <input
@@ -266,16 +275,13 @@ const reloadPage = () => window.location.reload();
                             />
                             <span
                                 aria-hidden="true"
-                                class="grid place-items-center size-4 rounded border shrink-0 transition-colors"
-                                :class="
-                                    f.checked
-                                        ? 'bg-(--lens-accent) border-(--lens-accent) text-(--lens-warn-content)'
-                                        : 'border-(--lens-line-strong) bg-base-100'
-                                "
+                                class="relative inline-flex h-4.5 w-8 shrink-0 items-center rounded-full transition-colors p-0.5"
+                                :class="f.checked ? 'bg-(--lens-accent)' : 'bg-(--lens-line-strong)'"
                             >
-                                <svg v-if="f.checked" width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                                    <polyline points="2 6.5 4.7 9 10 3" />
-                                </svg>
+                                <span
+                                    class="inline-block size-3.5 rounded-full bg-white shadow-xs transition-transform"
+                                    :class="f.checked ? 'translate-x-3.5' : 'translate-x-0'"
+                                ></span>
                             </span>
                             <span
                                 class="font-mono truncate"
@@ -286,7 +292,7 @@ const reloadPage = () => window.location.reload();
                         </label>
                         <span
                             v-if="f.override !== 'default'"
-                            class="px-1.5 py-px rounded bg-(--lens-accent)/15 text-(--lens-accent) text-ld-2xs font-semibold shrink-0"
+                            class="px-1.5 py-px rounded-md bg-(--lens-accent-soft) text-(--lens-accent-text) ring-1 ring-inset ring-(--lens-accent-ring) text-ld-2xs font-medium shrink-0"
                             >sim {{ f.override }}</span
                         >
                         <button
@@ -304,7 +310,11 @@ const reloadPage = () => window.location.reload();
                     v-else
                     class="px-3 py-4 rounded-lg border border-line bg-(--lens-inset) text-xs text-muted leading-relaxed"
                 >
-                    {{ loadingCatalog ? 'Loading feature flags…' : 'No Pennant feature flags found. Add a custom flag above to simulate it in memory.' }}
+                    {{
+                        loadingCatalog
+                            ? 'Loading feature flags…'
+                            : 'No Pennant feature flags found. Add a custom flag above to simulate it in memory.'
+                    }}
                 </p>
             </section>
         </div>

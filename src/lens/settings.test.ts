@@ -1,6 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { hiddenTabsWithCounts, LENS_OBSERVERS, readSettings } from './settings.ts';
+import {
+    hiddenTabsWithCounts,
+    LENS_OBSERVERS,
+    readSettings,
+    readThemeMode,
+    resolveColorScheme,
+    resolvePalette
+} from './settings.ts';
 
 test('lists only hidden tabs with positive counts and skips the currently peeked tab', () => {
     const items = hiddenTabsWithCounts(
@@ -43,4 +50,20 @@ test('tab icons are on unless the user turned them off', () => {
     assert.equal(readSettings().tabIcons, true);
     stored.set('laradumps.lens.settings', JSON.stringify({ tabIcons: false }));
     assert.equal(readSettings().tabIcons, false);
+});
+
+test('theme mode maps the old terminal skin to dark and resolves Auto from the OS', () => {
+    const stored = new Map<string, string>();
+    Object.assign(globalThis, { localStorage: { getItem: (key: string) => stored.get(key) ?? null } });
+
+    assert.equal(readThemeMode(), 'system');
+    stored.set('laradumps.lens.theme', 'terminal');
+    assert.equal(readThemeMode(), 'dark');
+    stored.set('laradumps.lens.theme', 'warm');
+    assert.equal(readThemeMode(), 'warm');
+
+    assert.equal(resolvePalette('system', true), 'dark');
+    assert.equal(resolvePalette('system', false), 'light');
+    assert.equal(resolveColorScheme('warm'), 'light');
+    assert.equal(resolveColorScheme('slate'), 'dark');
 });

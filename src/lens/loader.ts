@@ -53,8 +53,8 @@ declare global {
     }
 
     // Read attributes from current script tag
-    const script = (document.currentScript as HTMLScriptElement)
-        || document.querySelector('script[data-page][data-token]');
+    const script =
+        (document.currentScript as HTMLScriptElement) || document.querySelector('script[data-page][data-token]');
 
     if (!script) {
         return;
@@ -109,7 +109,6 @@ declare global {
         shadow = host.shadowRoot || host.attachShadow({ mode: 'open' });
     }
 
-    // The drawer's lamp button saves a theme; without one, follow the OS.
     const themed = host;
     const scheme = window.matchMedia('(prefers-color-scheme: dark)');
     const applyTheme = () => {
@@ -117,16 +116,20 @@ declare global {
         try {
             saved = localStorage.getItem('laradumps.lens.theme');
         } catch {}
-        themed.setAttribute(
-            'data-theme',
-            saved === 'light' ? 'light' : saved === 'dark' || saved === 'terminal' ? 'dark' : scheme.matches ? 'dark' : 'light'
-        );
-        themed.setAttribute('data-skin', saved === 'terminal' ? 'terminal' : 'clean');
+        const palette =
+            saved === 'light' || saved === 'dark' || saved === 'slate' || saved === 'warm'
+                ? saved
+                : saved === 'terminal'
+                  ? 'dark'
+                  : scheme.matches
+                    ? 'dark'
+                    : 'light';
+        themed.setAttribute('data-theme', palette === 'light' || palette === 'warm' ? 'light' : 'dark');
+        themed.setAttribute('data-palette', palette);
     };
     applyTheme();
     scheme.addEventListener('change', applyTheme);
 
-    // Render Pill DOM into Shadow Root
     const pillContainer = document.createElement('div');
     pillContainer.className = 'lens-host-container';
 
@@ -137,25 +140,28 @@ declare global {
             display: block;
             position: fixed;
             bottom: 0;
-            /* Left: sites put chat widgets and quick-action buttons bottom-right. */
             left: 0;
             z-index: 2147483646;
-            font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+            font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
             font-size: 12px;
             line-height: 1.4;
             box-sizing: border-box;
-            --bg: #131312; --fg: #eeeeec; --muted: #a3a29b; --line: rgb(238 238 236 / .18); --hover: #1e1e1c;
-            --accent: #f5b70a; --warn: #f5b70a; --err: #ff6369; --shadow: rgb(0 0 0 / .35);
+            --bg: #18181b; --fg: #f4f4f5; --muted: #a1a1aa; --line: #27272a; --hover: #27272a;
+            --accent: #f59e0b; --warn: #fbbf24; --err: #f87171; --shadow: rgb(0 0 0 / .28);
             color: var(--fg);
         }
+        :host([data-palette=slate]) {
+            --bg: #1e293b; --fg: #f1f5f9; --muted: #94a3b8; --line: #293548; --hover: #334155;
+            --accent: #818cf8;
+        }
         :host([data-theme=light]) {
-            --bg: #fff; --fg: #1d2024; --muted: #60646c; --line: #d9d9e0; --hover: #f6f6f8;
-            --accent: #f5b70a; --warn: #8a5a00; --err: #b42318; --shadow: rgb(0 0 0 / .1);
+            --bg: #ffffff; --fg: #09090b; --muted: #52525b; --line: #e4e4e7; --hover: #f4f4f5;
+            --accent: #d97706; --warn: #b45309; --err: #dc2626; --shadow: rgb(0 0 0 / .08);
         }
-        :host([data-skin=terminal]) {
-            --bg: #0c0c0c; --line: #2d2d2d; --hover: #191919; --accent: #4ec962;
+        :host([data-palette=warm]) {
+            --bg: #ffffff; --fg: #1c1917; --muted: #57534e; --line: #e6e2d8; --hover: #f1efe9;
+            --accent: #c2410c;
         }
-        /* Pill only: unlayered, a bare * would beat every Tailwind utility in the drawer. */
         .lens-host-container, .lens-host-container *, .lens-host-container *::before, .lens-host-container *::after {
             box-sizing: border-box;
             margin: 0;
@@ -169,7 +175,7 @@ declare global {
             gap: 6px;
             height: 36px;
             min-width: 38px;
-            padding: 0 11px;
+            padding: 0 10px;
             background: var(--bg);
             color: var(--fg);
             font: inherit;
@@ -177,52 +183,34 @@ declare global {
             font-weight: 500;
             border: solid var(--line);
             border-width: 1px 1px 0 0;
-            border-radius: 0;
-            box-shadow: 0 -8px 24px -8px var(--shadow);
+            border-top-right-radius: 6px;
+            box-shadow: 0 -4px 16px -4px var(--shadow);
             cursor: pointer;
             user-select: none;
             outline: none;
-            transition: background-color 140ms ease, border-color 140ms ease;
-        }
-        .lens-pill-btn::after {
-            content: '';
-            position: absolute;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 2px;
-            background: var(--accent);
+            transition: background-color 120ms ease, border-color 120ms ease, opacity 120ms ease;
         }
         :host([data-moved]) .lens-pill-btn {
             border-bottom-width: 1px;
-            box-shadow: 0 8px 24px -6px var(--shadow);
+            border-radius: 0 6px 6px 0;
+            box-shadow: 0 4px 16px -4px var(--shadow);
         }
         .lens-pill-btn:hover { background: var(--hover); }
-        .lens-pill-btn:focus-visible { outline: 1px solid var(--muted); outline-offset: -1px; }
-        .lens-brand { display: flex; width: 28px; height: 28px; flex-shrink: 0; }
-        .lens-pill-btn.lens-pill-icon { width: 36px; min-width: 36px; padding: 0; overflow: hidden; }
-        .lens-pill-icon .lens-brand { width: 100%; height: 100%; }
-        .lens-pill-icon:hover .lens-brand { filter: brightness(1.3); }
-        :host([data-theme=light]) .lens-pill-icon .lens-brand { width: 28px; height: 28px; }
-        :host([data-theme=light]) .lens-pill-icon:hover .lens-brand { filter: none; }
+        .lens-pill-btn:focus-visible { outline: 1px solid var(--accent); outline-offset: -1px; }
+        .lens-brand { display: flex; width: 26px; height: 26px; flex-shrink: 0; }
+        .lens-pill-btn.lens-pill-icon { width: 38px; min-width: 38px; padding: 0; overflow: hidden; }
+        .lens-pill-icon .lens-brand { width: 28px; height: 28px; }
         .lens-stat-item { display: inline-flex; align-items: center; gap: 3px; }
         .lens-muted { color: var(--muted); }
         .lens-dot { position: absolute; top: 5px; right: 5px; width: 6px; height: 6px; border-radius: 999px; background: var(--warn); box-shadow: 0 0 0 1.5px var(--bg); pointer-events: none; }
         .lens-dot-err { background: var(--err); }
         .lens-pill-btn.lens-breaking {
             pointer-events: none;
-            animation: lens-break 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+            opacity: 0;
         }
-        @keyframes lens-break {
-            0% { transform: scale(1) rotate(0deg); opacity: 1; filter: blur(0px); }
-            35% { transform: scale(1.1) rotate(-5deg); opacity: 0.9; }
-            100% { transform: scale(0.4) rotate(14deg) translateY(12px); opacity: 0; filter: blur(4px); }
-        }
-        .lens-placeholder { position: fixed; left: 0; right: 0; bottom: 0; width: 100%; display: flex; flex-direction: column; background: var(--bg); border: 1px solid var(--line); border-width: 1px 0 0 0; border-radius: 0; overflow: hidden; box-shadow: 0 -16px 40px -20px rgb(0 0 0 / .35); }
-        :host([data-theme=light]) .lens-placeholder { background: #fff; box-shadow: 0 -16px 40px -20px rgb(0 0 0 / .1); }
-        :host([data-skin=terminal]) .lens-placeholder { background: #0c0c0c; border-top-color: #4ec962; }
+        .lens-placeholder { position: fixed; left: 0; right: 0; bottom: 0; width: 100%; display: flex; flex-direction: column; background: var(--bg); border: 1px solid var(--line); border-width: 1px 0 0 0; border-radius: 0; overflow: hidden; box-shadow: 0 -10px 28px -12px var(--shadow); }
         .lens-placeholder-bar { display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px; border-bottom: 1px solid var(--line); color: var(--muted); font-size: 12px; }
-        .lens-placeholder-bar .lens-brand { width: 28px; height: 28px; }
+        .lens-placeholder-bar .lens-brand { width: 24px; height: 24px; }
     `;
 
     shadow.appendChild(style);
@@ -277,11 +265,15 @@ declare global {
         document.addEventListener('mousemove', onMove, true);
         document.addEventListener('mouseup', onUp, true);
     });
-    pillContainer.addEventListener('click', (e) => {
-        if (!dragged) return;
-        e.stopPropagation();
-        e.preventDefault();
-    }, true);
+    pillContainer.addEventListener(
+        'click',
+        (e) => {
+            if (!dragged) return;
+            e.stopPropagation();
+            e.preventDefault();
+        },
+        true
+    );
 
     const PAUSE_COOKIE = 'laradumps_lens_off';
     const setPaused = (on: boolean) => {
@@ -333,7 +325,9 @@ declare global {
     };
 
     if (!summary.paused) {
-        window.addEventListener(LIVEWIRE_EVENT, (e) => post({ type: 'livewire', page: currentBoot.page, entry: (e as CustomEvent).detail }));
+        window.addEventListener(LIVEWIRE_EVENT, (e) =>
+            post({ type: 'livewire', page: currentBoot.page, entry: (e as CustomEvent).detail })
+        );
 
         const net = window.__laradumpsLensNet;
         if (net) {
@@ -348,10 +342,9 @@ declare global {
 
         if (s.paused) {
             pillContainer.innerHTML = `
-                <button type="button" class="lens-pill-btn" title="Lens is paused: this browser records nothing. Click to resume" aria-label="LaraDumps paused. Resume recording">
+                <button type="button" class="lens-pill-btn" title="Paused in this browser. Click to resume" aria-label="LaraDumps paused. Resume recording">
                     <span class="lens-brand">${LENS_SVG}</span>
-                    <span class="lens-muted">paused</span>
-                    <span class="lens-stat-item">▶</span>
+                    <span class="lens-muted">Paused</span>
                 </button>
             `;
             (pillContainer.querySelector('.lens-pill-btn') as HTMLElement).addEventListener('click', () => {
@@ -362,23 +355,28 @@ declare global {
         }
 
         const dumpsLabel = `${s.dumps} ${s.dumps === 1 ? 'dump' : 'dumps'}`;
-        const later = laterRequests === 0 ? '' : ` plus ${laterRequests} later ${laterRequests === 1 ? 'request' : 'requests'}`;
-        const sentence = `LaraDumps, this page${later}: ${dumpsLabel}, ${s.off?.includes('queries') ? 'queries off' : `${s.queries} ${s.queries === 1 ? 'query' : 'queries'}`}`
-            + ((s.failed ?? 0) > 0 ? `, ${s.failed} failed` : '')
-            + ((s.n_plus_one ?? 0) > 0 ? `, ${s.n_plus_one} N+1` : '')
-            + (s.duplicates > 0 ? `, ${s.duplicates} duplicate ${s.duplicates === 1 ? 'query' : 'queries'}` : '')
-            + '. Open panel';
-        const dot = (s.failed ?? 0) > 0
-            ? '<span class="lens-dot lens-dot-err" aria-hidden="true"></span>'
-            : (s.n_plus_one ?? 0) > 0
-                ? '<span class="lens-dot" aria-hidden="true"></span>'
-                : '';
+        const later =
+            laterRequests === 0 ? '' : ` plus ${laterRequests} later ${laterRequests === 1 ? 'request' : 'requests'}`;
+        const sentence =
+            `LaraDumps, this page${later}: ${dumpsLabel}, ${s.off?.includes('queries') ? 'queries off' : `${s.queries} ${s.queries === 1 ? 'query' : 'queries'}`}` +
+            ((s.failed ?? 0) > 0 ? `, ${s.failed} failed` : '') +
+            ((s.n_plus_one ?? 0) > 0 ? `, ${s.n_plus_one} N+1` : '') +
+            (s.duplicates > 0 ? `, ${s.duplicates} duplicate ${s.duplicates === 1 ? 'query' : 'queries'}` : '') +
+            '. Open panel';
+        const dot =
+            (s.failed ?? 0) > 0
+                ? '<span class="lens-dot lens-dot-err" aria-hidden="true"></span>'
+                : (s.n_plus_one ?? 0) > 0
+                  ? '<span class="lens-dot" aria-hidden="true"></span>'
+                  : '';
         const issues = [
             (s.failed ?? 0) > 0 ? `${s.failed} failed ${s.failed === 1 ? 'query' : 'queries'}` : '',
             (s.n_plus_one ?? 0) > 0 ? `${s.n_plus_one} N+1 call ${s.n_plus_one === 1 ? 'site' : 'sites'}` : '',
             s.duplicates > 0 ? `${s.duplicates} duplicate ${s.duplicates === 1 ? 'query' : 'queries'}` : '',
             s.dropped > 0 ? `${s.dropped} payloads past the cap, counted but not kept` : ''
-        ].filter(Boolean).join(', ');
+        ]
+            .filter(Boolean)
+            .join(', ');
 
         pillContainer.innerHTML = `
             <button type="button" class="lens-pill-btn lens-pill-icon" aria-label="${sentence}" title="${sentence}${issues ? ` (${issues})` : ''} · Double-click to hide">
@@ -445,7 +443,9 @@ declare global {
         // Preload page records in parallel with app.js so slow connections avoid a second waterfall.
         try {
             const preloadUrl = `${targetBoot.base}/pages/${targetBoot.page}?token=${encodeURIComponent(targetBoot.token)}&light=1&backend=&left=${encodeURIComponent(window.__laradumpsLensNet?.left ?? '')}`;
-            (window as Window & { __laradumpsLensPreload?: { page: string; promise: Promise<Response> } }).__laradumpsLensPreload = {
+            (
+                window as Window & { __laradumpsLensPreload?: { page: string; promise: Promise<Response> } }
+            ).__laradumpsLensPreload = {
                 page: targetBoot.page,
                 promise: fetch(preloadUrl, { headers: { Accept: 'application/json' }, cache: 'no-store' })
             };
@@ -541,7 +541,15 @@ declare global {
     whenBody((body) => livewireObserver.observe(body, { childList: true }));
     document.addEventListener('keydown', (e) => {
         const t = e.composedPath()[0] as HTMLElement;
-        if (e.altKey && e.shiftKey && !e.metaKey && !e.ctrlKey && e.code === 'KeyL' && !t.isContentEditable && !t.matches?.('input,textarea,select')) {
+        if (
+            e.altKey &&
+            e.shiftKey &&
+            !e.metaKey &&
+            !e.ctrlKey &&
+            e.code === 'KeyL' &&
+            !t.isContentEditable &&
+            !t.matches?.('input,textarea,select')
+        ) {
             e.preventDefault();
             openLens(currentBoot);
         }
@@ -552,10 +560,11 @@ declare global {
     });
 
     function reserve(saved: { height?: number; pinned?: boolean; collapsed?: boolean }) {
-        const bar = 38;
-        const height = saved.pinned && saved.collapsed
-            ? `${bar}px`
-            : `min(${saved.height && saved.height >= bar && saved.height <= window.innerHeight * 0.85 ? saved.height : 340}px, 85vh)`;
+        const bar = 36;
+        const height =
+            saved.pinned && saved.collapsed
+                ? `${bar}px`
+                : `min(${saved.height && saved.height >= bar && saved.height <= window.innerHeight * 0.85 ? saved.height : 340}px, 85vh)`;
         const box = document.createElement('div');
         box.className = 'lens-placeholder';
         box.style.height = height;

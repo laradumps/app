@@ -70,10 +70,10 @@ const time = (at: number | null) => (at === null ? '' : new Date(at * 1000).toLo
 
 const actionClass = (c: LivewireComponent) =>
     errorCount(c) > 0
-        ? 'bg-error/15 text-error'
+        ? 'bg-(--lens-error-soft) text-(--lens-error) ring-1 ring-inset ring-(--lens-error-ring)'
         : c.action === 'mount'
-          ? 'bg-success/15 text-success'
-          : 'bg-info/15 text-info';
+          ? 'bg-(--lens-post-soft) text-(--lens-post) ring-1 ring-inset ring-(--lens-post-ring)'
+          : 'bg-(--lens-get-soft) text-(--lens-get) ring-1 ring-inset ring-(--lens-get-ring)';
 
 const filter = ref('');
 const shownGroups = computed(() => {
@@ -90,41 +90,37 @@ const shownGroups = computed(() => {
 <template>
     <div class="h-full flex flex-col text-ld-md">
         <div
-            class="shrink-0 flex items-center justify-between gap-x-3 gap-y-1 flex-wrap min-h-10 px-3.5 py-1 border-b border-line text-xs"
+            class="shrink-0 flex flex-wrap items-center justify-between gap-2 min-h-10 px-3 sm:px-4 py-1.5 border-b border-line bg-(--lens-inset) text-xs"
         >
-            <div class="flex items-center gap-3.5 text-muted">
-                <span
-                    ><strong class="font-semibold text-(--lens-strong)"
-                        ><template v-if="filter">{{ shownGroups.length }} of </template>{{ groups.length }}
-                        {{ groups.length === 1 ? 'component' : 'components' }}</strong
-                    ></span
+            <span class="font-medium text-(--lens-strong)">
+                <template v-if="filter">{{ shownGroups.length }} of </template>{{ groups.length }}
+                {{ groups.length === 1 ? 'component' : 'components' }}
+            </span>
+            <label
+                class="flex items-center gap-1.5 w-full sm:w-48 h-7 px-2.5 rounded-md border border-(--lens-line-strong) bg-base-100"
+            >
+                <svg
+                    class="w-3 h-3 shrink-0 text-muted"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    aria-hidden="true"
                 >
-            </div>
-            <div class="flex items-center gap-2">
-                <label class="flex items-center gap-1.5 px-2 py-1 rounded-md border border-line bg-(--lens-inset)">
-                    <svg
-                        class="w-3 h-3 text-muted"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        stroke-width="2"
-                        aria-hidden="true"
-                    >
-                        <circle
-                            cx="11"
-                            cy="11"
-                            r="7"
-                        />
-                        <path d="M20 20l-4-4" />
-                    </svg>
-                    <input
-                        v-model="filter"
-                        placeholder="Filter components"
-                        aria-label="Filter components"
-                        class="w-40 border-0 outline-none bg-transparent text-(--lens-strong) placeholder:text-muted"
+                    <circle
+                        cx="11"
+                        cy="11"
+                        r="7"
                     />
-                </label>
-            </div>
+                    <path d="M20 20l-4-4" />
+                </svg>
+                <input
+                    v-model="filter"
+                    placeholder="Filter components…"
+                    aria-label="Filter components"
+                    class="w-full border-0 outline-none bg-transparent text-(--lens-strong) placeholder:text-faint"
+                />
+            </label>
         </div>
         <div class="flex-1 min-h-0 overflow-auto">
             <details
@@ -137,13 +133,13 @@ const shownGroups = computed(() => {
                 @mouseleave="outline(null)"
             >
                 <summary
-                    class="grid grid-cols-[1.75rem_minmax(0,1fr)] @xl:grid-cols-[1.75rem_minmax(0,1fr)_auto] gap-x-3 gap-y-1 items-start px-3.5 py-2.5 cursor-pointer list-none [&::-webkit-details-marker]:hidden hover:bg-(--lens-selected)/40"
+                    class="grid grid-cols-[1.5rem_minmax(0,1fr)] @xl:grid-cols-[1.5rem_minmax(0,1fr)_auto] gap-x-2.5 sm:gap-x-3 gap-y-1 items-start px-3 sm:px-4 py-2.5 cursor-pointer list-none [&::-webkit-details-marker]:hidden hover:bg-(--lens-inset)"
                 >
-                    <span class="pt-px font-mono text-xs text-(--lens-faint) tabular-nums">{{ i + 1 }}</span>
+                    <span class="pt-px font-mono text-xs text-faint tabular-nums">{{ i + 1 }}</span>
                     <span class="min-w-0 flex flex-col gap-1">
                         <span class="flex items-center gap-2 min-w-0">
                             <span
-                                class="shrink-0 px-1.5 py-px rounded text-ld-xs font-semibold uppercase tracking-[0.02em]"
+                                class="shrink-0 px-1.5 py-px rounded-md text-ld-2xs font-mono font-medium"
                                 :class="actionClass(row.component)"
                                 >{{ row.component.action }}</span
                             >
@@ -165,7 +161,7 @@ const shownGroups = computed(() => {
                     >
                         <span
                             v-if="errorCount(row.component)"
-                            class="px-1.5 py-px rounded bg-error text-(--lens-warn-content) font-semibold text-ld-xs"
+                            class="px-1.5 py-px rounded-md bg-(--lens-error-soft) text-(--lens-error) ring-1 ring-inset ring-(--lens-error-ring) font-medium text-ld-2xs"
                             >{{ errorCount(row.component) }}
                             {{ errorCount(row.component) === 1 ? 'error' : 'errors' }}</span
                         >
@@ -175,30 +171,26 @@ const shownGroups = computed(() => {
                             >{{ row.component.dispatches.length }}
                             {{ row.component.dispatches.length === 1 ? 'event' : 'events' }}</span
                         >
-                        <span v-if="earlier.length">{{ earlier.length + 1 }} requests</span>
-                        <span class="font-mono tabular-nums">{{ time(row.at) }}</span>
+                        <span v-if="earlier.length">{{ earlier.length + 1 }} reqs</span>
+                        <span class="font-mono tabular-nums text-faint">{{ time(row.at) }}</span>
                     </span>
                 </summary>
-                <div class="grid grid-cols-1 @2xl:grid-cols-2 gap-3 pr-3.5 pb-3.5 pl-3.5 @xl:pl-[3.375rem]">
+                <div class="grid grid-cols-1 @2xl:grid-cols-2 gap-3 px-3 sm:px-4 pb-3.5 @xl:pl-[3.125rem]">
                     <div
                         class="min-w-0 flex flex-col gap-3 px-3 py-2.5 rounded-lg border border-line bg-(--lens-inset) font-mono text-xs leading-[1.7]"
                     >
                         <section v-if="Object.keys(row.component.errors).length">
-                            <h4 class="mb-1 font-sans text-ld-xs font-semibold tracking-[0.04em] uppercase text-muted">
-                                Errors
-                            </h4>
+                            <h4 class="mb-1 font-sans text-xs font-medium text-muted">Errors</h4>
                             <div
                                 v-for="(messages, field) in row.component.errors"
                                 :key="field"
-                                class="text-error break-all"
+                                class="text-(--lens-error) break-all"
                             >
                                 {{ field }}: {{ Array.isArray(messages) ? messages.join(' ') : messages }}
                             </div>
                         </section>
                         <section v-if="callsOf(row.component).length">
-                            <h4 class="mb-1 font-sans text-ld-xs font-semibold tracking-[0.04em] uppercase text-muted">
-                                Calls
-                            </h4>
+                            <h4 class="mb-1 font-sans text-xs font-medium text-muted">Calls</h4>
                             <div
                                 v-for="(call, n) in callsOf(row.component)"
                                 :key="n"
@@ -208,9 +200,7 @@ const shownGroups = computed(() => {
                             </div>
                         </section>
                         <section v-if="Object.keys(row.component.updates).length">
-                            <h4 class="mb-1 font-sans text-ld-xs font-semibold tracking-[0.04em] uppercase text-muted">
-                                Updates
-                            </h4>
+                            <h4 class="mb-1 font-sans text-xs font-medium text-muted">Updates</h4>
                             <div
                                 v-for="(value, key) in row.component.updates"
                                 :key="key"
@@ -220,9 +210,7 @@ const shownGroups = computed(() => {
                             </div>
                         </section>
                         <section v-if="Object.keys(row.component.changes).length">
-                            <h4 class="mb-1 font-sans text-ld-xs font-semibold tracking-[0.04em] uppercase text-muted">
-                                Changed
-                            </h4>
+                            <h4 class="mb-1 font-sans text-xs font-medium text-muted">Changed</h4>
                             <div
                                 v-for="(change, key) in row.component.changes"
                                 :key="key"
@@ -239,9 +227,7 @@ const shownGroups = computed(() => {
                             </div>
                         </section>
                         <section v-if="row.component.dispatches.length">
-                            <h4 class="mb-1 font-sans text-ld-xs font-semibold tracking-[0.04em] uppercase text-muted">
-                                Dispatched
-                            </h4>
+                            <h4 class="mb-1 font-sans text-xs font-medium text-muted">Dispatched</h4>
                             <div
                                 v-for="(event, n) in row.component.dispatches"
                                 :key="n"
@@ -257,9 +243,7 @@ const shownGroups = computed(() => {
                             </div>
                         </section>
                         <section v-if="earlier.length">
-                            <h4 class="mb-1 font-sans text-ld-xs font-semibold tracking-[0.04em] uppercase text-muted">
-                                Earlier
-                            </h4>
+                            <h4 class="mb-1 font-sans text-xs font-medium text-muted">Earlier</h4>
                             <div
                                 v-for="entry in earlier"
                                 :key="entry.key"
@@ -267,14 +251,14 @@ const shownGroups = computed(() => {
                             >
                                 <span class="text-muted tabular-nums mr-2">{{ time(entry.at) }}</span>
                                 <span
-                                    class="mr-2 px-1 rounded text-ld-2xs font-sans font-semibold uppercase"
+                                    class="mr-2 px-1 py-px rounded-md text-ld-2xs font-mono font-medium"
                                     :class="actionClass(entry.component)"
                                     >{{ entry.component.action }}</span
                                 >{{ summaryOf(entry.component) }}
                                 <div
                                     v-for="(change, key) in entry.component.changes"
                                     :key="key"
-                                    class="pl-4"
+                                    class="pl-3 sm:pl-4"
                                 >
                                     <span class="text-(--lens-strong)">{{ key }}</span
                                     >:
@@ -298,13 +282,13 @@ const shownGroups = computed(() => {
                             "
                             class="font-sans text-muted"
                         >
-                            Nothing changed in this request.
+                            No changes in this request.
                         </p>
                     </div>
                     <div
                         class="min-w-0 px-3 py-2.5 rounded-lg border border-line bg-(--lens-inset) font-mono text-xs leading-[1.7]"
                     >
-                        <h4 class="mb-1 font-sans text-ld-xs font-semibold tracking-[0.04em] uppercase text-muted">
+                        <h4 class="mb-1 font-sans text-xs font-medium text-muted">
                             State · {{ sizeOf(row.component.size) }}
                         </h4>
                         <VueJsonPretty
@@ -318,14 +302,14 @@ const shownGroups = computed(() => {
                             v-else
                             class="font-sans text-muted"
                         >
-                            Too large to keep in Lens.
+                            Too large to display.
                         </p>
                     </div>
                 </div>
             </details>
             <p
                 v-if="filter && !shownGroups.length"
-                class="px-3.5 py-3 text-muted"
+                class="px-3.5 py-4 text-xs text-muted"
             >
                 No component matches “{{ filter }}”.
             </p>

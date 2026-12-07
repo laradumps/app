@@ -24,10 +24,10 @@ const COLORS: Record<string, string> = { red: 'bg-error', orange: 'bg-warning', 
         >
             <section
                 v-if="p.type === 'dump' || p.type === 'dump_group'"
-                class="px-4 py-2.5 border-b border-line text-xs"
+                class="px-3 sm:px-4 py-2.5 border-b border-line text-xs"
                 data-lens-part="dump"
             >
-                <header class="flex items-center gap-2 min-w-0 mb-1">
+                <header class="flex flex-wrap sm:flex-nowrap items-center gap-x-2 gap-y-1 min-w-0 mb-1.5">
                     <span
                         v-if="p.color && COLORS[p.color]"
                         class="size-1.5 shrink-0 rounded-full"
@@ -35,12 +35,12 @@ const COLORS: Record<string, string> = { red: 'bg-error', orange: 'bg-warning', 
                     ></span>
                     <span
                         v-if="label(p)"
-                        class="shrink-0 font-semibold text-base-content/85"
+                        class="shrink-0 font-semibold text-(--lens-strong)"
                         >{{ label(p) }}</span
                     >
                     <span
                         v-if="name(p)"
-                        class="min-w-0 truncate font-mono font-semibold text-base-content/70"
+                        class="min-w-0 truncate font-mono font-semibold text-base-content/80"
                         :title="name(p) ?? ''"
                         >{{ name(p) }}</span
                     >
@@ -48,10 +48,10 @@ const COLORS: Record<string, string> = { red: 'bg-error', orange: 'bg-warning', 
                         v-if="p.ide_handle?.real_path"
                         :ide-handler="p.ide_handle"
                         :truncate="true"
-                        class="min-w-0 font-mono text-muted hover:text-primary"
+                        class="min-w-0 font-mono text-muted hover:text-(--lens-link)"
                     />
                     <span
-                        class="ml-auto shrink-0 tabular-nums text-muted"
+                        class="ml-auto shrink-0 font-mono tabular-nums text-faint"
                         :title="dayjs(p.date_time).format('YYYY-MM-DD HH:mm:ss')"
                         >{{ dayjs(p.date_time).format('HH:mm:ss') }}</span
                     >

@@ -1,6 +1,6 @@
 export type Phase = { label: string; start: number; ms: number };
 
-export type SpanKind = 'query' | 'http' | 'cache' | 'mail' | 'event' | 'view' | 'notification';
+export type SpanKind = 'query' | 'http' | 'cache' | 'mail' | 'event' | 'view' | 'notification' | 'custom';
 
 export type Span = {
     id: number;
@@ -17,7 +17,7 @@ export type Span = {
 
 export type SpanRecord = { payloads?: any[]; started_at?: number; timeline?: Phase[] };
 
-export const SPAN_KINDS: SpanKind[] = ['query', 'http', 'cache', 'event', 'view', 'mail', 'notification'];
+export const SPAN_KINDS: SpanKind[] = ['custom', 'query', 'http', 'cache', 'event', 'view', 'mail', 'notification'];
 
 export const SPAN_KIND_LABEL: Record<SpanKind, string> = {
     query: 'SQL',
@@ -26,7 +26,8 @@ export const SPAN_KIND_LABEL: Record<SpanKind, string> = {
     event: 'Events',
     view: 'Views',
     mail: 'Mail',
-    notification: 'Notify'
+    notification: 'Notify',
+    custom: 'Spans'
 };
 
 export const SPAN_KIND_TAB: Record<SpanKind, string> = {
@@ -36,7 +37,8 @@ export const SPAN_KIND_TAB: Record<SpanKind, string> = {
     event: 'inspect',
     view: 'inspect',
     mail: 'mail',
-    notification: 'mail'
+    notification: 'mail',
+    custom: 'timeline'
 };
 
 const SCREEN_KIND: Record<string, SpanKind> = { events: 'event', views: 'view', notifications: 'notification' };
@@ -128,7 +130,13 @@ export function buildSpans(record: SpanRecord | null | undefined, slowMs: number
                 status: status !== null && status >= 400 ? 'err' : 'ok',
                 source: sourceOf(p),
                 group: `${body.method ?? ''} ${body.url ?? ''}`,
-                detail: { method: body.method ?? null, url: body.url ?? null, status, size: num(body.size), callId: body.call_id ?? null }
+                detail: {
+                    method: body.method ?? null,
+                    url: body.url ?? null,
+                    status,
+                    size: num(body.size),
+                    callId: body.call_id ?? null
+                }
             });
         } else if (p?.type === 'cache') {
             const t = wall(p);
@@ -141,7 +149,12 @@ export function buildSpans(record: SpanRecord | null | undefined, slowMs: number
                 status: body.op === 'missed' ? 'warn' : 'ok',
                 source: sourceOf(p),
                 group: String(body.key ?? ''),
-                detail: { op: body.op ?? null, key: body.key ?? null, store: body.store ?? null, expiration: body.expiration ?? null }
+                detail: {
+                    op: body.op ?? null,
+                    key: body.key ?? null,
+                    store: body.store ?? null,
+                    expiration: body.expiration ?? null
+                }
             });
         } else if (p?.type === 'mail') {
             const t = wall(p);
@@ -155,6 +168,20 @@ export function buildSpans(record: SpanRecord | null | undefined, slowMs: number
                 source: sourceOf(p),
                 group: String(body.subject ?? ''),
                 detail: { subject: body.subject ?? null, to: body.to ?? null }
+            });
+        } else if (p?.type === 'lens_span') {
+            const d = num(body.duration) ?? 0;
+            const end = wall(p);
+            if (end === null) continue;
+            push({
+                kind: 'custom',
+                label: String(body.label ?? 'Span'),
+                t: end - d,
+                d,
+                status: 'ok',
+                source: sourceOf(p),
+                group: String(body.label ?? ''),
+                detail: { label: body.label ?? null }
             });
         } else if (p?.type === 'lens_screen' && SCREEN_KIND[body.id]) {
             const kind = SCREEN_KIND[body.id];
@@ -192,7 +219,9 @@ export type Related = { label: string; hint: string; spanId?: number; tab?: stri
 
 export function relatedOf(span: Span, spans: readonly Span[]): Related[] {
     const related: Related[] = [];
-    const same = spans.filter((other) => other.kind === span.kind && other.group === span.group && other.id !== span.id);
+    const same = spans.filter(
+        (other) => other.kind === span.kind && other.group === span.group && other.id !== span.id
+    );
     if (same.length) {
         const total = same.reduce((sum, other) => sum + other.d, 0) + span.d;
         const noun = span.kind === 'query' ? 'same query' : span.kind === 'cache' ? 'same key' : 'same target';
@@ -206,7 +235,8 @@ export function relatedOf(span: Span, spans: readonly Span[]): Related[] {
     const after = spans[span.id + 1];
     if (before) related.push({ label: before.label, hint: 'before', spanId: before.id });
     if (after) related.push({ label: after.label, hint: 'after', spanId: after.id });
-    related.push({ label: `Open ${SPAN_KIND_LABEL[span.kind]} tab`, hint: 'tab', tab: SPAN_KIND_TAB[span.kind] });
+    if (span.kind !== 'custom')
+        related.push({ label: `Open ${SPAN_KIND_LABEL[span.kind]} tab`, hint: 'tab', tab: SPAN_KIND_TAB[span.kind] });
     return related;
 }
 

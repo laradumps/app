@@ -106,23 +106,19 @@ const close = () => {
     >
         <button
             type="button"
-            class="flex items-center gap-1.5 px-2 py-1 rounded-md border border-(--lens-accent)/45 bg-(--lens-accent)/10 text-(--lens-accent) text-ld-xs font-medium cursor-pointer whitespace-nowrap hover:bg-(--lens-accent)/18"
-            :title="`A newer LaraDumps is on Packagist. ${report?.command ?? ''}`"
+            class="flex items-center gap-1 px-2 py-0.5 rounded-md ring-1 ring-inset ring-(--lens-accent-ring) bg-(--lens-accent-soft) text-(--lens-accent-text) text-ld-xs font-medium cursor-pointer whitespace-nowrap hover:brightness-95"
+            :title="`New LaraDumps version available. ${report?.command ?? ''}`"
             :aria-expanded="open"
             @click="toggle"
         >
-            <span
-                class="w-1.5 h-1.5 rounded-full bg-(--lens-accent)"
-                :class="state === 'running' ? 'animate-pulse' : ''"
-            />
-            {{ state === 'running' ? 'Updating…' : state === 'done' ? 'Updated' : 'Update available' }}
+            <span>{{ state === 'running' ? 'Updating…' : state === 'done' ? 'Updated' : 'Update' }}</span>
         </button>
 
         <div
             v-if="open"
             role="dialog"
             aria-label="LaraDumps update"
-            class="absolute right-0 z-40 w-[22rem] max-w-[calc(100vw-1.5rem)] flex flex-col rounded-lg border border-(--lens-line-strong) bg-(--lens-popover) shadow-[0_12px_32px_rgba(0,0,0,0.45)] text-xs text-base-content"
+            class="absolute right-0 z-40 w-[min(22rem,calc(100vw-1rem))] flex flex-col rounded-lg border border-(--lens-line-strong) bg-(--lens-popover) shadow-lg text-xs text-base-content"
             :class="upward ? 'bottom-[calc(100%+0.375rem)]' : 'top-[calc(100%+0.375rem)]'"
             data-lens-part="update-popover"
             @keydown.esc.stop="close"
@@ -202,7 +198,7 @@ const close = () => {
                 <button
                     v-if="state === 'confirm' || state === 'idle' || state === 'failed'"
                     type="button"
-                    class="px-2.5 py-1 rounded-md bg-(--lens-accent) text-(--lens-warn-content) text-ld-xs font-semibold cursor-pointer"
+                    class="px-2.5 py-1 rounded-md bg-(--lens-accent) text-(--lens-accent-content) text-ld-xs font-semibold cursor-pointer"
                     @click="start"
                 >
                     {{ state === 'failed' ? 'Try again' : 'Update now' }}
@@ -210,7 +206,7 @@ const close = () => {
                 <button
                     v-if="state === 'done'"
                     type="button"
-                    class="px-2.5 py-1 rounded-md bg-(--lens-accent) text-(--lens-warn-content) text-ld-xs font-semibold cursor-pointer"
+                    class="px-2.5 py-1 rounded-md bg-(--lens-accent) text-(--lens-accent-content) text-ld-xs font-semibold cursor-pointer"
                     @click="reload"
                 >
                     Reload page

@@ -6,11 +6,14 @@ import SpanDetail from './SpanDetail.vue';
 type Row = { key: string; span?: Span; group?: Span[] };
 type Place = { left: number; top?: number; bottom?: number; maxHeight: number };
 
-const props = withDefaults(defineProps<{ spans: Span[]; total: number; phases?: Phase[]; viewHeight?: number; notRecorded?: number }>(), {
-    viewHeight: 320,
-    notRecorded: 0,
-    phases: () => []
-});
+const props = withDefaults(
+    defineProps<{ spans: Span[]; total: number; phases?: Phase[]; viewHeight?: number; notRecorded?: number }>(),
+    {
+        viewHeight: 320,
+        notRecorded: 0,
+        phases: () => []
+    }
+);
 const emit = defineEmits<{ (e: 'goto', tab: string): void }>();
 
 const ROW = 26;
@@ -38,11 +41,12 @@ const place = ref<Place | null>(null);
 const COLOR: Record<SpanKind, string> = {
     query: 'bg-(--lens-link)',
     http: 'bg-(--lens-warn)',
-    cache: 'bg-info',
-    event: 'bg-secondary',
-    view: 'bg-(--lens-kind)',
-    mail: 'bg-(--lens-post)',
-    notification: 'bg-(--lens-post)'
+    cache: 'bg-(--lens-post)',
+    event: 'bg-(--lens-kind)',
+    view: 'bg-pink-500',
+    mail: 'bg-indigo-400',
+    notification: 'bg-lime-500',
+    custom: 'bg-(--lens-accent)'
 };
 const PLURAL: Record<SpanKind, string> = {
     query: 'queries',
@@ -51,7 +55,8 @@ const PLURAL: Record<SpanKind, string> = {
     event: 'events',
     view: 'views',
     mail: 'mails',
-    notification: 'notifications'
+    notification: 'notifications',
+    custom: 'spans'
 };
 const PHASE_NAME: Record<string, string> = { 'Middleware and controller': 'Controller' };
 
@@ -63,7 +68,11 @@ const counts = computed(() => {
 const presentKinds = computed(() => SPAN_KINDS.filter((k) => counts.value[k] > 0));
 const shown = computed(() => filterSpans(props.spans, kinds.value, query.value));
 const end = computed(() =>
-    Math.max(props.total, props.spans.reduce((m, s) => Math.max(m, s.t + s.d), 0), 1)
+    Math.max(
+        props.total,
+        props.spans.reduce((m, s) => Math.max(m, s.t + s.d), 0),
+        1
+    )
 );
 
 const rows = computed<Row[]>(() => {
@@ -78,7 +87,8 @@ const rows = computed<Row[]>(() => {
     };
     for (const span of shown.value) {
         const prev = run[run.length - 1];
-        const joins = prev && prev.kind === span.kind && span.d <= small && prev.d <= small && span.t - (prev.t + prev.d) <= gap;
+        const joins =
+            prev && prev.kind === span.kind && span.d <= small && prev.d <= small && span.t - (prev.t + prev.d) <= gap;
         if (!joins) flush();
         run.push(span);
     }
@@ -89,13 +99,19 @@ const rows = computed<Row[]>(() => {
 const first = computed(() => Math.max(0, Math.floor(scrollTop.value / ROW) - OVERSCAN));
 const last = computed(() => Math.min(rows.value.length, Math.ceil((scrollTop.value + viewH.value) / ROW) + OVERSCAN));
 const visible = computed(() => rows.value.slice(first.value, last.value));
-const selected = computed(() => (selectedId.value === null ? null : (props.spans.find((s) => s.id === selectedId.value) ?? null)));
+const selected = computed(() =>
+    selectedId.value === null ? null : (props.spans.find((s) => s.id === selectedId.value) ?? null)
+);
 
 const ticks = computed(() => [0, 0.25, 0.5, 0.75, 1].map((f) => ({ f, ms: end.value * f })));
 const phaseBars = computed(() => props.phases.filter((p) => p.label && p.ms > 0));
 
 const ms = (value: number) =>
-    value >= 1000 ? `${(value / 1000).toFixed(2)} s` : value < 1 ? `${Math.round(value * 1000)} μs` : `${value.toFixed(value < 10 ? 1 : 0)} ms`;
+    value >= 1000
+        ? `${(value / 1000).toFixed(2)} s`
+        : value < 1
+          ? `${Math.round(value * 1000)} μs`
+          : `${value.toFixed(value < 10 ? 1 : 0)} ms`;
 const pct = (value: number) => Math.min(100, Math.max(0, (value / end.value) * 100));
 const labelStyle = (span: Span) => {
     const from = pct(span.t);
@@ -114,7 +130,8 @@ const toggle = (kind: SpanKind) => {
     kinds.value = next;
 };
 
-const rowRect = (id: number): DOMRect | null => root.value?.querySelector(`[data-span="${id}"]`)?.getBoundingClientRect() ?? null;
+const rowRect = (id: number): DOMRect | null =>
+    root.value?.querySelector(`[data-span="${id}"]`)?.getBoundingClientRect() ?? null;
 
 const placeFor = (rect: DOMRect, clientX?: number) => {
     const vw = window.innerWidth;
@@ -188,88 +205,189 @@ watch(
 </script>
 
 <template>
-    <div ref="root" class="relative flex h-full min-h-80 flex-col border-t border-(--lens-divider)" data-lens-part="span-waterfall" tabindex="0" @keydown="onKey">
-        <div class="flex flex-wrap items-center gap-1.5 border-b border-(--lens-divider) px-3.5 py-1.5">
-            <button type="button" class="cursor-pointer border px-2 py-0.5 text-xs" :class="kinds.size === 0 ? 'border-(--lens-accent) bg-(--lens-selected) text-(--lens-strong)' : 'border-(--lens-line-strong) text-muted'" @click="kinds = new Set()">All {{ spans.length }}</button>
+    <div
+        ref="root"
+        class="relative flex h-full min-h-64 sm:min-h-80 flex-col"
+        data-lens-part="span-waterfall"
+        tabindex="0"
+        @keydown="onKey"
+    >
+        <div class="flex flex-wrap items-center gap-1.5 border-b border-(--lens-divider) px-3 sm:px-3.5 py-2">
+            <button
+                type="button"
+                class="cursor-pointer rounded-md border px-2 py-0.5 text-ld-xs font-medium transition-colors"
+                :class="
+                    kinds.size === 0
+                        ? 'border-(--lens-accent-ring) bg-(--lens-selected) text-(--lens-strong)'
+                        : 'border-line text-muted hover:text-(--lens-strong)'
+                "
+                @click="kinds = new Set()"
+            >
+                All {{ spans.length }}
+            </button>
             <button
                 v-for="kind in presentKinds"
                 :key="kind"
                 type="button"
-                class="cursor-pointer border px-2 py-0.5 text-xs"
-                :class="kinds.has(kind) ? 'border-(--lens-accent) bg-(--lens-selected) text-(--lens-strong)' : 'border-(--lens-line-strong) text-muted'"
+                class="cursor-pointer rounded-md border px-2 py-0.5 text-ld-xs font-medium transition-colors"
+                :class="
+                    kinds.has(kind)
+                        ? 'border-(--lens-accent-ring) bg-(--lens-selected) text-(--lens-strong)'
+                        : 'border-line text-muted hover:text-(--lens-strong)'
+                "
                 @click="toggle(kind)"
-            >{{ SPAN_KIND_LABEL[kind] }} <span class="text-faint">{{ counts[kind] }}</span></button>
-            <input v-model="query" type="search" placeholder="Search SQL, key, URL…" class="ml-auto w-44 border border-(--lens-line-strong) bg-(--lens-inset) px-2 py-0.5 text-xs text-(--lens-strong)" />
+            >
+                {{ SPAN_KIND_LABEL[kind] }} <span class="text-faint font-mono">{{ counts[kind] }}</span>
+            </button>
+            <input
+                v-model="query"
+                type="search"
+                placeholder="Search SQL, key, URL…"
+                class="w-full sm:w-44 sm:ml-auto rounded-md border border-(--lens-line-strong) bg-(--lens-inset) px-2.5 py-1 text-xs text-(--lens-strong) placeholder:text-faint outline-none focus:border-(--lens-accent)"
+            />
         </div>
 
-        <div class="px-3.5 pt-2.5 pb-1">
-            <div class="relative h-5 bg-(--lens-line-strong) text-center text-xs leading-5 text-(--lens-strong)">
+        <div class="px-3 sm:px-3.5 pt-2 pb-1">
+            <div
+                class="relative h-5 rounded-xs overflow-hidden bg-(--lens-line-strong) text-center text-xs leading-5 text-(--lens-strong)"
+            >
                 <span class="absolute inset-y-0 left-0 w-1.5 bg-(--lens-faint)"></span>Total time {{ ms(end) }}
             </div>
-            <div v-if="phaseBars.length" class="relative mt-1 h-5">
+            <div
+                v-if="phaseBars.length"
+                class="relative mt-1 h-5 rounded-xs overflow-hidden bg-(--lens-inset)"
+            >
                 <div
                     v-for="(phase, i) in phaseBars"
                     :key="i"
-                    class="absolute inset-y-0 overflow-hidden whitespace-nowrap text-center text-xs leading-5 text-(--lens-warn-content)"
+                    class="absolute inset-y-0 overflow-hidden whitespace-nowrap text-center text-xs leading-5 text-(--lens-accent-content)"
                     :class="phase.label === 'Middleware and controller' ? 'bg-(--lens-link)' : 'bg-(--lens-link)/45'"
                     :style="{ left: `${pct(phase.start)}%`, width: `${Math.max(pct(phase.ms), 0.3)}%` }"
                     :title="`${phase.label} ${ms(phase.ms)}`"
-                >{{ pct(phase.ms) > 12 ? `${PHASE_NAME[phase.label] ?? phase.label} ${ms(phase.ms)}` : '' }}</div>
+                >
+                    {{ pct(phase.ms) > 12 ? `${PHASE_NAME[phase.label] ?? phase.label} ${ms(phase.ms)}` : '' }}
+                </div>
             </div>
-            <div class="relative mt-1 h-3.5 text-ld-2xs text-faint">
-                <span v-for="tick in ticks" :key="tick.f" class="absolute" :style="{ left: `${tick.f * 100}%`, transform: tick.f === 1 ? 'translateX(-100%)' : tick.f === 0 ? 'none' : 'translateX(-50%)' }">{{ ms(tick.ms) }}</span>
+            <div class="relative mt-1 h-3.5 text-ld-2xs text-faint font-mono">
+                <span
+                    v-for="tick in ticks"
+                    :key="tick.f"
+                    class="absolute"
+                    :style="{
+                        left: `${tick.f * 100}%`,
+                        transform: tick.f === 1 ? 'translateX(-100%)' : tick.f === 0 ? 'none' : 'translateX(-50%)'
+                    }"
+                    >{{ ms(tick.ms) }}</span
+                >
             </div>
         </div>
 
-        <div ref="scroller" class="relative min-h-0 flex-1 overflow-auto" @scroll.passive="scrollTop = ($event.target as HTMLElement).scrollTop">
-            <div v-if="!rows.length" class="px-3.5 py-8 text-center text-xs text-faint">No entries match the filter.</div>
-            <div v-else class="relative" :style="{ height: `${rows.length * ROW}px` }">
+        <div
+            ref="scroller"
+            class="relative min-h-0 flex-1 overflow-auto"
+            @scroll.passive="scrollTop = ($event.target as HTMLElement).scrollTop"
+        >
+            <div
+                v-if="!rows.length"
+                class="px-3.5 py-8 text-center text-xs text-faint"
+            >
+                No entries match the filter.
+            </div>
+            <div
+                v-else
+                class="relative"
+                :style="{ height: `${rows.length * ROW}px` }"
+            >
                 <div
                     v-for="(row, i) in visible"
                     :key="row.key"
-                    class="absolute inset-x-0 cursor-pointer px-3.5 text-xs"
-                    :class="[(first + i) % 2 ? '' : 'bg-(--lens-inset)/60', row.span && selectedId === row.span.id ? 'bg-(--lens-selected)!' : 'hover:bg-(--lens-raised)']"
+                    class="absolute inset-x-0 cursor-pointer px-3 sm:px-3.5 text-xs"
+                    :class="[
+                        (first + i) % 2 ? '' : 'bg-(--lens-inset)/50',
+                        row.span && selectedId === row.span.id ? 'bg-(--lens-selected)!' : 'hover:bg-(--lens-raised)'
+                    ]"
                     :style="{ top: `${(first + i) * ROW}px`, height: `${ROW}px` }"
                     :data-span="row.span?.id ?? row.group?.[0].id"
                     @click="onRow(row, $event)"
                 >
-                    <div v-if="row.span" class="relative h-full">
+                    <div
+                        v-if="row.span"
+                        class="relative h-full"
+                    >
                         <span
-                            class="absolute top-1/2 h-3 min-w-[3px] -translate-y-1/2"
-                            :class="[COLOR[row.span.kind], row.span.status === 'err' ? 'outline outline-1 outline-error' : row.span.status === 'warn' && row.span.d > 0 ? 'outline outline-1 outline-(--lens-warn)' : '']"
+                            class="absolute top-1/2 h-3 min-w-[3px] -translate-y-1/2 rounded-xs"
+                            :class="[
+                                COLOR[row.span.kind],
+                                row.span.status === 'err'
+                                    ? 'ring-1 ring-(--lens-error)'
+                                    : row.span.status === 'warn' && row.span.d > 0
+                                      ? 'ring-1 ring-(--lens-warn)'
+                                      : ''
+                            ]"
                             :style="{ left: `${pct(row.span.t)}%`, width: `${pct(row.span.d)}%` }"
                         ></span>
-                        <span class="absolute top-1/2 flex -translate-y-1/2 items-baseline gap-1.5 overflow-hidden whitespace-nowrap" :style="labelStyle(row.span)">
-                            <span class="shrink-0 font-mono text-ld-2xs uppercase text-faint">{{ SPAN_KIND_LABEL[row.span.kind] }}</span>
+                        <span
+                            class="absolute top-1/2 flex -translate-y-1/2 items-baseline gap-1.5 overflow-hidden whitespace-nowrap"
+                            :style="labelStyle(row.span)"
+                        >
+                            <span class="shrink-0 font-mono text-ld-2xs text-faint">{{
+                                SPAN_KIND_LABEL[row.span.kind]
+                            }}</span>
                             <span class="truncate font-mono text-(--lens-strong)">{{ row.span.label }}</span>
-                            <span class="shrink-0 font-mono tabular-nums text-muted">{{ row.span.d > 0 ? ms(row.span.d) : `+${ms(row.span.t)}` }}</span>
+                            <span class="shrink-0 font-mono tabular-nums text-muted">{{
+                                row.span.d > 0 ? ms(row.span.d) : `+${ms(row.span.t)}`
+                            }}</span>
                         </span>
                     </div>
-                    <div v-else-if="row.group" class="relative h-full">
+                    <div
+                        v-else-if="row.group"
+                        class="relative h-full"
+                    >
                         <span
                             v-for="member in row.group"
                             :key="member.id"
-                            class="absolute top-1/2 h-3 w-[3px] -translate-y-1/2"
+                            class="absolute top-1/2 h-3 w-[3px] -translate-y-1/2 rounded-xs"
                             :class="COLOR[member.kind]"
                             :style="{ left: `${pct(member.t)}%` }"
                         ></span>
-                        <span class="absolute top-1/2 -translate-y-1/2 whitespace-nowrap font-mono text-muted" :style="{ left: `calc(${groupEnd(row.group)}% + 8px)` }">
-                            {{ row.group.length }} {{ PLURAL[row.group[0].kind] }}<template v-if="groupTotal(row.group) > 0"> · {{ ms(groupTotal(row.group)) }}</template>
+                        <span
+                            class="absolute top-1/2 -translate-y-1/2 whitespace-nowrap font-mono text-muted"
+                            :style="{ left: `calc(${groupEnd(row.group)}% + 8px)` }"
+                        >
+                            {{ row.group.length }} {{ PLURAL[row.group[0].kind]
+                            }}<template v-if="groupTotal(row.group) > 0"> · {{ ms(groupTotal(row.group)) }}</template>
                         </span>
                     </div>
                 </div>
             </div>
         </div>
-        <div v-if="notRecorded > 0" class="shrink-0 border-t border-(--lens-divider) px-3.5 py-1.5 text-xs text-faint" data-lens-part="span-overflow">
-            + {{ notRecorded }} more {{ notRecorded === 1 ? 'query' : 'queries' }} not recorded (per-request cap reached)
+        <div
+            v-if="notRecorded > 0"
+            class="shrink-0 border-t border-(--lens-divider) px-3 sm:px-3.5 py-1.5 text-xs text-faint"
+            data-lens-part="span-overflow"
+        >
+            +{{ notRecorded }} more {{ notRecorded === 1 ? 'query' : 'queries' }} not recorded (cap reached)
         </div>
 
         <div
             v-if="selected && place"
-            class="fixed z-50 overflow-auto border border-(--lens-line-strong) shadow-[0_8px_32px_rgba(0,0,0,0.45)]"
-            :style="{ left: `${place.left}px`, top: place.top !== undefined ? `${place.top}px` : 'auto', bottom: place.bottom !== undefined ? `${place.bottom}px` : 'auto', maxHeight: `${place.maxHeight}px`, width: `min(${POP_WIDTH}px, calc(100vw - 16px))` }"
+            class="fixed z-50 overflow-auto rounded-lg border border-(--lens-line-strong) shadow-xl"
+            :style="{
+                left: `${place.left}px`,
+                top: place.top !== undefined ? `${place.top}px` : 'auto',
+                bottom: place.bottom !== undefined ? `${place.bottom}px` : 'auto',
+                maxHeight: `${place.maxHeight}px`,
+                width: `min(${POP_WIDTH}px, calc(100vw - 16px))`
+            }"
         >
-            <SpanDetail :span="selected" :spans="spans" :total="total" @select="select($event)" @close="select(null)" @goto="emit('goto', $event)" />
+            <SpanDetail
+                :span="selected"
+                :spans="spans"
+                :total="total"
+                @select="select($event)"
+                @close="select(null)"
+                @goto="emit('goto', $event)"
+            />
         </div>
     </div>
 </template>

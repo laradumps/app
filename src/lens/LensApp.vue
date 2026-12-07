@@ -35,6 +35,7 @@ import BaselineControl from './BaselineControl.vue';
 import UpdateNotice from './UpdateNotice.vue';
 import CompareTab from './tabs/CompareTab.vue';
 import TimelineTab from './tabs/TimelineTab.vue';
+import HistoryTab from './tabs/HistoryTab.vue';
 import { compare, keyOf, runOf, type Baseline, type Comparison } from './compare';
 import LivewireTab, { type LivewireRow } from './tabs/LivewireTab.vue';
 import HomeTab from './tabs/HomeTab.vue';
@@ -47,12 +48,12 @@ import HttpTab from './tabs/HttpTab.vue';
 import { hasDump, jobDuration, jobStatusClasses, logTime, requestLabel, type DataTab } from './records';
 import SettingsTab from './tabs/SettingsTab.vue';
 import {
-    clampBrightness,
-    clampWarmth,
     HIDEABLE_TAB_LABELS,
     hiddenTabsWithCounts,
     readSettings,
     readThemeMode,
+    resolveColorScheme,
+    resolvePalette,
     THEME_KEY,
     writeSettings,
     type HideableTab,
@@ -129,6 +130,7 @@ const TABS = [
     'artisan',
     'auth',
     'compare',
+    'history',
     'dumps',
     'settings'
 ] as const;
@@ -288,6 +290,7 @@ const navTabs = computed(() => {
     }
 
     if (comparison.value !== null && !hidden.has('compare')) after.push('compare');
+    after.push('history');
 
     const pinnedTab = settings.value.pinnedTab;
     if (pinnedTab && !fixed.includes(pinnedTab) && !after.includes(pinnedTab) && !hidden.has(pinnedTab))
@@ -330,7 +333,7 @@ const onWide = () => (wide.value = wideQuery.matches);
 wideQuery.addEventListener('change', onWide);
 const showPanel = computed(() => wide.value && panelOpen.value);
 
-const BAR_HEIGHT = 38;
+const BAR_HEIGHT = 36;
 
 const drawerHeight = ref<number>(
     savedState?.height && savedState.height >= BAR_HEIGHT && savedState.height <= window.innerHeight * 0.85
@@ -377,7 +380,8 @@ const TAB_ICONS: Record<string, string> = {
     auth: '<path d="M12 3l7 3v5c0 5-3.2 8.5-7 10-3.8-1.5-7-5-7-10V6l7-3z" />',
     compare: '<path d="M7 4v16M7 4l-3 3M7 4l3 3M17 20V4M17 20l-3-3M17 20l3-3" />',
     dumps: '<path d="M8 9l-3 3 3 3M16 9l3 3-3 3M13.5 6l-3 12" />',
-    inspect: '<circle cx="11" cy="11" r="7" /><path d="M21 21l-4.35-4.35" />'
+    inspect: '<circle cx="11" cy="11" r="7" /><path d="M21 21l-4.35-4.35" />',
+    history: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8" /><path d="M3 3v5h5" /><path d="M12 7v5l3 2" />'
 };
 const SCREEN_ICON_PRESETS: Record<string, string> = {
     layers: '<path d="M12 2L2 7l10 5 10-5-10-5z" /><path d="M2 17l10 5 10-5" /><path d="M2 12l10 5 10-5" />',
@@ -433,30 +437,26 @@ const pageLimit = ref(false);
 const isDragging = ref(false);
 const root = ref<HTMLElement | null>(null);
 
-// The loader owns the theme on the host element; saving it here makes the pill and later pages follow.
 const lensHost = document.querySelector('laradumps-lens');
 const osDark = window.matchMedia('(prefers-color-scheme: dark)');
 const themeMode = ref(readThemeMode());
-const theme = ref(lensHost?.getAttribute('data-theme') === 'light' ? 'light' : 'dark');
+const resolvedPalette = ref(resolvePalette(themeMode.value, osDark.matches));
+const theme = ref(resolveColorScheme(resolvedPalette.value));
+lensHost?.setAttribute('data-theme', theme.value);
+lensHost?.setAttribute('data-palette', resolvedPalette.value);
 const setThemeMode = (mode: ThemeMode) => {
     themeMode.value = mode;
-    theme.value = mode === 'system' ? (osDark.matches ? 'dark' : 'light') : mode === 'terminal' ? 'dark' : mode;
+    const palette = resolvePalette(mode, osDark.matches);
+    resolvedPalette.value = palette;
+    theme.value = resolveColorScheme(palette);
     lensHost?.setAttribute('data-theme', theme.value);
+    lensHost?.setAttribute('data-palette', palette);
     try {
         if (mode === 'system') localStorage.removeItem(THEME_KEY);
         else localStorage.setItem(THEME_KEY, mode);
     } catch {}
 };
 const toggleTheme = () => setThemeMode(theme.value === 'dark' ? 'light' : 'dark');
-const setDarkBrightness = (value: number) => {
-    settings.value = { ...settings.value, darkBrightness: clampBrightness(value) };
-    writeSettings(settings.value);
-};
-const setLightWarmth = (value: number) => {
-    settings.value = { ...settings.value, lightWarmth: clampWarmth(value) };
-    writeSettings(settings.value);
-};
-// The loader repaints the host when the OS flips; keep the lamp's label in step.
 const onOsTheme = () => themeMode.value === 'system' && setThemeMode('system');
 osDark.addEventListener('change', onOsTheme);
 
@@ -761,6 +761,7 @@ const tabLabel = (tab: string) => {
     if (tab === 'home') return 'Home';
     if (tab === 'timeline') return 'Timeline';
     if (tab === 'compare') return 'Compare';
+    if (tab === 'history') return 'History';
     if (tab === 'inspect') return 'Inspect';
     if (tab.startsWith('screen:'))
         return standaloneScreens.value.find((s) => `screen:${s.id}` === tab)?.label ?? tab.slice(7);
@@ -888,9 +889,12 @@ const jobQueryGroups = computed(() => {
         }))
         .filter((g) => g.queries.length);
 });
+const hasOwnRequests = computed(() => requests.value.some((r) => !backendIds.has(r.id)));
 const onPage = <T extends { request_id: string }>(items: T[]) =>
-    backendIds.size ? items.filter((i) => !backendIds.has(i.request_id)) : items;
-const pageRequests = computed(() => requests.value.filter((r) => !backendIds.has(r.id)));
+    backendIds.size && hasOwnRequests.value ? items.filter((i) => !backendIds.has(i.request_id)) : items;
+const pageRequests = computed(() =>
+    hasOwnRequests.value ? requests.value.filter((r) => !backendIds.has(r.id)) : requests.value
+);
 const pageLogs = computed(() => onPage(logs.value));
 const pageJobs = computed(() => onPage(jobs.value));
 const pageQueryStats = computed(() => queryStatsOf(onPage(queriesStore.payload)));
@@ -986,6 +990,16 @@ const showRequest = (id: string | null) => {
     selectedRequestId.value = id;
     timeStore.follow = id === null;
     timeStore.setSelectedRequest(id ?? queriesStore.payload[queriesStore.payload.length - 1]?.request_id ?? null);
+};
+
+const openPastRequest = (rec: RequestRecord) => {
+    if (!requests.value.some((r) => r.id === rec.id)) {
+        backendIds.add(rec.id);
+        const at = requests.value.findIndex((r) => r.started_at > rec.started_at);
+        requests.value.splice(at < 0 ? requests.value.length : at, 0, rec);
+    }
+    selectRequest(rec.id);
+    selectTab('home');
 };
 
 const rootRequests = computed(() => shownRequests.value.filter((r) => r.kind !== 'job'));
@@ -1127,13 +1141,59 @@ const openHiddenTabsMenu = (e: MouseEvent) => {
     };
 };
 
+const openTabMenu = (e: MouseEvent, tab: string) => {
+    const items: MenuItem[] = [];
+    if (tab !== 'home' && tab !== 'settings') {
+        items.push({
+            label: settings.value.pinnedTab === tab ? 'Unpin default tab' : 'Open this tab by default on load',
+            run: () => togglePinnedTab(tab)
+        });
+    }
+    if (isRecordingTab(tab)) {
+        items.push({
+            label: `${mutedTabs.value.has(tab) ? 'Resume' : 'Pause'} ${TAB_LABELS[tab]}`,
+            run: () => toggleMute(tab)
+        });
+    }
+    items.push({ label: 'Visible tabs settings…', run: () => selectTab('settings') });
+    menu.value = { x: e.clientX, y: e.clientY, items };
+};
+
 const openMoreMenu = (e: MouseEvent) => {
     const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
-    const items: MenuItem[] = [
+    const items: MenuItem[] = [];
+    if (selectedRecord.value) {
+        const record = selectedRecord.value;
+        items.push(
+            { label: 'Copy summary as Markdown', run: () => copy(requestMarkdown(record)) },
+            { label: 'Copy artisan lens:queries', run: () => copy(`php artisan lens:queries ${record.id}`) },
+            'separator'
+        );
+    }
+    if (isRecordingTab(activeTab.value)) {
+        const tab = activeTab.value;
+        items.push({
+            label: `${mutedTabs.value.has(tab) ? 'Resume' : 'Pause'} ${TAB_LABELS[tab]}`,
+            run: () => toggleMute(tab)
+        });
+    }
+    items.push(
         { label: lensPaused.value ? 'Resume Lens in this browser' : 'Pause Lens in this browser', run: togglePause },
         { label: theme.value === 'dark' ? 'Switch to light theme' : 'Switch to dark theme', run: toggleTheme }
-    ];
+    );
+    if (!inTab && !pageModal.value) {
+        items.push({ label: pinned.value ? 'Float over page' : 'Dock below page', run: togglePin });
+    }
+    if (wide.value && !lowDrawer.value) {
+        items.push({
+            label: panelOpen.value ? 'Hide requests list' : 'Show requests list',
+            run: () => (panelOpen.value = !panelOpen.value)
+        });
+    }
     if (!inTab) items.push({ label: 'Open in a new tab', run: () => emit('expand') });
+    if (requests.value.length > 0) {
+        items.push('separator', { label: 'Clear all requests', run: clearAll, danger: true });
+    }
     menu.value = { x: rect.right - 220, y: rect.bottom + 4, items };
 };
 const openBodyMenu = (e: MouseEvent) => {
@@ -1572,17 +1632,15 @@ onUnmounted(() => {
 <template>
     <div
         ref="root"
-        class="fixed z-[2147483646] flex flex-col bg-base-100 text-base-content text-ld-md border-(--lens-line-strong) shadow-[0_-16px_40px_-20px_rgba(0,0,0,0.35)] font-sans"
+        class="fixed z-[2147483646] flex flex-col bg-base-100 text-base-content text-ld-md border-(--lens-line-strong) shadow-[0_-8px_24px_-8px_rgba(0,0,0,0.22)] font-sans"
         :class="[
             inTab ? 'inset-0 border-t' : 'inset-x-0 bottom-0 border-t',
             lowDrawer ? 'overflow-visible' : 'overflow-clip'
         ]"
-        :data-lens-skin="themeMode === 'terminal' ? 'terminal' : 'clean'"
+        data-lens-skin="clean"
+        :data-lens-palette="resolvedPalette"
         :data-lens-loading="ready ? undefined : ''"
-        :style="[
-            inTab ? { height: '100%' } : barOnly ? {} : { height: panelHeight },
-            { '--lens-bright': String(settings.darkBrightness / 100), '--lens-warm': `${settings.lightWarmth}%` }
-        ]"
+        :style="inTab ? { height: '100%' } : barOnly ? {} : { height: panelHeight }"
         role="region"
         aria-label="LaraDumps Lens"
     >
@@ -1597,10 +1655,6 @@ onUnmounted(() => {
                 class="absolute inset-x-0 top-0 h-px bg-(--lens-accent) opacity-0 transition-opacity group-hover:opacity-100"
                 aria-hidden="true"
             ></span>
-            <span
-                class="absolute left-1/2 top-0 w-12 h-[0.1875rem] -ml-6 rounded-b-ld-xs bg-(--lens-accent) transition-[width,margin] group-hover:w-16 group-hover:-ml-8"
-                aria-hidden="true"
-            ></span>
         </div>
 
         <header
@@ -1611,7 +1665,7 @@ onUnmounted(() => {
         >
             <button
                 type="button"
-                class="shrink-0 flex items-center justify-center px-2.5 border-r border-line font-medium text-base-content/80 hover:text-base-content cursor-pointer"
+                class="shrink-0 flex items-center justify-center px-2 sm:px-2.5 border-r border-line font-medium text-base-content/80 hover:text-base-content cursor-pointer"
                 data-lens-part="brand"
                 :title="inTab ? undefined : 'Collapse to the button'"
                 :aria-label="inTab ? 'LaraDumps' : 'Collapse LaraDumps to the button'"
@@ -1619,13 +1673,13 @@ onUnmounted(() => {
                 @click="emit('close')"
             >
                 <span
-                    class="flex w-7 h-7 shrink-0"
+                    class="flex w-6 h-6 sm:w-7 sm:h-7 shrink-0"
                     v-html="LENS_SVG"
                 ></span>
             </button>
 
             <nav
-                class="flex items-stretch flex-1 min-w-0 overflow-x-auto overflow-y-hidden"
+                class="flex items-stretch flex-1 min-w-0 overflow-x-auto overflow-y-hidden no-sb"
                 data-lens-part="tabs-nav"
                 role="tablist"
                 @keydown="onTabKey"
@@ -1636,7 +1690,7 @@ onUnmounted(() => {
                     type="button"
                     role="tab"
                     :aria-selected="activeTab === tab"
-                    class="group relative flex items-center gap-1 px-2 sm:px-2.5 h-full whitespace-nowrap text-ld-sm font-medium cursor-pointer transition-colors"
+                    class="relative flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 h-full whitespace-nowrap text-ld-sm font-medium cursor-pointer transition-colors"
                     data-lens-part="tab"
                     :class="
                         activeTab === tab
@@ -1644,11 +1698,12 @@ onUnmounted(() => {
                             : 'text-muted hover:text-(--lens-strong) hover:bg-(--lens-inset)'
                     "
                     @click="selectTab(tab)"
+                    @contextmenu.prevent="openTabMenu($event, tab)"
                 >
                     <svg
                         v-if="settings.tabIcons && tabIcon(tab)"
-                        class="w-3.5 h-3.5 shrink-0 opacity-75"
-                        :class="tab === 'home' ? '' : settings.pinnedTab === tab ? 'hidden' : 'group-hover:hidden'"
+                        class="w-3.5 h-3.5 shrink-0"
+                        :class="activeTab === tab ? 'text-(--lens-accent-text)' : 'opacity-70'"
                         viewBox="0 0 24 24"
                         fill="none"
                         stroke="currentColor"
@@ -1660,64 +1715,31 @@ onUnmounted(() => {
                     ></svg>
                     <span data-lens-part="tab-label">{{ tabLabel(tab) }}</span>
                     <span
-                        v-if="tab !== 'home'"
-                        role="button"
-                        tabindex="-1"
-                        class="shrink-0 items-center justify-center transition-opacity"
-                        :class="[
-                            settings.tabIcons && tabIcon(tab) ? '-order-1 w-3.5 h-3.5' : 'w-3 h-3',
-                            settings.pinnedTab === tab
-                                ? 'flex opacity-90 text-(--lens-accent)'
-                                : settings.tabIcons && tabIcon(tab)
-                                  ? 'hidden group-hover:flex opacity-50 hover:opacity-95!'
-                                  : 'flex invisible group-hover:visible opacity-50 hover:opacity-95!'
-                        ]"
-                        :title="
-                            settings.pinnedTab === tab ? 'Unpin: reloads open Home again' : 'Pin: reloads open this tab'
-                        "
-                        :aria-label="settings.pinnedTab === tab ? `Unpin ${tabLabel(tab)}` : `Pin ${tabLabel(tab)}`"
+                        v-if="settings.pinnedTab === tab"
+                        class="w-1.5 h-1.5 rounded-full bg-(--lens-accent) shrink-0"
+                        title="Default tab on load"
                         data-lens-part="tab-pin"
-                        @click.stop="togglePinnedTab(tab)"
-                    >
-                        <svg
-                            class="w-3 h-3"
-                            viewBox="0 0 24 24"
-                            :fill="settings.pinnedTab === tab ? 'currentColor' : 'none'"
-                            stroke="currentColor"
-                            stroke-width="2"
-                            stroke-linecap="round"
-                            stroke-linejoin="round"
-                            aria-hidden="true"
-                        >
-                            <path d="M12 17v5" />
-                            <path d="M9 10.76V6h6v4.76l2.5 3.24H6.5L9 10.76z" />
-                            <path d="M8 3h8" />
-                        </svg>
-                    </span>
+                    ></span>
                     <span
                         v-if="tabCount(tab) !== null && tabCount(tab) !== 0"
-                        class="min-w-[1.0625rem] h-[1.0625rem] px-1 inline-flex items-center justify-center rounded-full font-mono text-[10px] leading-none font-medium tabular-nums"
-                        :class="
-                            activeTab === tab
-                                ? 'bg-(--lens-strong) text-base-100'
-                                : 'bg-(--lens-badge) text-(--lens-strong)'
-                        "
+                        class="font-mono text-[10.5px] leading-none font-medium tabular-nums"
+                        :class="activeTab === tab ? 'text-(--lens-accent-text)' : 'text-faint'"
                         data-lens-part="tab-count"
                         >{{ tabCount(tab) }}</span
                     >
                     <span
                         v-if="tab === 'queries' && queryStats.nPlusOne > 0"
-                        class="px-1.5 py-px rounded-[0.5625rem] bg-(--lens-warn) text-(--lens-warn-content) text-ld-xs font-semibold"
+                        class="px-1.5 py-px rounded-md bg-(--lens-warn-soft) text-(--lens-warn) ring-1 ring-inset ring-(--lens-warn-ring) text-[10px] font-medium tabular-nums"
                         title="Call sites running the same query with different bindings"
                         data-lens-part="tab-warn"
                         >{{ queryStats.nPlusOne }} N+1</span
                     >
                     <span
                         v-if="tab === 'queries' && queryStats.failed > 0"
-                        class="px-1.5 py-px rounded-[0.5625rem] bg-error text-(--lens-warn-content) text-ld-xs font-semibold"
+                        class="px-1.5 py-px rounded-md bg-(--lens-error-soft) text-(--lens-error) ring-1 ring-inset ring-(--lens-error-ring) text-[10px] font-medium tabular-nums"
                         title="Failed queries"
                         data-lens-part="tab-warn"
-                        >{{ queryStats.failed }} failed</span
+                        >{{ queryStats.failed }} err</span
                     >
                     <span
                         v-if="mutedTabs.has(tab)"
@@ -1747,23 +1769,23 @@ onUnmounted(() => {
                 <button
                     v-if="hiddenTabsWithData.length > 0"
                     type="button"
-                    class="ml-1 self-center shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-ld-xs font-medium border border-line bg-(--lens-inset) text-muted hover:text-(--lens-strong) hover:border-(--lens-line-strong) cursor-pointer whitespace-nowrap"
+                    class="ml-1 self-center shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-ld-xs font-medium border border-line bg-(--lens-inset) text-muted hover:text-(--lens-strong) hover:border-(--lens-line-strong) cursor-pointer whitespace-nowrap"
                     data-lens-part="hidden-tabs"
                     :title="`Hidden tabs with data: ${hiddenTabsTooltip}`"
                     aria-haspopup="menu"
                     @click="openHiddenTabsMenu"
                 >
-                    +{{ hiddenTabsWithData.length }} hidden
+                    <span>+{{ hiddenTabsWithData.length }}</span>
+                    <span class="hidden sm:inline">hidden</span>
                 </button>
             </nav>
 
             <div
-                class="shrink-0 flex items-center gap-1 px-1.5 border-l border-line text-muted text-xs"
+                class="shrink-0 flex items-center gap-0.5 sm:gap-1 px-1 sm:px-1.5 border-l border-line text-muted text-xs"
                 data-lens-part="meta"
             >
                 <RequestPicker
                     ref="picker"
-                    class="hidden sm:block"
                     :requests="shownRequests"
                     :selected-id="selectedRequestId"
                     :counts="tabCounts"
@@ -1788,11 +1810,12 @@ onUnmounted(() => {
                 />
                 <span
                     v-if="durationLabel"
-                    class="hidden lg:flex -ml-1 shrink-0 font-mono text-ld-xs tabular-nums"
+                    class="hidden xl:inline-flex shrink-0 font-mono text-ld-xs text-faint tabular-nums pr-1"
                     title="Request duration"
-                    >· {{ durationLabel }}</span
+                    >{{ durationLabel }}</span
                 >
                 <UpdateNotice
+                    class="hidden sm:block"
                     :url="lensUrl"
                     :upward="lowDrawer"
                 />
@@ -1814,48 +1837,40 @@ onUnmounted(() => {
                     <button
                         v-if="configDiffCount > 0"
                         type="button"
-                        class="h-6 px-2 mr-1 inline-flex items-center gap-1 rounded-md text-ld-xs font-medium bg-warning/15 text-warning border border-warning/30 hover:bg-warning/25 cursor-pointer"
+                        class="h-6 px-2 mr-0.5 inline-flex items-center gap-1 rounded-md text-ld-xs font-medium bg-(--lens-warn-soft) text-(--lens-warn) ring-1 ring-inset ring-(--lens-warn-ring) hover:brightness-95 cursor-pointer whitespace-nowrap"
                         :disabled="configFixing"
                         :title="`${configDiffTitle} — Click to update laradumps.yaml`"
                         @click="syncConfig"
                     >
-                        <span>{{ configFixing ? 'Fixing…' : `Fix yaml (${configDiffCount})` }}</span>
+                        <span>{{ configFixing ? 'Syncing…' : `Sync yaml (${configDiffCount})` }}</span>
                     </button>
                     <span
                         v-else-if="configFixed"
-                        class="px-2 mr-1 text-ld-xs font-medium text-success"
+                        class="hidden sm:inline px-1.5 mr-0.5 text-ld-xs font-medium text-(--lens-post)"
                     >
-                        yaml updated
+                        yaml synced
                     </span>
                     <button
-                        v-if="isRecordingTab(activeTab)"
+                        v-if="isRecordingTab(activeTab) && mutedTabs.has(activeTab)"
                         type="button"
-                        class="w-7 h-7 inline-flex items-center justify-center rounded-md hover:bg-(--lens-raised) cursor-pointer"
-                        :class="
-                            mutedTabs.has(activeTab) ? 'text-(--lens-warn)' : 'text-muted hover:text-(--lens-strong)'
-                        "
-                        :title="
-                            mutedTabs.has(activeTab)
-                                ? `Resume ${TAB_LABELS[activeTab]}: record them again from the next request`
-                                : `Pause ${TAB_LABELS[activeTab]}: the next requests record none, so they stop piling up`
-                        "
-                        :aria-label="`${mutedTabs.has(activeTab) ? 'Resume' : 'Pause'} ${TAB_LABELS[activeTab]}`"
-                        :aria-pressed="mutedTabs.has(activeTab)"
+                        class="h-6 px-1.5 inline-flex items-center gap-1 rounded-md bg-(--lens-warn-soft) text-(--lens-warn) ring-1 ring-inset ring-(--lens-warn-ring) text-ld-xs font-medium cursor-pointer"
+                        :title="`Resume ${TAB_LABELS[activeTab]}`"
+                        :aria-label="`Resume ${TAB_LABELS[activeTab]}`"
+                        aria-pressed="true"
+                        @click="toggleMute(activeTab)"
+                    >
+                        Resume
+                    </button>
+                    <button
+                        v-else-if="isRecordingTab(activeTab)"
+                        type="button"
+                        class="w-7 h-7 inline-flex items-center justify-center rounded-md text-muted hover:bg-(--lens-raised) hover:text-(--lens-strong) cursor-pointer"
+                        :title="`Pause ${TAB_LABELS[activeTab]} for the next requests`"
+                        :aria-label="`Pause ${TAB_LABELS[activeTab]}`"
+                        aria-pressed="false"
                         @click="toggleMute(activeTab)"
                     >
                         <svg
-                            v-if="mutedTabs.has(activeTab)"
-                            class="w-[0.9375rem] h-[0.9375rem]"
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="currentColor"
-                            stroke-width="2"
-                            aria-hidden="true"
-                        >
-                            <path d="M7 5l12 7-12 7z" />
-                        </svg>
-                        <svg
-                            v-else
                             class="w-[0.9375rem] h-[0.9375rem]"
                             viewBox="0 0 24 24"
                             fill="none"
@@ -1869,45 +1884,14 @@ onUnmounted(() => {
                     <button
                         v-if="lensPaused"
                         type="button"
-                        class="w-7 h-7 inline-flex items-center justify-center rounded-md hover:bg-(--lens-raised) cursor-pointer"
-                        :class="
-                            lensPaused
-                                ? 'text-(--lens-warn) bg-(--lens-warn)/12'
-                                : 'text-muted hover:text-(--lens-strong)'
-                        "
-                        :title="
-                            lensPaused
-                                ? 'Lens is paused in this browser: your next requests record nothing. Click to resume'
-                                : 'Pause Lens in this browser: your next requests record nothing. Others on this app keep recording'
-                        "
-                        :aria-label="lensPaused ? 'Resume Lens in this browser' : 'Pause Lens in this browser'"
-                        :aria-pressed="lensPaused"
+                        class="h-6 px-1.5 inline-flex items-center gap-1 rounded-md bg-(--lens-warn-soft) text-(--lens-warn) ring-1 ring-inset ring-(--lens-warn-ring) text-ld-xs font-medium cursor-pointer"
+                        title="Resume Lens in this browser"
+                        aria-label="Resume Lens in this browser"
+                        aria-pressed="true"
                         data-lens-part="pause-all"
                         @click="togglePause"
                     >
-                        <svg
-                            class="w-[0.9375rem] h-[0.9375rem]"
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="currentColor"
-                            stroke-width="2"
-                            aria-hidden="true"
-                        >
-                            <circle
-                                cx="12"
-                                cy="12"
-                                r="9"
-                            />
-                            <path
-                                v-if="lensPaused"
-                                d="M10 8.5l5 3.5-5 3.5z"
-                                fill="currentColor"
-                            />
-                            <path
-                                v-else
-                                d="M10 9v6M14 9v6"
-                            />
-                        </svg>
+                        Paused
                     </button>
                     <button
                         type="button"
@@ -1975,13 +1959,9 @@ onUnmounted(() => {
                         type="button"
                         class="hidden sm:inline-flex w-7 h-7 items-center justify-center rounded-md text-muted hover:bg-(--lens-raised) hover:text-(--lens-strong) cursor-pointer"
                         :title="
-                            !pinned && !pageModal
-                                ? 'Dock to the bottom: keep the page beside the panel'
-                                : barOnly
-                                  ? 'Open panel'
-                                  : 'Minimize to the bar (Esc)'
+                            !pinned && !pageModal ? 'Dock to bottom' : barOnly ? 'Open panel' : 'Minimize to bar (Esc)'
                         "
-                        :aria-label="!pinned && !pageModal ? 'Dock to the bottom' : barOnly ? 'Open panel' : 'Minimize'"
+                        :aria-label="!pinned && !pageModal ? 'Dock to bottom' : barOnly ? 'Open panel' : 'Minimize'"
                         :aria-expanded="pinned || pageModal ? !barOnly : undefined"
                         @click="toggleBarCollapse"
                     >
@@ -2021,12 +2001,12 @@ onUnmounted(() => {
 
         <div
             v-if="isExpired && !barOnly"
-            class="px-4 py-2 bg-error/20 border-b border-error/30 text-error text-xs flex items-center justify-between"
+            class="px-3 sm:px-4 py-1.5 bg-(--lens-error-soft) border-b border-(--lens-error-ring) text-(--lens-error) text-xs flex items-center justify-between gap-2"
         >
-            <span>This page's data expired. Reload the page to record new dumps.</span>
+            <span>Page data expired. Reload to record new activity.</span>
             <button
                 type="button"
-                class="underline font-bold"
+                class="shrink-0 underline font-semibold cursor-pointer"
                 @click="reloadPage"
             >
                 Reload
@@ -2034,13 +2014,13 @@ onUnmounted(() => {
         </div>
         <div
             v-else-if="pageLimit && !barOnly"
-            class="px-4 py-2 bg-(--lens-warn)/15 border-b border-(--lens-warn)/30 text-(--lens-warn) text-xs flex items-center justify-between"
+            class="px-3 sm:px-4 py-1.5 bg-(--lens-warn-soft) border-b border-(--lens-warn-ring) text-(--lens-warn) text-xs flex items-center justify-between gap-2"
             data-lens-part="page-limit"
         >
-            <span>Recording stopped for this page: size limit reached. Reload the page to start fresh.</span>
+            <span>Recording limit reached for this page. Reload to start fresh.</span>
             <button
                 type="button"
-                class="underline font-bold"
+                class="shrink-0 underline font-semibold cursor-pointer"
                 @click="reloadPage"
             >
                 Reload
@@ -2048,16 +2028,13 @@ onUnmounted(() => {
         </div>
         <div
             v-else-if="pageFull && !barOnly"
-            class="px-4 py-2 bg-(--lens-warn)/15 border-b border-(--lens-warn)/30 text-(--lens-warn) text-xs flex items-center justify-between"
+            class="px-3 sm:px-4 py-1.5 bg-(--lens-warn-soft) border-b border-(--lens-warn-ring) text-(--lens-warn) text-xs flex items-center justify-between gap-2"
             data-lens-part="page-full"
         >
-            <span
-                >This page reached Lens's 2 MB limit: newer requests are not recorded. Reload the page to start
-                over.</span
-            >
+            <span>2 MB page buffer full. Reload to record newer requests.</span>
             <button
                 type="button"
-                class="underline font-bold"
+                class="shrink-0 underline font-semibold cursor-pointer"
                 @click="reloadPage"
             >
                 Reload
@@ -2074,15 +2051,12 @@ onUnmounted(() => {
             >
                 <div
                     v-if="lensPaused"
-                    class="shrink-0 flex items-center gap-2 px-3 py-1.5 text-xs bg-warning/10 text-warning border-b border-line"
+                    class="shrink-0 flex items-center gap-2 px-3 sm:px-4 py-1.5 text-xs bg-(--lens-warn-soft) text-(--lens-warn) border-b border-(--lens-warn-ring)"
                 >
-                    <span
-                        >Lens paused in this browser: your next requests record nothing. Others keep recording. What is
-                        here stays.</span
-                    >
+                    <span>Lens paused in this browser.</span>
                     <button
                         type="button"
-                        class="ml-auto font-semibold underline cursor-pointer"
+                        class="ml-auto font-semibold underline cursor-pointer shrink-0"
                         @click="togglePause"
                     >
                         Resume
@@ -2090,12 +2064,12 @@ onUnmounted(() => {
                 </div>
                 <div
                     v-else-if="isRecordingTab(activeTab) && mutedTabs.has(activeTab)"
-                    class="shrink-0 flex items-center gap-2 px-3 py-1.5 text-xs bg-warning/10 text-warning border-b border-line"
+                    class="shrink-0 flex items-center gap-2 px-3 sm:px-4 py-1.5 text-xs bg-(--lens-warn-soft) text-(--lens-warn) border-b border-(--lens-warn-ring)"
                 >
-                    <span>{{ TAB_LABELS[activeTab] }} paused: new requests record none. What is here stays.</span>
+                    <span>{{ TAB_LABELS[activeTab] }} paused for next requests.</span>
                     <button
                         type="button"
-                        class="ml-auto font-semibold underline cursor-pointer"
+                        class="ml-auto font-semibold underline cursor-pointer shrink-0"
                         @click="toggleMute(activeTab)"
                     >
                         Resume
@@ -2103,12 +2077,11 @@ onUnmounted(() => {
                 </div>
                 <div
                     v-if="tabOverflow > 0 && TAB_LABELS[activeTab]"
-                    class="shrink-0 px-3 py-1.5 text-xs bg-warning/10 text-warning border-b border-line"
+                    class="shrink-0 px-3 sm:px-4 py-1.5 text-xs bg-(--lens-warn-soft) text-(--lens-warn) border-b border-(--lens-warn-ring)"
                     data-lens-part="tab-overflow"
                 >
-                    {{ tabOverflow }} more {{ TAB_LABELS[activeTab].toLowerCase() }} not recorded: Lens keeps
-                    {{ tabLimit }} per tab in a request. Raise <code class="font-mono">lens.max_entries</code> in
-                    laradumps.yaml to keep more.
+                    {{ tabOverflow }} {{ TAB_LABELS[activeTab].toLowerCase() }} truncated (limit {{ tabLimit }}). Adjust
+                    <code class="font-mono">lens.max_entries</code> in <code class="font-mono">laradumps.yaml</code>.
                 </div>
                 <details
                     v-if="selectedRecord?.kind === 'job' && DATA_TABS.includes(activeTab) && activeTab !== 'jobs'"
@@ -2116,7 +2089,9 @@ onUnmounted(() => {
                     class="group shrink-0 text-xs border-b border-line"
                     data-lens-part="job-card"
                 >
-                    <summary class="flex items-center gap-2 px-4 py-2 cursor-pointer list-none hover:bg-base-content/4">
+                    <summary
+                        class="flex items-center gap-2 px-3 sm:px-4 py-2 cursor-pointer list-none hover:bg-(--lens-inset)"
+                    >
                         <span
                             class="w-1.5 h-1.5 shrink-0 rounded-full"
                             :class="
@@ -2145,7 +2120,7 @@ onUnmounted(() => {
                             <button
                                 v-if="selectedRecord.parent && requests.some((r) => r.id === selectedRecord!.parent)"
                                 type="button"
-                                class="font-mono text-base-content hover:text-primary hover:underline cursor-pointer"
+                                class="font-mono text-(--lens-strong) hover:text-(--lens-accent-text) hover:underline cursor-pointer"
                                 @click.stop.prevent="selectRequest(selectedRecord.parent)"
                             >
                                 {{ requestLabel(requests, selectedRecord.parent) }}
@@ -2161,11 +2136,10 @@ onUnmounted(() => {
                             >›</span
                         >
                     </summary>
-                    <!-- 40% of the panel at most, so a short drawer still shows the tab below. -->
-                    <div class="pr-3 pb-3 pl-6 space-y-2 max-h-[min(16rem,40cqh)] overflow-auto">
+                    <div class="pr-3 pb-3 pl-4 sm:pl-6 space-y-2 max-h-[min(16rem,40cqh)] overflow-auto">
                         <div
                             v-if="selectedJob?.exception"
-                            class="font-mono text-error break-all"
+                            class="font-mono text-(--lens-error) break-all"
                         >
                             {{ selectedJob.exception }}
                         </div>
@@ -2183,25 +2157,25 @@ onUnmounted(() => {
                             v-else-if="!selectedJob"
                             class="text-muted"
                         >
-                            Waiting for the job record…
+                            Waiting for job record…
                         </p>
                     </div>
                 </details>
                 <div
                     v-if="latestWithTab"
-                    class="shrink-0 flex items-center gap-2 px-4 py-1.5 text-xs text-muted border-b border-line"
+                    class="shrink-0 flex items-center gap-2 px-3 sm:px-4 py-1.5 text-xs text-muted border-b border-line"
                 >
                     <span class="min-w-0 truncate">
-                        Nothing for {{ TAB_LABELS[activeTab] }} in this request. Latest with it:
-                        <span class="font-mono text-base-content">{{ latestWithTab.label }}</span>
-                        <span class="tabular-nums"> at {{ logTime(latestWithTab.at) }}</span>
+                        Empty here · Latest {{ TAB_LABELS[activeTab] }}:
+                        <span class="font-mono text-(--lens-strong)">{{ latestWithTab.label }}</span>
+                        <span class="hidden sm:inline tabular-nums"> at {{ logTime(latestWithTab.at) }}</span>
                     </span>
                     <button
                         type="button"
-                        class="ml-auto shrink-0 font-semibold text-primary cursor-pointer hover:underline"
+                        class="ml-auto shrink-0 font-medium text-(--lens-accent-text) cursor-pointer hover:underline"
                         @click="selectRequest(latestWithTab.id)"
                     >
-                        Show it →
+                        Show →
                     </button>
                 </div>
                 <div class="flex-1 min-h-0 overflow-auto">
@@ -2267,8 +2241,7 @@ onUnmounted(() => {
                         :theme-mode="themeMode"
                         :resolved-theme="theme"
                         @theme="setThemeMode"
-                        @brightness="setDarkBrightness"
-                        @warmth="setLightWarmth"
+                        @pin-tab="(tab) => (settings = { ...settings, pinnedTab: tab || null })"
                         @toggle-tab="toggleHiddenTab"
                         @toggle-observer="toggleYamlObserver"
                         :pinned="pinned"
@@ -2283,13 +2256,13 @@ onUnmounted(() => {
 
                     <div
                         v-else-if="activeTab === 'dumps'"
-                        class="flex flex-col shrink-0 rounded-sm text-base w-full min-h-full"
+                        class="flex flex-col shrink-0 text-base w-full min-h-full"
                     >
                         <div
                             data-ld-part="toolbar"
-                            class="sticky top-0 z-80 shrink-0 flex items-center w-full h-10 pl-4 pr-2.5 gap-3 border-b border-base-content/[0.06] bg-base-200"
+                            class="sticky top-0 z-80 shrink-0 flex items-center w-full h-9 px-3 sm:px-4 gap-3 border-b border-line bg-(--lens-inset)"
                         >
-                            <span class="flex-1 text-ld-md font-semibold text-base-content/90 tabular-nums select-none">
+                            <span class="flex-1 text-ld-sm font-medium text-(--lens-strong) tabular-nums select-none">
                                 {{ screenDumps.length }} {{ screenDumps.length === 1 ? 'dump' : 'dumps' }}
                             </span>
                         </div>
@@ -2305,20 +2278,24 @@ onUnmounted(() => {
                     <template v-else-if="activeTab === 'queries'">
                         <div
                             v-if="queriesSubTabs.length > 1"
-                            class="flex items-center gap-1 px-3.5 py-1.5 border-b border-line bg-base-200/40"
+                            class="flex items-center gap-1 px-3 sm:px-4 py-1.5 border-b border-line bg-(--lens-inset) overflow-x-auto no-sb"
                         >
                             <button
                                 v-for="sub in queriesSubTabs"
                                 :key="sub.id"
                                 type="button"
-                                class="btn btn-xs"
-                                :class="activeQueriesSubTab === sub.id ? 'btn-primary' : 'btn-ghost'"
+                                class="shrink-0 inline-flex items-center gap-1.5 h-6 px-2.5 rounded-md text-ld-xs font-medium cursor-pointer transition-colors"
+                                :class="
+                                    activeQueriesSubTab === sub.id
+                                        ? 'bg-base-200 text-(--lens-strong) ring-1 ring-(--lens-line-strong)'
+                                        : 'text-muted hover:text-(--lens-strong) hover:bg-(--lens-raised)'
+                                "
                                 @click="queriesSubTab = sub.id"
                             >
                                 <span>{{ sub.label }}</span>
                                 <span
                                     v-if="sub.count"
-                                    class="badge badge-xs badge-ghost ms-1 tabular-nums"
+                                    class="font-mono text-[10px] opacity-75 tabular-nums"
                                     >{{ sub.count }}</span
                                 >
                             </button>
@@ -2394,6 +2371,12 @@ onUnmounted(() => {
                         :rows="shownLivewire"
                     />
 
+                    <HistoryTab
+                        v-else-if="activeTab === 'history'"
+                        :search="api.history"
+                        @open="openPastRequest"
+                    />
+
                     <CompareTab
                         v-else-if="activeTab === 'compare' && comparison"
                         :comparison="comparison"
@@ -2453,20 +2436,24 @@ onUnmounted(() => {
                     <template v-else-if="activeTab === 'mail'">
                         <div
                             v-if="mailSubTabs.length > 1"
-                            class="flex items-center gap-1 px-3.5 py-1.5 border-b border-line bg-base-200/40"
+                            class="flex items-center gap-1 px-3 sm:px-4 py-1.5 border-b border-line bg-(--lens-inset) overflow-x-auto no-sb"
                         >
                             <button
                                 v-for="sub in mailSubTabs"
                                 :key="sub.id"
                                 type="button"
-                                class="btn btn-xs"
-                                :class="activeMailSubTab === sub.id ? 'btn-primary' : 'btn-ghost'"
+                                class="shrink-0 inline-flex items-center gap-1.5 h-6 px-2.5 rounded-md text-ld-xs font-medium cursor-pointer transition-colors"
+                                :class="
+                                    activeMailSubTab === sub.id
+                                        ? 'bg-base-200 text-(--lens-strong) ring-1 ring-(--lens-line-strong)'
+                                        : 'text-muted hover:text-(--lens-strong) hover:bg-(--lens-raised)'
+                                "
                                 @click="mailSubTab = sub.id"
                             >
                                 <span>{{ sub.label }}</span>
                                 <span
                                     v-if="sub.count"
-                                    class="badge badge-xs badge-ghost ms-1 tabular-nums"
+                                    class="font-mono text-[10px] opacity-75 tabular-nums"
                                     >{{ sub.count }}</span
                                 >
                             </button>
@@ -2490,20 +2477,24 @@ onUnmounted(() => {
                     <template v-else-if="activeTab === 'inspect'">
                         <div
                             v-if="inspectSubTabs.length > 1"
-                            class="flex items-center gap-1 px-3.5 py-1.5 border-b border-line bg-base-200/40 overflow-x-auto"
+                            class="flex items-center gap-1 px-3 sm:px-4 py-1.5 border-b border-line bg-(--lens-inset) overflow-x-auto no-sb"
                         >
                             <button
                                 v-for="sub in inspectSubTabs"
                                 :key="sub.id"
                                 type="button"
-                                class="btn btn-xs shrink-0"
-                                :class="activeInspectSubTab === sub.id ? 'btn-primary' : 'btn-ghost'"
+                                class="shrink-0 inline-flex items-center gap-1.5 h-6 px-2.5 rounded-md text-ld-xs font-medium cursor-pointer transition-colors"
+                                :class="
+                                    activeInspectSubTab === sub.id
+                                        ? 'bg-base-200 text-(--lens-strong) ring-1 ring-(--lens-line-strong)'
+                                        : 'text-muted hover:text-(--lens-strong) hover:bg-(--lens-raised)'
+                                "
                                 @click="inspectSubTab = sub.id"
                             >
                                 <span>{{ sub.label }}</span>
                                 <span
                                     v-if="sub.count"
-                                    class="badge badge-xs badge-ghost ms-1 tabular-nums"
+                                    class="font-mono text-[10px] opacity-75 tabular-nums"
                                     >{{ sub.count }}</span
                                 >
                             </button>
@@ -2585,7 +2576,7 @@ onUnmounted(() => {
         </div>
         <footer
             v-if="inTab"
-            class="shrink-0 flex items-center justify-between gap-3 px-3 py-1.5 border-t border-line text-ld-xs text-muted"
+            class="shrink-0 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-3 sm:px-4 py-1.5 border-t border-line text-ld-xs text-muted"
             data-lens-part="tab-footer"
         >
             <span
@@ -2602,7 +2593,7 @@ onUnmounted(() => {
                 href="https://laradumps.dev"
                 target="_blank"
                 rel="noopener"
-                class="text-(--lens-accent) hover:underline"
+                class="text-(--lens-accent-text) hover:underline"
                 >laradumps.dev →</a
             >
         </footer>

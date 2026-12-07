@@ -37,7 +37,9 @@ watch(
 const chip = computed(() => {
     const cmp = props.comparison;
     if (!cmp) return null;
-    const parts = [cmp.queries ? `${signed(cmp.queries)} ${Math.abs(cmp.queries) === 1 ? 'query' : 'queries'}` : 'same queries'];
+    const parts = [
+        cmp.queries ? `${signed(cmp.queries)} ${Math.abs(cmp.queries) === 1 ? 'query' : 'queries'}` : 'same queries'
+    ];
     if (cmp.nPlusOne < 0) parts.push('N+1 fixed');
     if (cmp.showTime) parts.push(signed(cmp.run.duration_ms - cmp.baseline.duration_ms, ' ms'));
     return { parts, cold: cmp.cold, newNPlusOne: cmp.newNPlusOne.length > 0, verdict: cmp.verdict };
@@ -56,7 +58,7 @@ const openPopover = () => {
         open.value = false;
         return;
     }
-    name.value = isExisting.value ? (props.baseline?.name ?? '') : (props.defaultName || props.routeKey || '');
+    name.value = isExisting.value ? (props.baseline?.name ?? '') : props.defaultName || props.routeKey || '';
     open.value = true;
     nextTick(() => {
         inputRef.value?.focus();
@@ -115,14 +117,14 @@ onUnmounted(() => window.removeEventListener('pointerdown', onOutside, true));
             >
             <span
                 v-if="chip.newNPlusOne"
-                class="px-1 rounded bg-error text-error-content text-ld-2xs font-semibold"
+                class="px-1 rounded bg-(--lens-error-soft) text-(--lens-error) ring-1 ring-inset ring-(--lens-error-ring) text-ld-2xs font-semibold"
                 >N+1</span
             >
         </button>
         <button
             v-else-if="isExisting && baseline"
             type="button"
-            class="w-8 h-8 inline-flex items-center justify-center rounded-md text-(--lens-accent) cursor-pointer hover:bg-(--lens-raised)"
+            class="w-7 h-7 sm:w-8 sm:h-8 inline-flex items-center justify-center rounded-md text-(--lens-accent-text) cursor-pointer hover:bg-(--lens-raised)"
             data-lens-part="baseline-button"
             :title="`Baseline: ${baseline.name}`"
             :aria-label="`Baseline: ${baseline.name}`"
@@ -143,9 +145,9 @@ onUnmounted(() => window.removeEventListener('pointerdown', onOutside, true));
         <button
             v-else-if="canSave"
             type="button"
-            class="w-8 h-8 inline-flex items-center justify-center rounded-md text-muted cursor-pointer hover:bg-(--lens-raised) hover:text-(--lens-strong)"
+            class="w-7 h-7 sm:w-8 sm:h-8 inline-flex items-center justify-center rounded-md text-muted cursor-pointer hover:bg-(--lens-raised) hover:text-(--lens-strong)"
             data-lens-part="save-baseline"
-            title="Save this run as a baseline to compare the same route on another branch"
+            title="Save this run as a baseline"
             aria-label="Save baseline"
             :aria-expanded="open"
             @click="openPopover"
@@ -166,7 +168,7 @@ onUnmounted(() => window.removeEventListener('pointerdown', onOutside, true));
             v-if="open"
             role="dialog"
             aria-label="Baseline"
-            class="absolute right-0 z-40 w-[17rem] max-w-[calc(100vw-1.5rem)] flex flex-col rounded-lg border border-(--lens-line-strong) bg-(--lens-popover) shadow-[0_12px_32px_rgba(0,0,0,0.45)] text-xs text-base-content"
+            class="absolute right-0 z-40 w-[min(17rem,calc(100vw-1rem))] flex flex-col rounded-lg border border-(--lens-line-strong) bg-(--lens-popover) shadow-lg text-xs text-base-content"
             :class="upward ? 'bottom-[calc(100%+0.375rem)]' : 'top-[calc(100%+0.375rem)]'"
             data-lens-part="baseline-popover"
             @keydown.esc.stop="cancel"
@@ -174,7 +176,7 @@ onUnmounted(() => window.removeEventListener('pointerdown', onOutside, true));
             <div class="flex items-center justify-between gap-2 px-3 py-2 border-b border-line">
                 <div class="flex items-center gap-1.5 min-w-0">
                     <svg
-                        class="w-3 h-3 shrink-0 text-(--lens-accent)"
+                        class="w-3 h-3 shrink-0 text-(--lens-accent-text)"
                         viewBox="0 0 24 24"
                         :fill="isExisting ? 'currentColor' : 'none'"
                         stroke="currentColor"
@@ -183,7 +185,9 @@ onUnmounted(() => window.removeEventListener('pointerdown', onOutside, true));
                     >
                         <path d="M6 3h12v18l-6-4-6 4z" />
                     </svg>
-                    <strong class="font-semibold text-(--lens-strong)">{{ isExisting ? 'Baseline' : 'Save baseline' }}</strong>
+                    <strong class="font-semibold text-(--lens-strong)">{{
+                        isExisting ? 'Baseline' : 'Save baseline'
+                    }}</strong>
                 </div>
                 <span class="font-mono text-ld-xs text-muted truncate">{{ baseline?.key || routeKey }}</span>
             </div>
@@ -202,7 +206,11 @@ onUnmounted(() => window.removeEventListener('pointerdown', onOutside, true));
                     v-if="isExisting && baseline"
                     class="text-ld-xs text-muted font-mono truncate"
                 >
-                    {{ baseline.queries }}q · {{ Math.round(baseline.duration_ms) }}ms<template v-if="baseline.n_plus_one"> · {{ baseline.n_plus_one }} N+1</template>
+                    {{ baseline.queries }}q · {{ Math.round(baseline.duration_ms) }}ms<template
+                        v-if="baseline.n_plus_one"
+                    >
+                        · {{ baseline.n_plus_one }} N+1</template
+                    >
                 </div>
             </div>
 
@@ -210,7 +218,7 @@ onUnmounted(() => window.removeEventListener('pointerdown', onOutside, true));
                 <button
                     v-if="isExisting"
                     type="button"
-                    class="mr-auto px-2 py-1 rounded-md text-error hover:bg-error/10 text-ld-xs font-medium cursor-pointer"
+                    class="mr-auto px-2 py-1 rounded-md text-(--lens-error) hover:bg-(--lens-error-soft) text-ld-xs font-medium cursor-pointer"
                     @click="remove"
                 >
                     Remove
@@ -224,7 +232,7 @@ onUnmounted(() => window.removeEventListener('pointerdown', onOutside, true));
                 </button>
                 <button
                     type="button"
-                    class="px-2.5 py-1 rounded-md bg-(--lens-accent) text-(--lens-warn-content) text-ld-xs font-semibold cursor-pointer"
+                    class="px-2.5 py-1 rounded-md bg-(--lens-accent) text-(--lens-accent-content) text-ld-xs font-semibold cursor-pointer"
                     @click="submit"
                 >
                     Save

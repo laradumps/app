@@ -148,6 +148,14 @@ const onKey = (e: KeyboardEvent) => {
                 />
             </label>
             <button
+                v-if="unread?.size"
+                type="button"
+                class="shrink-0 px-1.5 py-0.5 rounded text-ld-xs font-medium text-(--lens-accent-text) hover:bg-(--lens-raised) cursor-pointer whitespace-nowrap"
+                @click="emit('read-all')"
+            >
+                Mark {{ unread.size }} read
+            </button>
+            <button
                 type="button"
                 class="shrink-0 inline-flex items-center gap-1 px-1.5 py-0.5 rounded border text-ld-xs font-medium cursor-pointer transition-colors"
                 :class="
@@ -156,11 +164,7 @@ const onKey = (e: KeyboardEvent) => {
                         : 'border-transparent text-muted hover:text-(--lens-strong) hover:border-line'
                 "
                 :aria-pressed="sortBy === 'peak'"
-                :title="
-                    sortBy === 'peak'
-                        ? 'Sorted by peak duration (click for latest)'
-                        : 'Sort by peak duration (slowest first)'
-                "
+                :title="sortBy === 'peak' ? 'Sorted by slowest first' : 'Sort by slowest first'"
                 @click="sortBy = sortBy === 'peak' ? 'latest' : 'peak'"
             >
                 <svg
@@ -194,7 +198,7 @@ const onKey = (e: KeyboardEvent) => {
             >
                 <button
                     type="button"
-                    class="h-6 px-2.5 rounded-full bg-(--lens-accent) text-(--lens-warn-content) text-ld-xs font-semibold shadow-[0_4px_12px_rgba(0,0,0,0.25)] cursor-pointer hover:brightness-105"
+                    class="h-6 px-2.5 rounded-full bg-(--lens-accent) text-(--lens-accent-content) text-ld-xs font-semibold shadow-sm cursor-pointer hover:brightness-105"
                     data-lens-part="new-requests"
                     :title="`${newCount} new ${newCount === 1 ? 'request' : 'requests'} since you picked this one. Show the latest`"
                     @click="emit('latest')"
@@ -208,14 +212,12 @@ const onKey = (e: KeyboardEvent) => {
                 type="button"
                 role="option"
                 tabindex="-1"
-                class="flex items-center gap-2 w-full px-3.5 py-2 border-b border-(--lens-divider) text-left font-mono text-xs cursor-pointer transition-opacity"
-                :class="[
+                class="flex items-center gap-2 w-full px-3 sm:px-3.5 py-2.5 sm:py-2 min-h-10 sm:min-h-0 border-b border-(--lens-divider) text-left font-mono text-xs cursor-pointer transition-colors"
+                :class="
                     highlighted(i, r.id)
                         ? 'bg-(--lens-selected) shadow-[inset_2px_0_0_var(--lens-accent)]'
-                        : 'hover:bg-(--lens-inset)',
-                    isRedirect ? 'shadow-[inset_2px_0_0_var(--lens-warn)]' : '',
-                    !unread?.has(r.id) && r.id !== selectedId ? 'opacity-60 hover:opacity-100' : ''
-                ]"
+                        : 'hover:bg-(--lens-inset)'
+                "
                 :aria-selected="r.id === selectedId"
                 :data-current="highlighted(i, r.id)"
                 :data-unread="unread?.has(r.id) ? 'true' : undefined"
@@ -243,7 +245,11 @@ const onKey = (e: KeyboardEvent) => {
                 <span
                     class="flex-1 min-w-0 truncate"
                     :class="[
-                        r.status >= 400 ? 'text-error' : 'text-(--lens-strong)',
+                        r.status >= 400
+                            ? 'text-error'
+                            : unread?.has(r.id) || r.id === selectedId
+                              ? 'text-(--lens-strong)'
+                              : 'text-muted',
                         unread?.has(r.id) ? 'font-semibold' : ''
                     ]"
                     >{{ pathOf(r) }}</span
@@ -258,7 +264,7 @@ const onKey = (e: KeyboardEvent) => {
                     :class="r.status >= 400 ? 'text-error' : isRedirect ? 'text-(--lens-warn)' : 'text-muted'"
                     >{{ r.kind === 'job' ? '' : r.status || '' }}</span
                 >
-                <span class="shrink-0 w-13 text-right text-ld-xs text-muted tabular-nums">{{
+                <span class="shrink-0 w-12 sm:w-13 text-right text-ld-xs text-muted tabular-nums">{{
                     formatDuration(r.duration_ms)
                 }}</span>
             </button>
@@ -268,21 +274,6 @@ const onKey = (e: KeyboardEvent) => {
             >
                 {{ requests.length ? 'No requests match.' : 'No requests recorded yet.' }}
             </p>
-        </div>
-        <div class="shrink-0 flex items-center gap-2 px-3 py-1.5 border-t border-line text-ld-xs text-muted">
-            <span class="min-w-0 truncate">{{
-                mode === 'popover'
-                    ? '↑↓ navigate · Enter open · Esc close · right-click for more'
-                    : '↑↓ open the next request · right-click for more'
-            }}</span>
-            <button
-                v-if="unread?.size"
-                type="button"
-                class="ml-auto shrink-0 text-(--lens-strong) hover:underline cursor-pointer"
-                @click="emit('read-all')"
-            >
-                Mark {{ unread.size }} read
-            </button>
         </div>
     </div>
 </template>

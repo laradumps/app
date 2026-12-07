@@ -42,6 +42,7 @@ const statusFilter = ref<'all' | '2xx' | 'err' | 'fake' | 'pending'>('all');
 const sort = ref<'order' | 'slowest'>('order');
 const layoutMode = ref<'split' | 'expand'>('split');
 const selectedId = ref<string | null>(null);
+const mobileDetail = ref(false);
 const openId = ref<string | null>(null);
 const inspectorTab = ref<'response' | 'request' | 'timing'>('response');
 const subTab = ref<'body' | 'headers' | 'cookies'>('body');
@@ -114,6 +115,7 @@ watch(
     (list) => {
         if (!list.length) {
             selectedId.value = null;
+            mobileDetail.value = false;
             openId.value = null;
             return;
         }
@@ -173,6 +175,7 @@ const runReplay = async (call: HttpCall) => {
 
 const selectCall = (id: string) => {
     selectedId.value = id;
+    mobileDetail.value = true;
     subTab.value = 'body';
 };
 
@@ -187,17 +190,18 @@ const setInspectorTab = (tab: 'response' | 'request' | 'timing') => {
 };
 
 const methodClass = (method: string) => {
-    if (method === 'GET') return 'bg-(--lens-get)/15 text-(--lens-get)';
-    if (method === 'POST') return 'bg-(--lens-post)/15 text-(--lens-post)';
-    if (method === 'PUT' || method === 'PATCH') return 'bg-(--lens-warn)/15 text-(--lens-warn)';
-    return 'bg-error/15 text-error';
+    if (method === 'GET') return 'bg-(--lens-get-soft) text-(--lens-get) ring-1 ring-inset ring-(--lens-get-ring)';
+    if (method === 'POST') return 'bg-(--lens-post-soft) text-(--lens-post) ring-1 ring-inset ring-(--lens-post-ring)';
+    if (method === 'PUT' || method === 'PATCH')
+        return 'bg-(--lens-warn-soft) text-(--lens-warn) ring-1 ring-inset ring-(--lens-warn-ring)';
+    return 'bg-(--lens-error-soft) text-(--lens-error) ring-1 ring-inset ring-(--lens-error-ring)';
 };
 
 const statusClass = (status: number | null) => {
-    if (status === null) return 'bg-(--lens-inset) text-muted';
-    if (status >= 400) return 'bg-error/15 text-error';
-    if (status >= 300) return 'bg-(--lens-warn)/15 text-(--lens-warn)';
-    return 'bg-success/15 text-success';
+    if (status === null) return 'bg-(--lens-inset) text-muted ring-1 ring-inset ring-line';
+    if (status >= 400) return 'bg-(--lens-error-soft) text-(--lens-error) ring-1 ring-inset ring-(--lens-error-ring)';
+    if (status >= 300) return 'bg-(--lens-warn-soft) text-(--lens-warn) ring-1 ring-inset ring-(--lens-warn-ring)';
+    return 'bg-(--lens-post-soft) text-(--lens-post) ring-1 ring-inset ring-(--lens-post-ring)';
 };
 
 const speedClass = (ms: number | null) => {
@@ -253,9 +257,9 @@ const filterChips = computed(() => {
     <div class="h-full flex flex-col text-ld-md min-h-0">
         <div
             v-if="calls.length"
-            class="shrink-0 flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 min-h-10 px-3.5 py-1.5 border-b border-line text-xs"
+            class="shrink-0 flex flex-wrap items-center justify-between gap-2 min-h-10 px-3 sm:px-3.5 py-1.5 border-b border-line bg-(--lens-inset) text-xs"
         >
-            <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-muted">
+            <div class="flex flex-wrap items-center gap-x-3 sm:gap-x-4 gap-y-1 text-muted">
                 <span>
                     <strong class="font-semibold text-(--lens-strong) tabular-nums">{{ stats.total }}</strong>
                     {{ stats.total === 1 ? 'call' : 'calls' }}
@@ -268,7 +272,7 @@ const filterChips = computed(() => {
                 >
                 <span
                     v-if="stats.failed"
-                    class="text-error font-medium tabular-nums"
+                    class="text-(--lens-error) font-medium tabular-nums"
                     >{{ stats.failed }} failed</span
                 >
                 <span
@@ -283,16 +287,16 @@ const filterChips = computed(() => {
                 >
             </div>
 
-            <div class="flex flex-wrap items-center gap-1.5 min-w-0">
+            <div class="flex flex-wrap items-center gap-1.5 min-w-0 w-full sm:w-auto">
                 <div class="flex flex-wrap items-center gap-1">
                     <button
                         v-for="chip in filterChips"
                         :key="chip.id"
                         type="button"
-                        class="px-1.5 py-0.5 rounded border tabular-nums cursor-pointer"
+                        class="px-2 py-0.5 rounded-md border text-ld-xs font-medium tabular-nums cursor-pointer transition-colors"
                         :class="
                             statusFilter === chip.id
-                                ? 'border-primary text-primary'
+                                ? 'border-(--lens-accent-ring) bg-(--lens-selected) text-(--lens-strong)'
                                 : 'border-line text-muted hover:text-(--lens-strong)'
                         "
                         @click="statusFilter = chip.id"
@@ -304,35 +308,43 @@ const filterChips = computed(() => {
                 <input
                     v-model="filter"
                     type="search"
-                    placeholder="Filter URL, host, method..."
-                    class="input input-xs w-44 max-w-full"
+                    placeholder="Filter URL, host, method…"
+                    class="flex-1 sm:flex-initial min-w-[8rem] w-full sm:w-44 h-7 px-2.5 rounded-md border border-(--lens-line-strong) bg-base-100 text-xs text-(--lens-strong) placeholder:text-faint outline-none focus:border-(--lens-accent)"
                 />
 
                 <button
                     type="button"
-                    class="px-2 py-0.5 rounded border border-line text-muted hover:text-(--lens-strong) cursor-pointer"
+                    class="h-7 px-2 rounded-md border border-line text-muted hover:text-(--lens-strong) hover:bg-(--lens-raised) cursor-pointer"
                     @click="sort = sort === 'order' ? 'slowest' : 'order'"
                 >
                     {{ sort === 'order' ? 'Order' : 'Slowest' }}
                 </button>
 
                 <div
-                    class="hidden @3xl:inline-flex rounded border border-line bg-(--lens-inset) p-0.5"
+                    class="hidden @3xl:inline-flex rounded-md border border-line bg-base-100 p-0.5"
                     role="group"
                     aria-label="HTTP layout mode"
                 >
                     <button
                         type="button"
-                        class="px-1.5 py-0.5 rounded cursor-pointer"
-                        :class="layoutMode === 'split' ? 'bg-base-100 text-(--lens-strong) font-medium' : 'text-muted'"
+                        class="px-2 py-0.5 rounded-xs cursor-pointer"
+                        :class="
+                            layoutMode === 'split'
+                                ? 'bg-base-200 text-(--lens-strong) font-medium ring-1 ring-(--lens-line-strong)'
+                                : 'text-muted'
+                        "
                         @click="layoutMode = 'split'"
                     >
                         Split
                     </button>
                     <button
                         type="button"
-                        class="px-1.5 py-0.5 rounded cursor-pointer"
-                        :class="layoutMode === 'expand' ? 'bg-base-100 text-(--lens-strong) font-medium' : 'text-muted'"
+                        class="px-2 py-0.5 rounded-xs cursor-pointer"
+                        :class="
+                            layoutMode === 'expand'
+                                ? 'bg-base-200 text-(--lens-strong) font-medium ring-1 ring-(--lens-line-strong)'
+                                : 'text-muted'
+                        "
                         @click="layoutMode = 'expand'"
                     >
                         Rows
@@ -351,14 +363,17 @@ const filterChips = computed(() => {
 
             <div
                 v-else-if="layoutMode === 'split'"
-                class="h-full grid grid-cols-1 @3xl:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] divide-y @3xl:divide-y-0 @3xl:divide-x divide-line overflow-hidden"
+                class="h-full grid grid-cols-1 @3xl:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] @3xl:divide-x divide-line overflow-hidden"
             >
-                <div class="min-h-0 overflow-y-auto divide-y divide-(--lens-divider)">
+                <div
+                    class="min-h-0 overflow-y-auto divide-y divide-(--lens-divider)"
+                    :class="mobileDetail ? 'hidden @3xl:block' : 'block'"
+                >
                     <button
                         v-for="call in shown"
                         :key="call.id"
                         type="button"
-                        class="w-full flex items-center gap-2.5 px-3.5 py-2 text-left cursor-pointer transition-colors border-l-2"
+                        class="w-full flex items-center gap-2 sm:gap-2.5 px-3 sm:px-3.5 py-2 text-left cursor-pointer transition-colors border-l-2"
                         :class="
                             selectedId === call.id
                                 ? 'border-l-(--lens-accent) bg-(--lens-selected)'
@@ -367,12 +382,12 @@ const filterChips = computed(() => {
                         @click="selectCall(call.id)"
                     >
                         <span
-                            class="shrink-0 w-13 text-center px-1.5 py-0.5 rounded font-mono text-ld-xs font-semibold"
+                            class="shrink-0 w-13 text-center px-1.5 py-px rounded-md font-mono text-ld-2xs font-medium"
                             :class="methodClass(call.method)"
                             >{{ call.method }}</span
                         >
                         <span
-                            class="shrink-0 w-11 text-center px-1.5 py-0.5 rounded font-mono text-ld-xs font-semibold tabular-nums"
+                            class="shrink-0 w-11 text-center px-1.5 py-px rounded-md font-mono text-ld-2xs font-medium tabular-nums"
                             :class="callStatusClass(call)"
                             >{{ callStatusLabel(call, '···') }}</span
                         >
@@ -417,7 +432,7 @@ const filterChips = computed(() => {
                                 >
                             </div>
                         </div>
-                        <div class="shrink-0 flex items-center gap-2.5 font-mono text-ld-xs tabular-nums">
+                        <div class="shrink-0 flex items-center gap-2 font-mono text-ld-xs tabular-nums">
                             <span
                                 v-if="call.responseSize !== null"
                                 class="hidden sm:inline text-muted"
@@ -432,7 +447,7 @@ const filterChips = computed(() => {
                             >
                             <span
                                 v-if="call.at !== null"
-                                class="hidden md:inline text-muted"
+                                class="hidden md:inline text-faint"
                                 >{{ logTime(call.at) }}</span
                             >
                         </div>
@@ -441,24 +456,32 @@ const filterChips = computed(() => {
 
                 <div
                     v-if="selectedCall"
-                    class="min-h-0 overflow-y-auto p-3.5 space-y-3"
+                    class="min-h-0 overflow-y-auto p-3 sm:p-3.5 space-y-3"
+                    :class="mobileDetail ? 'block' : 'hidden @3xl:block'"
                 >
+                    <button
+                        type="button"
+                        class="@3xl:hidden inline-flex items-center gap-1 text-xs font-medium text-(--lens-accent-text) hover:underline cursor-pointer"
+                        @click="mobileDetail = false"
+                    >
+                        ← Calls ({{ shown.length }})
+                    </button>
                     <div class="flex flex-wrap items-start justify-between gap-2 pb-2.5 border-b border-line">
                         <div class="min-w-0 space-y-1">
                             <div class="flex flex-wrap items-center gap-1.5 text-xs">
                                 <span
-                                    class="px-1.5 py-0.5 rounded font-mono font-semibold"
+                                    class="px-1.5 py-px rounded-md font-mono text-ld-2xs font-medium"
                                     :class="methodClass(selectedCall.method)"
                                     >{{ selectedCall.method }}</span
                                 >
                                 <span
-                                    class="px-1.5 py-0.5 rounded font-mono font-semibold tabular-nums"
+                                    class="px-1.5 py-px rounded-md font-mono text-ld-2xs font-medium tabular-nums"
                                     :class="callStatusClass(selectedCall)"
                                     >{{ callStatusLabel(selectedCall, 'PENDING') }}</span
                                 >
                                 <span
                                     v-if="selectedCall.webhook && selectedCall.originProjectName"
-                                    class="px-1.5 py-0.5 rounded border border-line text-muted"
+                                    class="px-1.5 py-px rounded-md border border-line text-muted text-ld-xs"
                                     >{{ selectedCall.originProjectName }}</span
                                 >
                                 <span
@@ -468,17 +491,17 @@ const filterChips = computed(() => {
                                 >
                                 <span
                                     v-if="!selectedCall.real"
-                                    class="px-1.5 py-0.5 rounded border border-line text-muted"
+                                    class="px-1.5 py-px rounded-md border border-line text-muted text-ld-xs"
                                     >Fake</span
                                 >
                                 <span
                                     v-if="selectedCall.requestType"
-                                    class="px-1.5 py-0.5 rounded bg-(--lens-inset) text-muted"
+                                    class="px-1.5 py-px rounded-md bg-(--lens-inset) border border-line text-muted text-ld-xs"
                                     >{{ selectedCall.requestType }}</span
                                 >
                                 <span
                                     v-if="selectedCall.at !== null"
-                                    class="font-mono text-muted"
+                                    class="font-mono text-faint"
                                     >{{ logTime(selectedCall.at) }}</span
                                 >
                             </div>
@@ -498,7 +521,7 @@ const filterChips = computed(() => {
 
                         <button
                             type="button"
-                            class="shrink-0 px-2 py-1 rounded border border-line text-xs text-muted hover:text-(--lens-strong) cursor-pointer"
+                            class="shrink-0 px-2 py-1 rounded-md border border-line text-xs text-muted hover:text-(--lens-strong) cursor-pointer"
                             @click="copyCurl(selectedCall)"
                         >
                             {{ copiedId === selectedCall.id ? 'Copied' : 'Copy cURL' }}
@@ -507,7 +530,7 @@ const filterChips = computed(() => {
 
                     <div
                         v-if="selectedCall.webhook && props.replayHandler"
-                        class="rounded-lg border border-line bg-(--lens-inset)/60 px-2.5 py-2 space-y-1.5 text-xs"
+                        class="rounded-lg border border-line bg-(--lens-inset) px-2.5 py-2 space-y-1.5 text-xs"
                     >
                         <div class="flex flex-wrap items-center gap-2">
                             <span class="font-medium text-(--lens-strong) shrink-0">Local tunnel replay</span>
@@ -515,12 +538,12 @@ const filterChips = computed(() => {
                                 v-model="replayTarget"
                                 type="url"
                                 placeholder="http://127.0.0.1:8000"
-                                class="input input-xs flex-1 min-w-44 font-mono"
+                                class="h-7 flex-1 min-w-44 px-2 rounded-md border border-(--lens-line-strong) bg-base-100 font-mono text-xs text-(--lens-strong) outline-none focus:border-(--lens-accent)"
                                 @keydown.enter.prevent="runReplay(selectedCall)"
                             />
                             <button
                                 type="button"
-                                class="btn btn-xs btn-primary shrink-0"
+                                class="h-7 px-2.5 rounded-md bg-(--lens-accent) text-(--lens-accent-content) font-semibold shrink-0 cursor-pointer disabled:opacity-50"
                                 :disabled="replayingId === selectedCall.id || !replayTarget.trim()"
                                 @click="runReplay(selectedCall)"
                             >
@@ -532,8 +555,12 @@ const filterChips = computed(() => {
                             class="flex flex-wrap items-center gap-2 font-mono text-ld-xs"
                         >
                             <span
-                                class="px-1.5 py-0.5 rounded font-semibold tabular-nums"
-                                :class="activeReplay.ok ? statusClass(activeReplay.status) : 'bg-error/15 text-error'"
+                                class="px-1.5 py-px rounded-md font-medium tabular-nums"
+                                :class="
+                                    activeReplay.ok
+                                        ? statusClass(activeReplay.status)
+                                        : 'bg-(--lens-error-soft) text-(--lens-error) ring-1 ring-inset ring-(--lens-error-ring)'
+                                "
                             >
                                 {{ activeReplay.status ?? 'ERR' }} {{ activeReplay.statusText }}
                             </span>
@@ -546,21 +573,21 @@ const filterChips = computed(() => {
                             >
                             <span
                                 v-if="activeReplay.error"
-                                class="text-error break-all"
+                                class="text-(--lens-error) break-all"
                                 >{{ activeReplay.error }}</span
                             >
                         </div>
                     </div>
 
                     <div
-                        class="flex items-center gap-1 border-b border-line pb-2 text-xs overflow-x-auto whitespace-nowrap"
+                        class="flex items-center gap-1 border-b border-line pb-2 text-xs overflow-x-auto no-sb whitespace-nowrap"
                     >
                         <button
                             type="button"
-                            class="px-2.5 py-1 rounded font-medium cursor-pointer"
+                            class="px-2.5 py-1 rounded-md font-medium cursor-pointer transition-colors"
                             :class="
                                 inspectorTab === 'response'
-                                    ? 'bg-primary text-primary-content'
+                                    ? 'bg-(--lens-selected) text-(--lens-strong) ring-1 ring-(--lens-line-strong)'
                                     : 'text-muted hover:text-(--lens-strong)'
                             "
                             @click="setInspectorTab('response')"
@@ -569,10 +596,10 @@ const filterChips = computed(() => {
                         </button>
                         <button
                             type="button"
-                            class="px-2.5 py-1 rounded font-medium cursor-pointer"
+                            class="px-2.5 py-1 rounded-md font-medium cursor-pointer transition-colors"
                             :class="
                                 inspectorTab === 'request'
-                                    ? 'bg-primary text-primary-content'
+                                    ? 'bg-(--lens-selected) text-(--lens-strong) ring-1 ring-(--lens-line-strong)'
                                     : 'text-muted hover:text-(--lens-strong)'
                             "
                             @click="setInspectorTab('request')"
@@ -581,10 +608,10 @@ const filterChips = computed(() => {
                         </button>
                         <button
                             type="button"
-                            class="px-2.5 py-1 rounded font-medium cursor-pointer"
+                            class="px-2.5 py-1 rounded-md font-medium cursor-pointer transition-colors"
                             :class="
                                 inspectorTab === 'timing'
-                                    ? 'bg-primary text-primary-content'
+                                    ? 'bg-(--lens-selected) text-(--lens-strong) ring-1 ring-(--lens-line-strong)'
                                     : 'text-muted hover:text-(--lens-strong)'
                             "
                             @click="setInspectorTab('timing')"
@@ -597,24 +624,36 @@ const filterChips = computed(() => {
                         <div class="flex items-center gap-1.5 text-xs">
                             <button
                                 type="button"
-                                class="px-2 py-0.5 rounded border cursor-pointer"
-                                :class="subTab === 'body' ? 'border-primary text-primary' : 'border-line text-muted'"
+                                class="px-2 py-0.5 rounded-md border cursor-pointer"
+                                :class="
+                                    subTab === 'body'
+                                        ? 'border-(--lens-accent-ring) bg-(--lens-selected) text-(--lens-strong)'
+                                        : 'border-line text-muted'
+                                "
                                 @click="subTab = 'body'"
                             >
                                 Body
                             </button>
                             <button
                                 type="button"
-                                class="px-2 py-0.5 rounded border cursor-pointer"
-                                :class="subTab === 'headers' ? 'border-primary text-primary' : 'border-line text-muted'"
+                                class="px-2 py-0.5 rounded-md border cursor-pointer"
+                                :class="
+                                    subTab === 'headers'
+                                        ? 'border-(--lens-accent-ring) bg-(--lens-selected) text-(--lens-strong)'
+                                        : 'border-line text-muted'
+                                "
                                 @click="subTab = 'headers'"
                             >
                                 Headers
                             </button>
                             <button
                                 type="button"
-                                class="px-2 py-0.5 rounded border cursor-pointer"
-                                :class="subTab === 'cookies' ? 'border-primary text-primary' : 'border-line text-muted'"
+                                class="px-2 py-0.5 rounded-md border cursor-pointer"
+                                :class="
+                                    subTab === 'cookies'
+                                        ? 'border-(--lens-accent-ring) bg-(--lens-selected) text-(--lens-strong)'
+                                        : 'border-line text-muted'
+                                "
                                 @click="subTab = 'cookies'"
                             >
                                 Cookies
@@ -627,7 +666,7 @@ const filterChips = computed(() => {
                             <template v-if="subTab === 'body'">
                                 <div
                                     v-if="activeReplay?.error"
-                                    class="text-error break-all"
+                                    class="text-(--lens-error) break-all"
                                 >
                                     {{ activeReplay.error }}
                                 </div>
@@ -676,16 +715,24 @@ const filterChips = computed(() => {
                         <div class="flex items-center gap-1.5 text-xs">
                             <button
                                 type="button"
-                                class="px-2 py-0.5 rounded border cursor-pointer"
-                                :class="subTab === 'body' ? 'border-primary text-primary' : 'border-line text-muted'"
+                                class="px-2 py-0.5 rounded-md border cursor-pointer"
+                                :class="
+                                    subTab === 'body'
+                                        ? 'border-(--lens-accent-ring) bg-(--lens-selected) text-(--lens-strong)'
+                                        : 'border-line text-muted'
+                                "
                                 @click="subTab = 'body'"
                             >
                                 Payload
                             </button>
                             <button
                                 type="button"
-                                class="px-2 py-0.5 rounded border cursor-pointer"
-                                :class="subTab === 'headers' ? 'border-primary text-primary' : 'border-line text-muted'"
+                                class="px-2 py-0.5 rounded-md border cursor-pointer"
+                                :class="
+                                    subTab === 'headers'
+                                        ? 'border-(--lens-accent-ring) bg-(--lens-selected) text-(--lens-strong)'
+                                        : 'border-line text-muted'
+                                "
                                 @click="subTab = 'headers'"
                             >
                                 Headers
@@ -734,13 +781,13 @@ const filterChips = computed(() => {
                                     }}</span>
                                 </div>
                                 <template v-if="selectedCall.durationMs !== null">
-                                    <div class="h-2 rounded-full bg-base-200 overflow-hidden flex">
+                                    <div class="h-2 rounded-full bg-(--lens-line) overflow-hidden flex">
                                         <div
-                                            class="bg-warning"
+                                            class="bg-(--lens-warn)"
                                             :style="{ width: `${connectPercent(selectedCall)}%` }"
                                         ></div>
                                         <div
-                                            class="bg-primary"
+                                            class="bg-(--lens-link)"
                                             :style="{ width: `${100 - connectPercent(selectedCall)}%` }"
                                         ></div>
                                     </div>
@@ -764,12 +811,18 @@ const filterChips = computed(() => {
                                 </div>
                             </div>
 
-                            <div class="rounded-lg border border-line divide-y divide-(--lens-divider) overflow-hidden">
-                                <div class="grid grid-cols-[7.5rem_minmax(0,1fr)] gap-3 px-3 py-1.5">
+                            <div
+                                class="rounded-lg border border-line bg-(--lens-inset) divide-y divide-(--lens-divider) overflow-hidden"
+                            >
+                                <div
+                                    class="grid grid-cols-1 sm:grid-cols-[7.5rem_minmax(0,1fr)] gap-0.5 sm:gap-3 px-3 py-1.5"
+                                >
                                     <span class="text-muted">URL</span>
-                                    <span class="font-mono break-all">{{ selectedCall.url }}</span>
+                                    <span class="font-mono break-all text-(--lens-strong)">{{ selectedCall.url }}</span>
                                 </div>
-                                <div class="grid grid-cols-[7.5rem_minmax(0,1fr)] gap-3 px-3 py-1.5">
+                                <div
+                                    class="grid grid-cols-1 sm:grid-cols-[7.5rem_minmax(0,1fr)] gap-0.5 sm:gap-3 px-3 py-1.5"
+                                >
                                     <span class="text-muted">Mode</span>
                                     <span class="font-mono">{{
                                         selectedCall.real ? 'Real network (curl)' : 'Fake (Http::fake)'
@@ -777,21 +830,21 @@ const filterChips = computed(() => {
                                 </div>
                                 <div
                                     v-if="selectedCall.requestSize !== null"
-                                    class="grid grid-cols-[7.5rem_minmax(0,1fr)] gap-3 px-3 py-1.5"
+                                    class="grid grid-cols-1 sm:grid-cols-[7.5rem_minmax(0,1fr)] gap-0.5 sm:gap-3 px-3 py-1.5"
                                 >
                                     <span class="text-muted">Request size</span>
                                     <span class="font-mono">{{ formatHttpBytes(selectedCall.requestSize) }}</span>
                                 </div>
                                 <div
                                     v-if="selectedCall.responseSize !== null"
-                                    class="grid grid-cols-[7.5rem_minmax(0,1fr)] gap-3 px-3 py-1.5"
+                                    class="grid grid-cols-1 sm:grid-cols-[7.5rem_minmax(0,1fr)] gap-0.5 sm:gap-3 px-3 py-1.5"
                                 >
                                     <span class="text-muted">Response size</span>
                                     <span class="font-mono">{{ formatHttpBytes(selectedCall.responseSize) }}</span>
                                 </div>
                                 <div
                                     v-if="selectedCall.relatedJob?.display_name"
-                                    class="grid grid-cols-[7.5rem_minmax(0,1fr)] gap-3 px-3 py-1.5"
+                                    class="grid grid-cols-1 sm:grid-cols-[7.5rem_minmax(0,1fr)] gap-0.5 sm:gap-3 px-3 py-1.5"
                                 >
                                     <span class="text-muted">Job</span>
                                     <span class="font-mono">{{ selectedCall.relatedJob.display_name }}</span>
@@ -814,17 +867,17 @@ const filterChips = computed(() => {
                 >
                     <button
                         type="button"
-                        class="w-full flex items-center gap-2.5 px-3.5 py-2 text-left cursor-pointer transition-colors"
+                        class="w-full flex items-center gap-2 sm:gap-2.5 px-3 sm:px-3.5 py-2 text-left cursor-pointer transition-colors"
                         :class="openId === call.id ? 'bg-(--lens-selected)' : 'hover:bg-(--lens-inset)'"
                         @click="toggleExpand(call.id)"
                     >
                         <span
-                            class="shrink-0 w-13 text-center px-1.5 py-0.5 rounded font-mono text-ld-xs font-semibold"
+                            class="shrink-0 w-13 text-center px-1.5 py-px rounded-md font-mono text-ld-2xs font-medium"
                             :class="methodClass(call.method)"
                             >{{ call.method }}</span
                         >
                         <span
-                            class="shrink-0 w-11 text-center px-1.5 py-0.5 rounded font-mono text-ld-xs font-semibold tabular-nums"
+                            class="shrink-0 w-11 text-center px-1.5 py-px rounded-md font-mono text-ld-2xs font-medium tabular-nums"
                             :class="statusClass(call.status)"
                             >{{ call.status ?? '···' }}</span
                         >
@@ -856,7 +909,7 @@ const filterChips = computed(() => {
 
                     <div
                         v-if="openId === call.id"
-                        class="border-t border-line bg-(--lens-inset)/50 p-3.5 space-y-2.5 text-xs"
+                        class="border-t border-line bg-(--lens-inset)/50 p-3 sm:p-3.5 space-y-2.5 text-xs"
                     >
                         <div class="flex flex-wrap items-center justify-between gap-2">
                             <DumpLink
@@ -866,7 +919,7 @@ const filterChips = computed(() => {
                             />
                             <button
                                 type="button"
-                                class="ml-auto px-2 py-0.5 rounded border border-line text-muted hover:text-(--lens-strong) cursor-pointer"
+                                class="ml-auto px-2 py-0.5 rounded-md border border-line text-muted hover:text-(--lens-strong) cursor-pointer"
                                 @click="copyCurl(call)"
                             >
                                 {{ copiedId === call.id ? 'Copied' : 'Copy cURL' }}
@@ -876,7 +929,7 @@ const filterChips = computed(() => {
                             <div
                                 class="rounded-lg border border-line bg-base-100 p-2.5 font-mono overflow-x-auto space-y-1.5"
                             >
-                                <div class="text-ld-xs font-sans font-semibold text-muted uppercase">
+                                <div class="text-xs font-sans font-medium text-muted">
                                     Request ({{ call.requestType }})
                                 </div>
                                 <DumpValue
@@ -896,7 +949,7 @@ const filterChips = computed(() => {
                             <div
                                 class="rounded-lg border border-line bg-base-100 p-2.5 font-mono overflow-x-auto space-y-1.5"
                             >
-                                <div class="text-ld-xs font-sans font-semibold text-muted uppercase">
+                                <div class="text-xs font-sans font-medium text-muted">
                                     Response ({{ call.status ?? 'Pending' }})
                                 </div>
                                 <DumpValue

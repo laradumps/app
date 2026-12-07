@@ -81,23 +81,32 @@ export function hiddenTabsWithCounts(
 }
 
 export const THEME_KEY = 'laradumps.lens.theme';
-export const THEME_MODES = ['system', 'light', 'dark', 'terminal'] as const;
+export const THEME_MODES = ['system', 'dark', 'light', 'slate', 'warm'] as const;
 export type ThemeMode = (typeof THEME_MODES)[number];
+export type ResolvedPalette = 'dark' | 'light' | 'slate' | 'warm';
 
-/** No saved theme means: follow the OS. */
 export function readThemeMode(): ThemeMode {
     try {
         const saved = localStorage.getItem(THEME_KEY);
-        return saved === 'light' || saved === 'dark' || saved === 'terminal' ? saved : 'system';
+        if (saved === 'dark' || saved === 'light' || saved === 'slate' || saved === 'warm') return saved;
+        if (saved === 'terminal') return 'dark';
+        return 'system';
     } catch {
         return 'system';
     }
 }
 
+export function resolvePalette(mode: ThemeMode, osDark: boolean): ResolvedPalette {
+    if (mode === 'system') return osDark ? 'dark' : 'light';
+    return mode;
+}
+
+export function resolveColorScheme(palette: ResolvedPalette): 'dark' | 'light' {
+    return palette === 'light' || palette === 'warm' ? 'light' : 'dark';
+}
+
 export type LensSettings = {
     hiddenTabs: HideableTab[];
-    darkBrightness: number;
-    lightWarmth: number;
     tabAlert: boolean;
     tabIcons: boolean;
     pinnedTab: string | null;
@@ -105,24 +114,10 @@ export type LensSettings = {
 
 export const DEFAULT_SETTINGS: LensSettings = {
     hiddenTabs: [],
-    darkBrightness: 100,
-    lightWarmth: 0,
     tabAlert: true,
     tabIcons: true,
     pinnedTab: null
 };
-
-export function clampBrightness(value: unknown): number {
-    const num = Number(value);
-    if (!Number.isFinite(num)) return 100;
-    return Math.min(130, Math.max(60, Math.round(num)));
-}
-
-export function clampWarmth(value: unknown): number {
-    const num = Number(value);
-    if (!Number.isFinite(num)) return 0;
-    return Math.min(100, Math.max(0, Math.round(num)));
-}
 
 export function readSettings(): LensSettings {
     try {
@@ -131,8 +126,6 @@ export function readSettings(): LensSettings {
             hiddenTabs: Array.isArray(saved.hiddenTabs)
                 ? saved.hiddenTabs.filter((tab: string) => (HIDEABLE_TABS as readonly string[]).includes(tab))
                 : [],
-            darkBrightness: clampBrightness(saved.darkBrightness ?? 100),
-            lightWarmth: clampWarmth(saved.lightWarmth ?? 0),
             tabAlert: saved.tabAlert !== false,
             tabIcons: saved.tabIcons !== false,
             pinnedTab:

@@ -6,7 +6,14 @@ import type { Phase, Span } from '../spans';
 export type { Phase };
 type ServerTimingRow = { name: string; dur: number; desc: string };
 
-const props = defineProps<{ phases: Phase[]; spans?: Span[]; queryMs: number; lensMs?: number; page?: boolean; notRecorded?: number }>();
+const props = defineProps<{
+    phases: Phase[];
+    spans?: Span[];
+    queryMs: number;
+    lensMs?: number;
+    page?: boolean;
+    notRecorded?: number;
+}>();
 const emit = defineEmits<{ (e: 'goto', tab: string): void }>();
 
 const total = computed(() =>
@@ -16,7 +23,12 @@ const total = computed(() =>
     )
 );
 const pct = (value: number, scale = total.value) => `${scale > 0 ? Math.min(100, (value / scale) * 100) : 0}%`;
-const ms = (value: number) => (value >= 1000 ? `${(value / 1000).toFixed(2)}s` : value < 1 ? `${Math.round(value * 1000)}μs` : `${value.toFixed(1)}ms`);
+const ms = (value: number) =>
+    value >= 1000
+        ? `${(value / 1000).toFixed(2)}s`
+        : value < 1
+          ? `${Math.round(value * 1000)}μs`
+          : `${value.toFixed(1)}ms`;
 
 const ttfb = ref<number | null>(null);
 const domReady = ref<number | null>(null);
@@ -27,13 +39,22 @@ const serverTiming = ref<ServerTimingRow[]>([]);
 const observers: PerformanceObserver[] = [];
 
 const vitalTone = (val: number | null, good: number, poor: number) =>
-    val === null ? 'text-muted' : val <= good ? 'text-(--lens-post)' : val <= poor ? 'text-(--lens-warn)' : 'text-error';
+    val === null
+        ? 'text-muted'
+        : val <= good
+          ? 'text-(--lens-post)'
+          : val <= poor
+            ? 'text-(--lens-warn)'
+            : 'text-error';
 
 const browserRows = computed(() => {
     const list: { label: string; val: number; tone: string }[] = [];
-    if (ttfb.value !== null) list.push({ label: 'TTFB (first byte)', val: ttfb.value, tone: vitalTone(ttfb.value, 800, 1800) });
-    if (domReady.value !== null) list.push({ label: 'DOM interactive', val: domReady.value, tone: 'text-(--lens-link)' });
-    if (lcp.value !== null) list.push({ label: 'LCP (largest paint)', val: lcp.value, tone: vitalTone(lcp.value, 2500, 4000) });
+    if (ttfb.value !== null)
+        list.push({ label: 'TTFB (first byte)', val: ttfb.value, tone: vitalTone(ttfb.value, 800, 1800) });
+    if (domReady.value !== null)
+        list.push({ label: 'DOM interactive', val: domReady.value, tone: 'text-(--lens-link)' });
+    if (lcp.value !== null)
+        list.push({ label: 'LCP (largest paint)', val: lcp.value, tone: vitalTone(lcp.value, 2500, 4000) });
     if (pageLoad.value !== null) list.push({ label: 'Window load', val: pageLoad.value, tone: 'text-muted' });
     return list;
 });
@@ -47,7 +68,8 @@ onMounted(() => {
             if (nav.responseStart > 0) ttfb.value = Math.max(0, nav.responseStart - nav.requestStart);
             if (nav.domInteractive > 0) domReady.value = nav.domInteractive;
             if (nav.loadEventEnd > 0) pageLoad.value = nav.loadEventEnd;
-            const st = (nav as PerformanceNavigationTiming & { serverTiming?: readonly PerformanceServerTiming[] }).serverTiming;
+            const st = (nav as PerformanceNavigationTiming & { serverTiming?: readonly PerformanceServerTiming[] })
+                .serverTiming;
             if (st?.length) {
                 serverTiming.value = st.map((e) => ({ name: e.name, dur: e.duration, desc: e.description }));
             }
@@ -82,30 +104,72 @@ onUnmounted(() => {
 
 <template>
     <div class="flex h-full flex-col overflow-auto text-ld-md">
-        <div v-if="!phases.length && !spans?.length" class="px-3.5 py-10 text-center text-xs text-muted">Select a request to see its timeline.</div>
-        <!-- Summary + Core Web Vitals strip -->
-        <div class="flex flex-wrap items-center gap-x-4 gap-y-1 min-h-10 px-3.5 py-1.5 border-b border-line text-xs text-muted">
-            <span><strong class="font-semibold text-(--lens-strong)">{{ ms(total) }}</strong> server</span>
-            <span v-if="queryMs">{{ ms(queryMs) }} queries</span>
-            <span v-if="lensMs !== undefined" title="Time spent by LaraDumps Lens middleware">Lens: <strong class="font-mono text-(--lens-post)">{{ ms(lensMs) }}</strong></span>
-            <span v-if="page" class="hidden sm:inline text-(--lens-line-strong)">|</span>
-            <span v-if="page && ttfb !== null">TTFB <strong class="font-mono" :class="vitalTone(ttfb, 800, 1800)">{{ ms(ttfb) }}</strong></span>
-            <span v-if="page && lcp !== null">LCP <strong class="font-mono" :class="vitalTone(lcp, 2500, 4000)">{{ ms(lcp) }}</strong></span>
-            <span v-if="page && cls !== null">CLS <strong class="font-mono" :class="vitalTone(cls, 0.1, 0.25)">{{ cls.toFixed(3) }}</strong></span>
+        <div
+            v-if="!phases.length && !spans?.length"
+            class="px-3.5 py-10 text-center text-xs text-muted"
+        >
+            Select a request to see its timeline.
+        </div>
+        <div
+            class="flex flex-wrap items-center gap-x-3 sm:gap-x-4 gap-y-1 min-h-9 px-3 sm:px-3.5 py-1.5 border-b border-line bg-(--lens-inset) text-xs text-muted"
+        >
+            <span
+                ><strong class="font-semibold text-(--lens-strong) font-mono tabular-nums">{{ ms(total) }}</strong>
+                server</span
+            >
+            <span
+                v-if="queryMs"
+                class="font-mono tabular-nums"
+                >{{ ms(queryMs) }} queries</span
+            >
+            <span
+                v-if="lensMs !== undefined"
+                title="Time spent by LaraDumps Lens middleware"
+                class="font-mono tabular-nums"
+                >Lens <strong class="text-(--lens-post)">{{ ms(lensMs) }}</strong></span
+            >
+            <span
+                v-if="page"
+                class="hidden sm:inline text-(--lens-line-strong)"
+                >|</span
+            >
+            <span
+                v-if="page && ttfb !== null"
+                class="font-mono tabular-nums"
+                >TTFB <strong :class="vitalTone(ttfb, 800, 1800)">{{ ms(ttfb) }}</strong></span
+            >
+            <span
+                v-if="page && lcp !== null"
+                class="font-mono tabular-nums"
+                >LCP <strong :class="vitalTone(lcp, 2500, 4000)">{{ ms(lcp) }}</strong></span
+            >
+            <span
+                v-if="page && cls !== null"
+                class="font-mono tabular-nums"
+                >CLS <strong :class="vitalTone(cls, 0.1, 0.25)">{{ cls.toFixed(3) }}</strong></span
+            >
         </div>
 
-        <div v-if="spans?.length || phases.length" class="flex min-h-80 flex-1 flex-col">
-            <div class="px-3.5 pt-3 pb-1 text-ld-2xs font-semibold uppercase tracking-wider text-muted">Waterfall ({{ spans?.length ?? 0 }})</div>
-            <SpanWaterfall class="min-h-0 flex-1" :spans="spans ?? []" :phases="phases" :total="total" :not-recorded="notRecorded ?? 0" @goto="emit('goto', $event)" />
+        <div
+            v-if="spans?.length || phases.length"
+            class="flex min-h-64 sm:min-h-80 flex-1 flex-col"
+        >
+            <SpanWaterfall
+                class="min-h-0 flex-1"
+                :spans="spans ?? []"
+                :phases="phases"
+                :total="total"
+                :not-recorded="notRecorded ?? 0"
+                @goto="emit('goto', $event)"
+            />
         </div>
 
-        <!-- Server-Timing headers -->
         <template v-if="serverTiming.length">
-            <div class="px-3.5 pt-3 pb-1 text-ld-2xs font-semibold uppercase tracking-wider text-muted">Server-Timing Header</div>
+            <div class="px-3 sm:px-3.5 pt-3 pb-1.5 text-xs font-medium text-muted">Server-Timing header</div>
             <div
                 v-for="(row, i) in serverTiming"
                 :key="`st-${i}`"
-                class="grid grid-cols-[minmax(9rem,14rem)_minmax(0,1fr)_4.5rem] gap-3 items-center px-3.5 py-1.5 border-b border-(--lens-divider) text-xs"
+                class="grid grid-cols-[minmax(6rem,11rem)_minmax(0,1fr)_auto] sm:grid-cols-[minmax(9rem,14rem)_minmax(0,1fr)_4.5rem] gap-2 sm:gap-3 items-center px-3 sm:px-3.5 py-1.5 border-b border-(--lens-divider) text-xs"
             >
                 <span class="truncate font-mono text-(--lens-strong)">{{ row.name }}</span>
                 <span class="truncate text-muted">{{ row.desc || '—' }}</span>
@@ -113,22 +177,25 @@ onUnmounted(() => {
             </div>
         </template>
 
-        <!-- Browser Web Vitals waterfall -->
         <template v-if="page && browserRows.length">
-            <div class="px-3.5 pt-3 pb-1 text-ld-2xs font-semibold uppercase tracking-wider text-muted">Browser (Web Vitals)</div>
+            <div class="px-3 sm:px-3.5 pt-3 pb-1.5 text-xs font-medium text-muted">Browser Web Vitals</div>
             <div
                 v-for="row in browserRows"
                 :key="row.label"
-                class="grid grid-cols-[minmax(9rem,14rem)_minmax(0,1fr)_4.5rem] gap-3 items-center px-3.5 py-2 border-b border-(--lens-divider)"
+                class="grid grid-cols-[minmax(6.5rem,10rem)_minmax(0,1fr)_auto] sm:grid-cols-[minmax(9rem,14rem)_minmax(0,1fr)_4.5rem] gap-2 sm:gap-3 items-center px-3 sm:px-3.5 py-2 border-b border-(--lens-divider)"
             >
-                <span class="truncate text-(--lens-strong)">{{ row.label }}</span>
-                <span class="relative h-2.5 rounded-sm bg-(--lens-inset)">
+                <span class="truncate text-xs text-(--lens-strong)">{{ row.label }}</span>
+                <span class="relative h-2 rounded-xs bg-(--lens-inset)">
                     <span
-                        class="absolute inset-y-0 left-0 rounded-sm min-w-0.5 bg-(--lens-post)/75"
+                        class="absolute inset-y-0 left-0 rounded-xs min-w-0.5 bg-(--lens-post)/75"
                         :style="{ width: pct(row.val, browserScale) }"
                     ></span>
                 </span>
-                <span class="text-right font-mono text-xs tabular-nums" :class="row.tone">{{ ms(row.val) }}</span>
+                <span
+                    class="text-right font-mono text-xs tabular-nums"
+                    :class="row.tone"
+                    >{{ ms(row.val) }}</span
+                >
             </div>
         </template>
     </div>

@@ -1,5 +1,4 @@
 @import '../renderer/sf-dump.css';
-@import '../renderer/terminal-theme.css';
 
 @import 'tailwindcss' source(none);
 @import '../shared/tokens.css';
@@ -11,196 +10,201 @@
 
 * {
     scrollbar-width: thin;
-    scrollbar-color: color-mix(in oklab, var(--color-base-content) 12%, transparent) transparent;
+    scrollbar-color: color-mix(in oklab, var(--color-base-content) 14%, transparent) transparent;
 }
 
 *:hover {
     scrollbar-color: color-mix(in oklab, var(--color-base-content) 28%, transparent) transparent;
 }
 
+.no-sb,
 [data-lens-part='tabs-nav'] {
     scrollbar-width: none !important;
 }
 
+.no-sb::-webkit-scrollbar,
 [data-lens-part='tabs-nav']::-webkit-scrollbar {
     display: none !important;
     width: 0 !important;
     height: 0 !important;
 }
 
-/*
- * Skins. The drawer root carries data-lens-skin; the container above it carries data-theme (light|dark).
- * Dark is written as :not([data-theme=light]) because main.ts rewrites every [data-theme=dark] selector.
- */
-:not([data-theme=light]) > [data-lens-skin=clean] {
+:not([data-theme='light']) > [data-lens-skin='clean'] {
     color-scheme: dark;
-    font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
-    --font-mono: 'IBM Plex Mono', 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
-    --color-base-100: oklch(calc(17.8% * var(--lens-bright, 1)) 0.002 106);
-    --color-base-200: oklch(calc(20.0% * var(--lens-bright, 1)) 0.002 106);
-    --color-base-300: oklch(calc(23.0% * var(--lens-bright, 1)) 0.003 106);
-    --color-base-content: #dcdbd6;
-    --color-primary: #70b8ff;
-    --color-primary-content: #111110;
-    --color-secondary: #e58a6f;
-    --color-accent: #f5b70a;
-    --color-info: #70b8ff;
-    --color-success: #4cc38a;
-    --color-warning: #f5b70a;
-    --color-error: #ff6369;
-    --lens-muted: #a3a29b;
-    --lens-line: oklch(calc(27.5% * var(--lens-bright, 1)) 0.003 106);
-    --lens-strong: #eeeeec;
-    --lens-faint: #7c7b75;
-    --lens-inset: oklch(calc(20.5% * var(--lens-bright, 1)) 0.002 106);
-    --lens-popover: oklch(calc(21.5% * var(--lens-bright, 1)) 0.002 106);
-    --lens-raised: oklch(calc(24.5% * var(--lens-bright, 1)) 0.003 106);
-    --lens-selected: oklch(calc(24.0% * var(--lens-bright, 1)) 0.022 85);
-    --lens-badge: oklch(calc(28.0% * var(--lens-bright, 1)) 0.003 106);
-    --lens-line-strong: oklch(calc(33.0% * var(--lens-bright, 1)) 0.003 106);
-    --lens-divider: oklch(calc(23.0% * var(--lens-bright, 1)) 0.003 106);
-    --lens-accent: #f5b70a;
-    --ld-accent: #f5b70a;
-    --lens-link: #70b8ff;
-    --lens-get: #70b8ff;
-    --lens-post: #4cc38a;
-    --lens-kind: #e58a6f;
-    --lens-warn: #f5b70a;
-    --lens-warn-content: #111110;
-    --lens-sql-kw: #ff8589;
-    --lens-sql-str: #9ecbff;
-    --lens-sql-num: #f2a65a;
+    font-family:
+        Inter,
+        system-ui,
+        -apple-system,
+        'Segoe UI',
+        sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+    --color-base-100: #09090b;
+    --color-base-200: #18181b;
+    --color-base-300: #27272a;
+    --color-base-content: #e4e4e7;
+    --color-primary: #f59e0b;
+    --color-primary-content: #09090b;
+    --color-secondary: #c084fc;
+    --color-accent: #f59e0b;
+    --color-info: #38bdf8;
+    --color-success: #34d399;
+    --color-warning: #fbbf24;
+    --color-error: #f87171;
+    --lens-strong: #f4f4f5;
+    --lens-muted: #a1a1aa;
+    --lens-faint: #71717a;
+    --lens-line: #27272a;
+    --lens-line-strong: #3f3f46;
+    --lens-divider: #1f1f23;
+    --lens-inset: #111114;
+    --lens-popover: #18181b;
+    --lens-raised: #27272a;
+    --lens-selected: rgb(245 158 11 / 0.11);
+    --lens-badge: #27272a;
+    --lens-accent: #f59e0b;
+    --lens-accent-text: #f59e0b;
+    --lens-accent-content: #09090b;
+    --lens-accent-soft: rgb(245 158 11 / 0.12);
+    --lens-accent-ring: rgb(245 158 11 / 0.28);
+    --ld-accent: #f59e0b;
+    --lens-link: #38bdf8;
+    --lens-get: #38bdf8;
+    --lens-get-soft: rgb(56 189 248 / 0.12);
+    --lens-get-ring: rgb(56 189 248 / 0.25);
+    --lens-post: #34d399;
+    --lens-post-soft: rgb(52 211 153 / 0.12);
+    --lens-post-ring: rgb(52 211 153 / 0.25);
+    --lens-kind: #c084fc;
+    --lens-kind-soft: rgb(192 132 252 / 0.12);
+    --lens-kind-ring: rgb(192 132 252 / 0.25);
+    --lens-warn: #fbbf24;
+    --lens-warn-content: #09090b;
+    --lens-warn-soft: rgb(251 191 36 / 0.12);
+    --lens-warn-ring: rgb(251 191 36 / 0.28);
+    --lens-error: #f87171;
+    --lens-error-soft: rgb(248 113 113 / 0.12);
+    --lens-error-ring: rgb(248 113 113 / 0.28);
+    --lens-sql-kw: #fb7185;
+    --lens-sql-str: #7dd3fc;
+    --lens-sql-num: #fbbf24;
 }
 
-[data-theme=light] > [data-lens-skin=clean] {
+:not([data-theme='light']) > [data-lens-skin='clean'][data-lens-palette='slate'] {
+    --color-base-100: #0f172a;
+    --color-base-200: #1e293b;
+    --color-base-300: #334155;
+    --color-base-content: #e2e8f0;
+    --color-primary: #818cf8;
+    --color-primary-content: #0f172a;
+    --color-accent: #818cf8;
+    --lens-strong: #f1f5f9;
+    --lens-muted: #94a3b8;
+    --lens-faint: #64748b;
+    --lens-line: #293548;
+    --lens-line-strong: #3b4b63;
+    --lens-divider: #233044;
+    --lens-inset: #162033;
+    --lens-popover: #1e293b;
+    --lens-raised: #293548;
+    --lens-selected: rgb(129 140 248 / 0.14);
+    --lens-badge: #293548;
+    --lens-accent: #818cf8;
+    --lens-accent-text: #a5b4fc;
+    --lens-accent-content: #0f172a;
+    --lens-accent-soft: rgb(129 140 248 / 0.14);
+    --lens-accent-ring: rgb(129 140 248 / 0.3);
+    --ld-accent: #818cf8;
+}
+
+[data-theme='light'] > [data-lens-skin='clean'] {
     color-scheme: light;
-    font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
-    --font-mono: 'IBM Plex Mono', 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
-    --color-base-100: color-mix(in oklab, #ffffff, #f5e9c8 var(--lens-warm, 0%));
-    --color-base-200: color-mix(in oklab, #f9f9fb, #ebdcaf var(--lens-warm, 0%));
-    --color-base-300: color-mix(in oklab, #f2f2f5, #e2d09c var(--lens-warm, 0%));
-    --color-base-content: #1d2024;
-    --color-primary: #0d74ce;
+    font-family:
+        Inter,
+        system-ui,
+        -apple-system,
+        'Segoe UI',
+        sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+    --color-base-100: #fafafa;
+    --color-base-200: #ffffff;
+    --color-base-300: #f4f4f5;
+    --color-base-content: #27272a;
+    --color-primary: #b45309;
     --color-primary-content: #ffffff;
-    --color-secondary: #b5532f;
-    --color-accent: #f5b70a;
-    --color-info: #0d74ce;
-    --color-success: #1f7a4d;
-    --color-warning: #8a5a00;
-    --color-error: #b42318;
-    --lens-muted: #60646c;
-    --lens-line: color-mix(in oklab, #e8e8ec, #d6c598 var(--lens-warm, 0%));
-    --lens-strong: #111113;
-    --lens-faint: #8b8d98;
-    --lens-inset: color-mix(in oklab, #f6f6f8, #f0e3bd var(--lens-warm, 0%));
-    --lens-popover: color-mix(in oklab, #ffffff, #f8eed4 var(--lens-warm, 0%));
-    --lens-raised: color-mix(in oklab, #f2f2f5, #e2d09c var(--lens-warm, 0%));
-    --lens-selected: color-mix(in oklab, #fff8e1, #f3e3b4 var(--lens-warm, 0%));
-    --lens-badge: color-mix(in oklab, #efeff2, #ded0a8 var(--lens-warm, 0%));
-    --lens-line-strong: color-mix(in oklab, #d9d9e0, #c4b07e var(--lens-warm, 0%));
-    --lens-divider: color-mix(in oklab, #f0f0f3, #e6d8b0 var(--lens-warm, 0%));
-    --lens-accent: #f5b70a;
-    --ld-accent: #f5b70a;
-    --lens-link: #0d74ce;
-    --lens-get: #0d74ce;
-    --lens-post: #1f7a4d;
-    --lens-kind: #b5532f;
-    --lens-warn: #f5b70a;
-    --lens-warn-content: #1d2024;
-    --lens-sql-kw: #c8303c;
-    --lens-sql-str: #0b4f9c;
-    --lens-sql-num: #a35200;
+    --color-secondary: #7e22ce;
+    --color-accent: #d97706;
+    --color-info: #0284c7;
+    --color-success: #047857;
+    --color-warning: #b45309;
+    --color-error: #dc2626;
+    --lens-strong: #09090b;
+    --lens-muted: #52525b;
+    --lens-faint: #71717a;
+    --lens-line: #e4e4e7;
+    --lens-line-strong: #d4d4d8;
+    --lens-divider: #f4f4f5;
+    --lens-inset: #ffffff;
+    --lens-popover: #ffffff;
+    --lens-raised: #f4f4f5;
+    --lens-selected: rgb(217 119 6 / 0.08);
+    --lens-badge: #f4f4f5;
+    --lens-accent: #d97706;
+    --lens-accent-text: #b45309;
+    --lens-accent-content: #ffffff;
+    --lens-accent-soft: rgb(217 119 6 / 0.1);
+    --lens-accent-ring: rgb(217 119 6 / 0.25);
+    --ld-accent: #d97706;
+    --lens-link: #0284c7;
+    --lens-get: #0284c7;
+    --lens-get-soft: rgb(2 132 199 / 0.08);
+    --lens-get-ring: rgb(2 132 199 / 0.22);
+    --lens-post: #047857;
+    --lens-post-soft: rgb(4 120 87 / 0.08);
+    --lens-post-ring: rgb(4 120 87 / 0.22);
+    --lens-kind: #7e22ce;
+    --lens-kind-soft: rgb(126 34 206 / 0.08);
+    --lens-kind-ring: rgb(126 34 206 / 0.22);
+    --lens-warn: #b45309;
+    --lens-warn-content: #ffffff;
+    --lens-warn-soft: rgb(180 83 9 / 0.09);
+    --lens-warn-ring: rgb(180 83 9 / 0.24);
+    --lens-error: #dc2626;
+    --lens-error-soft: rgb(220 38 38 / 0.08);
+    --lens-error-ring: rgb(220 38 38 / 0.22);
+    --lens-sql-kw: #be123c;
+    --lens-sql-str: #0369a1;
+    --lens-sql-num: #b45309;
 }
 
-[data-theme=light] > [data-lens-skin] .text-warning {
-    color: var(--color-warning);
+[data-theme='light'] > [data-lens-skin='clean'][data-lens-palette='warm'] {
+    --color-base-100: #f8f7f4;
+    --color-base-200: #ffffff;
+    --color-base-300: #f1efe9;
+    --color-base-content: #292524;
+    --color-primary: #c2410c;
+    --color-primary-content: #ffffff;
+    --color-accent: #c2410c;
+    --lens-strong: #1c1917;
+    --lens-muted: #57534e;
+    --lens-faint: #78716c;
+    --lens-line: #e6e2d8;
+    --lens-line-strong: #d6d0c2;
+    --lens-divider: #f0ede4;
+    --lens-inset: #ffffff;
+    --lens-popover: #ffffff;
+    --lens-raised: #efece4;
+    --lens-selected: rgb(194 65 12 / 0.08);
+    --lens-badge: #efece4;
+    --lens-accent: #c2410c;
+    --lens-accent-text: #c2410c;
+    --lens-accent-content: #ffffff;
+    --lens-accent-soft: rgb(194 65 12 / 0.1);
+    --lens-accent-ring: rgb(194 65 12 / 0.24);
+    --ld-accent: #c2410c;
 }
 
-/* Warp-inspired Terminal skin for Lens (selectable in Settings). */
-[data-lens-skin=terminal] {
-    color-scheme: dark;
-    --font-mono: 'SF Mono', 'JetBrains Mono', 'Cascadia Mono', Menlo, Consolas, ui-monospace, monospace;
-    font-family: var(--font-mono);
-    --color-base-100: oklch(calc(15% * var(--lens-bright, 1)) 0 0);
-    --color-base-200: oklch(calc(19% * var(--lens-bright, 1)) 0 0);
-    --color-base-300: oklch(calc(22.5% * var(--lens-bright, 1)) 0 0);
-    --color-base-content: #dcdcdc;
-    --color-primary: #5c9cf5;
-    --color-primary-content: #0c0c0c;
-    --color-secondary: #56b6c2;
-    --color-accent: #4ec962;
-    --color-info: #56b6c2;
-    --color-success: #4ec962;
-    --color-warning: #e5c07b;
-    --color-error: #ef6b6b;
-    --lens-muted: #7a7a7a;
-    --lens-line: oklch(calc(25% * var(--lens-bright, 1)) 0 0);
-    --lens-strong: #efefef;
-    --lens-faint: #555555;
-    --lens-inset: oklch(calc(17% * var(--lens-bright, 1)) 0 0);
-    --lens-popover: oklch(calc(19% * var(--lens-bright, 1)) 0 0);
-    --lens-raised: oklch(calc(21.5% * var(--lens-bright, 1)) 0 0);
-    --lens-selected: oklch(calc(22% * var(--lens-bright, 1)) 0.03 145);
-    --lens-badge: oklch(calc(26% * var(--lens-bright, 1)) 0 0);
-    --lens-line-strong: oklch(calc(31% * var(--lens-bright, 1)) 0 0);
-    --lens-divider: oklch(calc(21% * var(--lens-bright, 1)) 0 0);
-    --lens-accent: #4ec962;
-    --ld-accent: #4ec962;
-    --lens-link: #5c9cf5;
-    --lens-get: #5c9cf5;
-    --lens-post: #4ec962;
-    --lens-kind: #c678dd;
-    --lens-warn: #e5c07b;
-    --lens-warn-content: #0c0c0c;
-    --lens-sql-kw: #c678dd;
-    --lens-sql-str: #a5d6a7;
-    --lens-sql-num: #e5c07b;
-}
-
-[data-lens-skin=terminal] * {
-    font-family: inherit;
-}
-
-[data-lens-skin=terminal] [data-lens-part='tab-label'] {
-    text-transform: lowercase;
-}
-
-[data-lens-skin=terminal] [data-lens-part='request-button']::before {
-    content: '❯';
-    color: #4ec962;
-    font-weight: 700;
-}
-
-[data-lens-skin=terminal] [data-ld-part='dump'] {
-    padding: 0.6rem 1rem;
-}
-
-[data-lens-skin=terminal] [data-ld-part='dump']:hover {
-    background: #121212;
-}
-
-[data-lens-skin=terminal] [data-ld-part='dump'] > span[aria-hidden='true']:first-child {
-    display: none;
-}
-
-[data-lens-skin=terminal] [data-ld-part='dump-meta']::before {
-    content: '❯';
-    color: #4ec962;
-    font-weight: 700;
-}
-
-[data-lens-skin=terminal] [data-ld-part='dump'][data-ld-tone='error'] [data-ld-part='dump-meta']::before {
-    content: '✖';
-    color: #ef6b6b;
-}
-
-[data-lens-skin=terminal] [data-ld-part='dump'][data-ld-tone='warning'] [data-ld-part='dump-meta']::before {
-    color: #e5c07b;
-}
-
-[data-lens-skin=terminal] [data-ld-part='dump'][data-ld-tone='success'] [data-ld-part='dump-meta']::before {
-    content: '✔';
-    color: #4ec962;
+[data-theme='light'] > [data-lens-skin] .text-warning {
+    color: var(--lens-warn);
 }
 
 [data-lens-skin] [data-ld-part='dump'] + [data-ld-part='dump'],

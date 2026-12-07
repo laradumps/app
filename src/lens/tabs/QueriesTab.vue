@@ -42,7 +42,10 @@ const formatTime = (ms: number | null) => {
     return `${ms.toFixed(2)}ms`;
 };
 const isSlow = (ms: number | null) => ms !== null && ms >= slowQueryMs.value;
-const timeColor = (ms: number | null) => (ms === null ? 'text-muted' : isSlow(ms) ? 'text-error' : ms > 5 ? 'text-(--lens-warn)' : 'text-muted');
+const slowFolded = (q: { slow: boolean; failed: boolean; nPlusOne: number; duplicate: number }) =>
+    q.slow && q.failed && (q.nPlusOne > 0 || q.duplicate > 0);
+const timeColor = (ms: number | null) =>
+    ms === null ? 'text-muted' : isSlow(ms) ? 'text-error' : ms > 5 ? 'text-(--lens-warn)' : 'text-muted';
 
 const relative = (file: string, handle?: IdeHandle) => {
     for (const root of [handle?.workdir, handle?.project_path]) {
@@ -54,7 +57,12 @@ const relative = (file: string, handle?: IdeHandle) => {
 const explainOf = (nodes: unknown) => {
     const list = (Array.isArray(nodes) ? nodes : []) as ExplainNode[];
     return list.map((n) =>
-        [n.table_name, `type: ${n.access_type ?? '?'}`, `key: ${n.key || 'none'}`, n.rows_examined_per_scan !== undefined ? `rows: ${n.rows_examined_per_scan}` : '']
+        [
+            n.table_name,
+            `type: ${n.access_type ?? '?'}`,
+            `key: ${n.key || 'none'}`,
+            n.rows_examined_per_scan !== undefined ? `rows: ${n.rows_examined_per_scan}` : ''
+        ]
             .filter(Boolean)
             .join(' · ')
     );
@@ -97,7 +105,12 @@ const rows = computed(() => {
             nPlusOneHint: shape && shape.sqls.size > 1 ? suggestRelation(String(q.query.sql ?? '')) : null,
             duplicate: (identical.get(identicalKey(item)) ?? 0) > 1 ? (identical.get(identicalKey(item)) ?? 0) : 0,
             slow: isSlow(ms),
-            trace: (q.trace?.length ? q.trace : handle?.real_path ? [{ file: handle.real_path, line: Number(handle.line) }] : []).map((frame) => ({
+            trace: (q.trace?.length
+                ? q.trace
+                : handle?.real_path
+                  ? [{ file: handle.real_path, line: Number(handle.line) }]
+                  : []
+            ).map((frame) => ({
                 label: `${relative(frame.file, handle)}:${frame.line}`,
                 href: handle ? generateLink({ ...handle, real_path: frame.file, line: String(frame.line) }) : undefined
             })),
@@ -117,7 +130,8 @@ const shown = computed(() => {
 const hidden = computed(() => props.overflow?.count ?? 0);
 const total = computed(() => rows.value.reduce((sum, r) => sum + (r.ms ?? 0), 0) + (props.overflow?.ms ?? 0));
 
-type Explained = { status: 'loading' } | { status: 'ready'; rows: Record<string, unknown>[] } | { status: 'failed'; error: string };
+type Explained =
+    { status: 'loading' } | { status: 'ready'; rows: Record<string, unknown>[] } | { status: 'failed'; error: string };
 const explained = ref<Record<string, Explained>>({});
 const explainRow = (row: Record<string, unknown>) =>
     Object.entries(row)
@@ -139,7 +153,9 @@ const runExplain = async (q: { id: string; requestId: string }) => {
 };
 const firstNPlusOne = computed(() => rows.value.find((r) => r.nPlusOne));
 const connections = computed(() => [...new Set(rows.value.map((r) => r.connection).filter(Boolean))].join(', '));
-const nPlusOneGroups = computed(() => new Set(rows.value.filter((r) => r.nPlusOne).map((r) => r.pattern + r.file)).size);
+const nPlusOneGroups = computed(
+    () => new Set(rows.value.filter((r) => r.nPlusOne).map((r) => r.pattern + r.file)).size
+);
 const failed = computed(() => rows.value.filter((r) => r.failed).length);
 
 const openId = ref<string | null>(null);
@@ -157,69 +173,81 @@ const copyAll = () => copy(shown.value.map((r) => `${r.sql};`).join('\n\n'), 'al
 
 <template>
     <div class="h-full flex flex-col text-ld-md">
-        <div class="shrink-0 flex items-center justify-between gap-x-3 gap-y-1 flex-wrap min-h-10 px-4 py-1 border-b border-line text-xs">
-            <div class="flex flex-wrap items-center gap-x-5 gap-y-1 text-muted">
+        <div
+            class="shrink-0 flex flex-wrap items-center justify-between gap-2 min-h-10 px-3 sm:px-4 py-1.5 border-b border-line bg-(--lens-inset) text-xs"
+        >
+            <div class="flex flex-wrap items-center gap-x-3 sm:gap-x-4 gap-y-1 text-muted">
                 <span
-                    ><strong class="font-semibold text-(--lens-strong)"
+                    ><strong class="font-semibold font-mono text-(--lens-strong) tabular-nums"
                         ><template v-if="hidden">{{ rows.length }} of </template>{{ rows.length + hidden }}</strong
                     >
-                    {{ rows.length + hidden === 1 ? 'query' : 'queries' }}<span
+                    {{ rows.length + hidden === 1 ? 'query' : 'queries'
+                    }}<span
                         v-if="hidden"
                         class="text-(--lens-warn)"
-                        title="Lens keeps the first entries of each tab (lens.max_entries in laradumps.yaml); the rest are counted, with their time"
+                        title="Entries past lens.max_entries are counted with their time"
                     >
-                        · {{ hidden }} not kept</span
+                        · {{ hidden }} truncated</span
                     ></span
                 >
-                <span><span class="font-mono tabular-nums text-(--lens-strong)">{{ total.toFixed(2) }} ms</span> total</span>
+                <span
+                    ><span class="font-mono tabular-nums text-(--lens-strong)">{{ total.toFixed(2) }} ms</span></span
+                >
                 <span
                     v-if="firstNPlusOne"
-                    class="flex items-center gap-1.5"
-                    ><span class="size-1.5 rounded-full bg-(--lens-accent)"></span><span class="font-medium text-(--lens-strong)">N+1</span>
-                    <template v-if="firstNPlusOne.file">in {{ firstNPlusOne.file }} · </template>{{ firstNPlusOne.nPlusOne }} calls<template v-if="nPlusOneGroups > 1"> · {{ nPlusOneGroups - 1 }} more</template></span
+                    class="inline-flex items-center gap-1 px-1.5 py-px rounded-md bg-(--lens-warn-soft) text-(--lens-warn) ring-1 ring-inset ring-(--lens-warn-ring) font-medium"
+                    >N+1 · {{ firstNPlusOne.nPlusOne }} calls<template v-if="nPlusOneGroups > 1">
+                        · +{{ nPlusOneGroups - 1 }}</template
+                    ></span
                 >
                 <span
                     v-if="failed"
-                    class="text-error"
+                    class="inline-flex items-center px-1.5 py-px rounded-md bg-(--lens-error-soft) text-(--lens-error) ring-1 ring-inset ring-(--lens-error-ring) font-medium"
                     >{{ failed }} failed</span
                 >
             </div>
-            <div class="flex items-center gap-1">
+            <div class="flex flex-wrap items-center gap-1.5 w-full sm:w-auto">
                 <span
                     v-if="connections"
-                    class="px-2 font-mono text-ld-xs"
+                    class="hidden sm:inline px-1.5 font-mono text-ld-xs text-muted"
                     >{{ connections }}</span
                 >
-                <label class="flex items-center gap-1.5 h-7 px-2 rounded-md bg-(--lens-inset)">
+                <label
+                    class="flex items-center gap-1.5 flex-1 sm:flex-initial min-w-[8rem] h-7 px-2 rounded-md border border-line bg-base-100"
+                >
                     <svg
-                        class="w-3 h-3 text-muted"
+                        class="w-3 h-3 shrink-0 text-muted"
                         viewBox="0 0 24 24"
                         fill="none"
                         stroke="currentColor"
                         stroke-width="2"
                         aria-hidden="true"
                     >
-                        <circle cx="11" cy="11" r="7" />
+                        <circle
+                            cx="11"
+                            cy="11"
+                            r="7"
+                        />
                         <path d="M20 20l-4-4" />
                     </svg>
                     <input
                         v-model="filter"
                         placeholder="Filter queries"
                         aria-label="Filter queries"
-                        class="w-40 border-0 outline-none bg-transparent text-(--lens-strong) placeholder:text-muted"
+                        class="w-full sm:w-40 border-0 outline-none bg-transparent text-(--lens-strong) placeholder:text-faint"
                     />
                 </label>
                 <button
                     type="button"
-                    class="h-7 px-2 rounded-md text-muted cursor-pointer hover:bg-(--lens-inset) hover:text-(--lens-strong)"
+                    class="h-7 px-2 rounded-md border border-line text-muted cursor-pointer hover:bg-(--lens-raised) hover:text-(--lens-strong)"
                     :aria-pressed="sort === 'duration'"
                     @click="sort = sort === 'order' ? 'duration' : 'order'"
                 >
-                    Sort: {{ sort === 'order' ? 'Order' : 'Duration' }}
+                    {{ sort === 'order' ? 'Order' : 'Slowest' }}
                 </button>
                 <button
                     type="button"
-                    class="h-7 px-2 rounded-md text-muted cursor-pointer hover:bg-(--lens-inset) hover:text-(--lens-strong)"
+                    class="h-7 px-2 rounded-md border border-line text-muted cursor-pointer hover:bg-(--lens-raised) hover:text-(--lens-strong)"
                     :disabled="shown.length === 0"
                     @click="copyAll"
                 >
@@ -233,12 +261,12 @@ const copyAll = () => copy(shown.value.map((r) => `${r.sql};`).join('\n\n'), 'al
                 v-for="q in shown"
                 :key="q.id"
                 class="border-b border-(--lens-divider)"
-                :class="q.failed ? 'bg-error/6' : q.nPlusOne ? 'bg-(--lens-accent)/5' : ''"
+                :class="q.failed ? 'bg-(--lens-error-soft)/35' : q.nPlusOne ? 'bg-(--lens-warn-soft)/25' : ''"
                 data-lens-part="query"
             >
                 <button
                     type="button"
-                    class="grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-1 items-start w-full px-4 py-2.5 text-left cursor-pointer hover:bg-(--lens-inset)"
+                    class="grid grid-cols-[minmax(0,1fr)_auto] gap-x-2.5 sm:gap-x-4 gap-y-1 items-start w-full px-3 sm:px-4 py-2.5 text-left cursor-pointer hover:bg-(--lens-inset)"
                     :aria-expanded="openId === q.id"
                     :title="openId === q.id ? undefined : `#${q.n}`"
                     @click="openId = openId === q.id ? null : q.id"
@@ -256,7 +284,7 @@ const copyAll = () => copy(shown.value.map((r) => `${r.sql};`).join('\n\n'), 'al
                         >
                         <span
                             v-if="q.error"
-                            class="block mt-1 font-mono text-xs text-error break-all"
+                            class="block mt-1 font-mono text-xs text-(--lens-error) break-all"
                             >{{ q.error }}</span
                         >
                     </span>
@@ -266,119 +294,136 @@ const copyAll = () => copy(shown.value.map((r) => `${r.sql};`).join('\n\n'), 'al
                         >{{ formatTime(q.ms) }}</span
                     >
                     <span class="min-w-0 truncate font-mono text-ld-xs text-muted">{{ q.file }}</span>
-                    <span class="flex flex-wrap justify-end items-center gap-1.5 whitespace-nowrap">
+                    <span class="flex flex-wrap justify-end items-center gap-1 whitespace-nowrap">
                         <span
                             v-if="q.failed"
-                            class="px-1.5 py-px rounded bg-error text-(--lens-warn-content) font-mono font-medium text-ld-2xs uppercase"
+                            class="px-1.5 py-px rounded-md bg-(--lens-error-soft) text-(--lens-error) ring-1 ring-inset ring-(--lens-error-ring) font-mono font-medium text-ld-2xs"
                             >failed</span
                         >
                         <span
                             v-if="q.nPlusOne"
-                            class="px-1.5 py-px rounded bg-(--lens-selected) text-warning font-mono font-medium text-ld-2xs uppercase"
-                            title="Same query with different bindings, run from the same line"
-                            >N+1 ×{{ q.nPlusOne }} same shape</span
+                            class="px-1.5 py-px rounded-md bg-(--lens-warn-soft) text-(--lens-warn) ring-1 ring-inset ring-(--lens-warn-ring) font-mono font-medium text-ld-2xs"
+                            title="Same query shape with different bindings from the same line"
+                            >N+1 ×{{ q.nPlusOne }}</span
                         >
                         <span
-                            v-if="q.duplicate"
-                            class="px-1.5 py-px rounded bg-(--lens-selected) text-warning font-mono font-medium text-ld-2xs uppercase"
-                            title="The exact same query, bindings included, ran more than once"
-                            >duplicate ×{{ q.duplicate }}</span
+                            v-else-if="q.duplicate"
+                            class="px-1.5 py-px rounded-md bg-(--lens-warn-soft) text-(--lens-warn) ring-1 ring-inset ring-(--lens-warn-ring) font-mono font-medium text-ld-2xs"
+                            title="Identical query and bindings repeated"
+                            >dup ×{{ q.duplicate }}</span
                         >
                         <span
-                            v-if="q.slow"
-                            class="px-1.5 py-px rounded bg-(--lens-selected) text-error font-mono font-medium text-ld-2xs uppercase"
-                            :title="`Slower than lens.slow_query_ms (${slowQueryMs} ms)`"
+                            v-if="q.slow && !slowFolded(q)"
+                            class="px-1.5 py-px rounded-md bg-(--lens-error-soft) text-(--lens-error) ring-1 ring-inset ring-(--lens-error-ring) font-mono font-medium text-ld-2xs"
+                            :title="`Slower than ${slowQueryMs} ms`"
                             >slow</span
-                        >
-                        <span
-                            v-if="q.nPlusOneHint"
-                            class="px-1.5 py-px rounded border border-(--lens-accent)/45 text-warning font-mono text-ld-2xs hover:bg-(--lens-accent)/10"
-                            :title="`Click to copy ${q.nPlusOneHint}`"
-                            @click.stop="copy(q.nPlusOneHint, `hint-${q.id}`)"
-                            >{{ copied === `hint-${q.id}` ? 'copied' : `Try ${q.nPlusOneHint}` }}</span
                         >
                     </span>
                 </button>
                 <div
                     v-if="openId === q.id"
-                    class="grid grid-cols-1 @2xl:grid-cols-2 gap-3 px-4 pb-3.5"
+                    class="flex flex-col gap-2.5 px-3 sm:px-4 pb-3.5"
                 >
-                    <div class="min-w-0 px-3 py-2.5 rounded-lg border border-line bg-(--lens-inset)">
-                        <div class="mb-1.5 text-ld-xs font-semibold tracking-[0.04em] uppercase text-muted">Trace</div>
-                        <div
-                            v-for="(frame, i) in q.trace"
-                            :key="i"
-                            class="font-mono text-xs leading-[1.7] break-all"
+                    <div
+                        v-if="q.nPlusOneHint || (q.nPlusOne && q.duplicate) || slowFolded(q)"
+                        class="flex flex-wrap items-center gap-2 px-3 py-2 rounded-lg border border-(--lens-warn-ring) bg-(--lens-warn-soft) text-xs text-(--lens-warn)"
+                    >
+                        <span v-if="slowFolded(q)">Slower than {{ slowQueryMs }} ms.</span>
+                        <span v-if="q.duplicate">Repeated {{ q.duplicate }}× with identical bindings.</span>
+                        <span v-if="q.nPlusOneHint">Suggestion:</span>
+                        <button
+                            v-if="q.nPlusOneHint"
+                            type="button"
+                            class="px-2 py-0.5 rounded-md border border-(--lens-warn-ring) bg-base-100 font-mono text-ld-xs text-(--lens-strong) cursor-pointer hover:bg-(--lens-raised)"
+                            @click.stop="copy(q.nPlusOneHint, `hint-${q.id}`)"
                         >
-                            <a
-                                v-if="frame.href"
-                                :href="frame.href"
-                                class="text-(--lens-link) hover:underline"
-                                >{{ frame.label }}</a
-                            >
-                            <span v-else>{{ frame.label }}</span>
-                        </div>
-                        <p
-                            v-if="q.trace.length === 0"
-                            class="text-xs text-muted"
-                        >
-                            No trace recorded.
-                        </p>
+                            {{ copied === `hint-${q.id}` ? 'Copied' : q.nPlusOneHint }}
+                        </button>
                     </div>
-                    <div class="min-w-0 px-3 py-2.5 rounded-lg border border-line bg-(--lens-inset)">
-                        <div class="mb-1.5 text-ld-xs font-semibold tracking-[0.04em] uppercase text-muted">{{ explainUrl || q.explain.length ? 'Explain' : 'SQL' }}</div>
-                        <div
-                            v-for="(line, i) in q.explain"
-                            :key="i"
-                            class="font-mono text-xs leading-[1.7] text-base-content"
-                        >
-                            {{ line }}
-                        </div>
-                        <template v-if="explained[q.id]?.status === 'ready'">
+                    <div class="grid grid-cols-1 @2xl:grid-cols-2 gap-3">
+                        <div class="min-w-0 px-3 py-2.5 rounded-lg border border-line bg-(--lens-inset)">
+                            <div class="mb-1.5 text-xs font-medium text-muted">Trace</div>
                             <div
-                                v-for="(row, i) in (explained[q.id] as { rows: Record<string, unknown>[] }).rows"
-                                :key="`x${i}`"
-                                class="font-mono text-xs leading-[1.7] text-base-content break-all"
+                                v-for="(frame, i) in q.trace"
+                                :key="i"
+                                class="font-mono text-xs leading-[1.7] break-all"
                             >
-                                {{ explainRow(row) }}
+                                <a
+                                    v-if="frame.href"
+                                    :href="frame.href"
+                                    class="text-(--lens-link) hover:underline"
+                                    >{{ frame.label }}</a
+                                >
+                                <span v-else>{{ frame.label }}</span>
                             </div>
-                        </template>
-                        <div
-                            v-else-if="explained[q.id]?.status === 'failed'"
-                            class="text-xs leading-[1.7] text-error break-all"
-                        >
-                            {{ (explained[q.id] as { error: string }).error }}
+                            <p
+                                v-if="q.trace.length === 0"
+                                class="text-xs text-muted"
+                            >
+                                No trace recorded.
+                            </p>
                         </div>
-                        <div
-                            v-else-if="q.explain.length === 0 && explainUrl"
-                            class="text-xs leading-[1.7] text-muted"
-                        >
-                            {{ explained[q.id]?.status === 'loading' ? 'Running EXPLAIN…' : 'Run EXPLAIN to see how the database reads this query.' }}
-                        </div>
-                        <div class="flex flex-wrap gap-2 mt-2.5">
-                            <button
-                                v-if="explainUrl && /^\s*select\b/i.test(q.sql)"
-                                type="button"
-                                class="px-2.5 py-1 rounded-md border border-(--lens-line-strong) bg-(--lens-raised) text-(--lens-strong) cursor-pointer disabled:opacity-60"
-                                :disabled="explained[q.id]?.status === 'loading'"
-                                @click="runExplain(q)"
+                        <div class="min-w-0 px-3 py-2.5 rounded-lg border border-line bg-(--lens-inset)">
+                            <div class="mb-1.5 text-xs font-medium text-muted">
+                                {{ explainUrl || q.explain.length ? 'Explain' : 'SQL' }}
+                            </div>
+                            <div
+                                v-for="(line, i) in q.explain"
+                                :key="i"
+                                class="font-mono text-xs leading-[1.7] text-base-content"
                             >
-                                {{ explained[q.id]?.status === 'ready' ? 'Run again' : 'Run EXPLAIN' }}
-                            </button>
-                            <button
-                                type="button"
-                                class="px-2.5 py-1 rounded-md border border-(--lens-line-strong) bg-(--lens-raised) text-(--lens-strong) cursor-pointer"
-                                @click="copy(q.pattern, `${q.id}:sql`)"
+                                {{ line }}
+                            </div>
+                            <template v-if="explained[q.id]?.status === 'ready'">
+                                <div
+                                    v-for="(row, i) in (explained[q.id] as { rows: Record<string, unknown>[] }).rows"
+                                    :key="`x${i}`"
+                                    class="font-mono text-xs leading-[1.7] text-base-content break-all"
+                                >
+                                    {{ explainRow(row) }}
+                                </div>
+                            </template>
+                            <div
+                                v-else-if="explained[q.id]?.status === 'failed'"
+                                class="text-xs leading-[1.7] text-(--lens-error) break-all"
                             >
-                                {{ copied === `${q.id}:sql` ? 'Copied' : 'Copy SQL' }}
-                            </button>
-                            <button
-                                type="button"
-                                class="px-2.5 py-1 rounded-md border border-(--lens-line-strong) bg-(--lens-raised) text-(--lens-strong) cursor-pointer"
-                                @click="copy(q.sql, `${q.id}:bound`)"
+                                {{ (explained[q.id] as { error: string }).error }}
+                            </div>
+                            <div
+                                v-else-if="q.explain.length === 0 && explainUrl"
+                                class="text-xs leading-[1.7] text-muted"
                             >
-                                {{ copied === `${q.id}:bound` ? 'Copied' : 'Copy with bindings' }}
-                            </button>
+                                {{
+                                    explained[q.id]?.status === 'loading'
+                                        ? 'Running EXPLAIN…'
+                                        : 'Run EXPLAIN to inspect the query plan.'
+                                }}
+                            </div>
+                            <div class="flex flex-wrap gap-2 mt-2.5">
+                                <button
+                                    v-if="explainUrl && /^\s*select\b/i.test(q.sql)"
+                                    type="button"
+                                    class="px-2.5 py-1 rounded-md border border-(--lens-line-strong) bg-(--lens-raised) text-(--lens-strong) text-xs cursor-pointer disabled:opacity-60"
+                                    :disabled="explained[q.id]?.status === 'loading'"
+                                    @click="runExplain(q)"
+                                >
+                                    {{ explained[q.id]?.status === 'ready' ? 'Run again' : 'Run EXPLAIN' }}
+                                </button>
+                                <button
+                                    type="button"
+                                    class="px-2.5 py-1 rounded-md border border-(--lens-line-strong) bg-(--lens-raised) text-(--lens-strong) text-xs cursor-pointer"
+                                    @click="copy(q.pattern, `${q.id}:sql`)"
+                                >
+                                    {{ copied === `${q.id}:sql` ? 'Copied' : 'Copy SQL' }}
+                                </button>
+                                <button
+                                    type="button"
+                                    class="px-2.5 py-1 rounded-md border border-(--lens-line-strong) bg-(--lens-raised) text-(--lens-strong) text-xs cursor-pointer"
+                                    @click="copy(q.sql, `${q.id}:bound`)"
+                                >
+                                    {{ copied === `${q.id}:bound` ? 'Copied' : 'Copy with bindings' }}
+                                </button>
+                            </div>
                         </div>
                     </div>
                 </div>

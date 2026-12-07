@@ -3,6 +3,7 @@ import type { LensBoot } from './loader';
 type Boot = Pick<LensBoot, 'base' | 'page' | 'token'>;
 
 export type PageQuery = { since: string | null; jobs: string[]; backend: string | null };
+export type HistoryQuery = { q: string; status: string; from: number | null };
 
 export function createLensApi(boot: Boot) {
     const pageUrl = (path = '') => `${boot.base}/pages/${boot.page}${path}`;
@@ -35,15 +36,29 @@ export function createLensApi(boot: Boot) {
         return fetch(
             url(
                 '',
-                `&light=1${q.since ? `&since=${enc(q.since)}` : `&left=${enc(window.__laradumpsLensNet?.left ?? '')}`}` + (q.jobs.length ? `&jobs=${q.jobs.join(',')}` : '') + `&backend=${enc(q.backend ?? '')}`
+                `&light=1${q.since ? `&since=${enc(q.since)}` : `&left=${enc(window.__laradumpsLensNet?.left ?? '')}`}` +
+                    (q.jobs.length ? `&jobs=${q.jobs.join(',')}` : '') +
+                    `&backend=${enc(q.backend ?? '')}`
             ),
             { headers: { Accept: 'application/json' }, cache: 'no-store' }
         );
     };
 
     const records = async (ids: string[]) => {
-        const res = await fetch(url('/records', `&ids=${ids.map(enc).join(',')}`), { headers: { Accept: 'application/json' }, cache: 'no-store' });
+        const res = await fetch(url('/records', `&ids=${ids.map(enc).join(',')}`), {
+            headers: { Accept: 'application/json' },
+            cache: 'no-store'
+        });
         return res.ok ? ((await res.json()).requests ?? []) : [];
+    };
+
+    const history = async (q: HistoryQuery) => {
+        const data = await json(
+            '/history',
+            {},
+            `&q=${enc(q.q)}&status=${enc(q.status)}${q.from ? `&from=${q.from}` : ''}`
+        );
+        return data ? (data.requests ?? []) : null;
     };
 
     return {
@@ -51,6 +66,7 @@ export function createLensApi(boot: Boot) {
         json,
         page,
         records,
+        history,
         explainUrl: (requestId: string, payloadId: string) => url(`/explain/${enc(requestId)}/${enc(payloadId)}`)
     };
 }

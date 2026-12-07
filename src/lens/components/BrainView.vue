@@ -191,7 +191,7 @@ const tabClass = (active: boolean) => [
                         :data-row-id="workflowEntry.run_workflow_id"
                         tabindex="0"
                         :aria-expanded="isOpen(workflowEntry.run_workflow_id)"
-                        class="ld-brain-row grid items-center gap-2.5 px-3.5 py-2.5 cursor-pointer focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary"
+                        class="ld-brain-row grid items-center gap-2.5 px-3 sm:px-3.5 py-2.5 cursor-pointer focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--lens-accent)"
                         @click="toggle(workflowEntry.run_workflow_id)"
                         @keydown="onRowKeydown($event, workflowEntry.run_workflow_id)"
                     >
@@ -200,19 +200,16 @@ const tabClass = (active: boolean) => [
                             :aria-label="STATUS_LABEL[workflowEntry.workflow.status] ?? workflowEntry.workflow.status"
                             :title="STATUS_LABEL[workflowEntry.workflow.status] ?? workflowEntry.workflow.status"
                             class="size-2 rounded-full"
-                            :class="[
-                                dotClass(workflowEntry.workflow.status),
-                                { 'animate-pulse': workflowEntry.workflow.status === 'processing' }
-                            ]"
+                            :class="dotClass(workflowEntry.workflow.status)"
                         ></span>
 
                         <div class="min-w-0 flex flex-col gap-0.5">
                             <span
-                                class="truncate font-mono font-semibold text-base-content/95"
+                                class="truncate font-mono font-semibold text-(--lens-strong)"
                                 :title="workflowEntry.className"
                                 >{{ shortName(workflowEntry.className) }}</span
                             >
-                            <div class="flex items-center gap-1.5 min-w-0 font-mono text-ld-xs text-base-content/40">
+                            <div class="flex items-center gap-1.5 min-w-0 font-mono text-ld-xs text-muted">
                                 <span class="shrink-0"
                                     >{{ workflowEntry.workflow.actions.length }}
                                     {{ workflowEntry.workflow.actions.length === 1 ? 'task' : 'tasks' }}</span
@@ -226,7 +223,7 @@ const tabClass = (active: boolean) => [
                                         truncate
                                         middle-truncate
                                         :max-length="36"
-                                        class="text-info/85 hover:text-info hover:underline"
+                                        class="text-(--lens-link) hover:underline"
                                     />
                                 </template>
                                 <span aria-hidden="true">·</span>
@@ -238,15 +235,17 @@ const tabClass = (active: boolean) => [
                             </div>
                         </div>
 
-                        <div class="flex items-center gap-3 font-mono text-ld-xs tabular-nums whitespace-nowrap">
+                        <div
+                            class="flex items-center gap-2.5 sm:gap-3 font-mono text-ld-xs tabular-nums whitespace-nowrap"
+                        >
                             <span
                                 class="font-medium"
                                 :class="
-                                    workflowEntry.workflow.status === 'error' ? 'text-error' : 'text-base-content/60'
+                                    workflowEntry.workflow.status === 'error' ? 'text-(--lens-error)' : 'text-muted'
                                 "
                                 >{{ formatMs(workflowMs(workflowEntry)) }}</span
                             >
-                            <span class="text-base-content/40">{{
+                            <span class="text-faint">{{
                                 dayjs(workflowEntry.updatedAt ?? workflowEntry.startedAt).format('HH:mm:ss')
                             }}</span>
                         </div>
@@ -254,15 +253,15 @@ const tabClass = (active: boolean) => [
 
                     <div
                         v-if="isOpen(workflowEntry.run_workflow_id) && openActions.length"
-                        class="px-3.5 pt-0.5 pb-3.5 grid grid-cols-1 @3xl:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] gap-2.5"
+                        class="px-3 sm:px-3.5 pt-0.5 pb-3.5 grid grid-cols-1 @3xl:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] gap-2.5"
                     >
-                        <div class="min-w-0 px-2 py-2.5 rounded-lg border border-base-content/10 bg-base-200/80">
+                        <div class="min-w-0 px-2 py-2.5 rounded-lg border border-line bg-(--lens-inset)">
                             <div class="flex items-center justify-between gap-2 px-1 mb-1.5">
-                                <span class="text-ld-2xs font-semibold uppercase tracking-wider text-base-content/40"
+                                <span class="text-xs font-medium text-muted"
                                     >Pipeline · {{ openActions.length }}
                                     {{ openActions.length === 1 ? 'task' : 'tasks' }}</span
                                 >
-                                <span class="text-ld-2xs text-base-content/35 truncate">Click a task to inspect</span>
+                                <span class="text-ld-xs text-faint truncate">Select task</span>
                             </div>
 
                             <ol class="list-none m-0 p-0">
@@ -276,8 +275,8 @@ const tabClass = (active: boolean) => [
                                         class="flex items-center gap-2.5 w-full px-2 py-1.5 rounded-md text-left cursor-pointer transition-colors"
                                         :class="
                                             selectedAction?.id === action.id
-                                                ? 'bg-base-content/10'
-                                                : 'hover:bg-base-content/[0.05]'
+                                                ? 'bg-(--lens-selected)'
+                                                : 'hover:bg-(--lens-raised)'
                                         "
                                         :aria-pressed="selectedAction?.id === action.id"
                                         @click="selectAction(action)"
@@ -287,26 +286,23 @@ const tabClass = (active: boolean) => [
                                             class="ld-pipe-rail relative flex justify-center self-stretch w-3 shrink-0"
                                         >
                                             <span
-                                                class="relative z-1 my-auto size-2 rounded-full ring-2 ring-base-200"
-                                                :class="[
-                                                    dotClass(action.status),
-                                                    { 'animate-pulse': action.status === 'processing' }
-                                                ]"
+                                                class="relative z-1 my-auto size-2 rounded-full ring-2 ring-(--lens-inset)"
+                                                :class="dotClass(action.status)"
                                             ></span>
                                         </span>
                                         <span
                                             class="min-w-0 truncate font-mono text-xs font-medium"
                                             :class="
                                                 ['cancelled', 'skipped', 'stale'].includes(action.status)
-                                                    ? 'text-base-content/45'
-                                                    : 'text-base-content/95'
+                                                    ? 'text-faint'
+                                                    : 'text-(--lens-strong)'
                                             "
                                             :title="`${action.class} · ${action.status}`"
                                             >{{ shortName(action.class) }}</span
                                         >
                                         <span
                                             class="ml-auto shrink-0 font-mono text-ld-xs tabular-nums whitespace-nowrap"
-                                            :class="action.status === 'error' ? 'text-error' : 'text-base-content/50'"
+                                            :class="action.status === 'error' ? 'text-(--lens-error)' : 'text-muted'"
                                             >{{ actionTiming(action) }}</span
                                         >
                                     </button>
@@ -316,7 +312,7 @@ const tabClass = (active: boolean) => [
 
                         <div
                             v-if="selectedAction"
-                            class="min-w-0 max-h-96 overflow-auto px-3 py-2.5 rounded-lg border border-base-content/10 bg-base-200/80"
+                            class="min-w-0 max-h-96 overflow-auto px-3 py-2.5 rounded-lg border border-line bg-(--lens-inset)"
                         >
                             <div class="flex items-start justify-between gap-2 mb-2">
                                 <div class="min-w-0">

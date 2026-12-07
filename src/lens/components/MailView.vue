@@ -451,16 +451,20 @@ const addresses = computed(() =>
                             v-if="visited"
                             class="flex flex-col h-full min-h-0 text-sm"
                         >
-                            <header class="shrink-0 px-5 pt-4 pb-3 space-y-2.5">
-                                <h2 class="text-base font-semibold leading-snug select-text">{{ visited.subject }}</h2>
+                            <header class="shrink-0 px-3 sm:px-5 pt-3 sm:pt-4 pb-2.5 space-y-2">
+                                <h2
+                                    class="text-sm sm:text-base font-semibold leading-snug text-(--lens-strong) select-text"
+                                >
+                                    {{ visited.subject }}
+                                </h2>
 
-                                <dl class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-xs">
+                                <dl class="grid grid-cols-1 sm:grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-xs">
                                     <template
                                         v-for="[name, value] in addresses"
                                         :key="name"
                                     >
-                                        <dt class="text-base-content/40">{{ name }}</dt>
-                                        <dd class="truncate text-base-content/80 select-text">{{ value }}</dd>
+                                        <dt class="text-faint">{{ name }}</dt>
+                                        <dd class="truncate text-base-content select-text">{{ value }}</dd>
                                     </template>
                                 </dl>
 
@@ -469,7 +473,9 @@ const addresses = computed(() =>
                                         dayjs(visited.date).format('MMM D, HH:mm:ss')
                                     }}</span>
                                     <template
-                                        v-if="visited.ide_handle?.class_name && visited.ide_handle.class_name !== 'empty'"
+                                        v-if="
+                                            visited.ide_handle?.class_name && visited.ide_handle.class_name !== 'empty'
+                                        "
                                     >
                                         <span>·</span>
                                         <DumpLink
@@ -497,14 +503,13 @@ const addresses = computed(() =>
                                 </div>
                             </header>
 
-                            <!-- Inline Reading Pane Tab Bar + Viewport Controls -->
                             <div
-                                class="shrink-0 flex items-center justify-between gap-2 px-4 h-9 border-y border-base-content/10 bg-base-200/35 select-none"
+                                class="shrink-0 flex items-center justify-between gap-2 px-3 sm:px-4 h-9 border-y border-line bg-(--lens-inset) select-none"
                             >
                                 <div
                                     role="tablist"
                                     aria-label="Mail view"
-                                    class="flex items-center self-stretch gap-1 overflow-x-auto"
+                                    class="flex items-center self-stretch gap-1 overflow-x-auto no-sb"
                                 >
                                     <button
                                         type="button"
@@ -662,19 +667,19 @@ const addresses = computed(() =>
                                 class="flex-1 min-h-0 overflow-auto p-4 bg-base-100"
                             >
                                 <div
-                                    class="rounded-lg border border-base-content/10 divide-y divide-base-content/8 overflow-hidden"
+                                    class="rounded-lg border border-line bg-(--lens-inset) divide-y divide-(--lens-divider) overflow-hidden"
                                 >
                                     <div
                                         v-for="(hdr, idx) in parsedHeaders"
                                         :key="idx"
-                                        class="grid grid-cols-[10rem_1fr] gap-3 px-3.5 py-2 text-xs font-mono select-text"
+                                        class="grid grid-cols-1 sm:grid-cols-[10rem_1fr] gap-0.5 sm:gap-3 px-3 sm:px-3.5 py-2 text-xs font-mono select-text"
                                     >
                                         <span
-                                            class="text-base-content/50 truncate"
+                                            class="text-muted truncate"
                                             :title="hdr.name"
                                             >{{ hdr.name }}</span
                                         >
-                                        <span class="text-base-content/90 break-all">{{ hdr.value }}</span>
+                                        <span class="text-(--lens-strong) break-all">{{ hdr.value }}</span>
                                     </div>
                                 </div>
                             </div>
@@ -755,7 +760,7 @@ iframe {
     content: '';
     position: absolute;
     inset: auto 4px 0;
-    border-block-end: 2px solid var(--color-primary);
+    border-block-end: 2px solid var(--lens-accent, var(--color-primary));
 }
 
 .ld-mail-column {

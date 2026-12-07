@@ -10,15 +10,36 @@ const record: SpanRecord = {
         { label: 'Middleware and controller', start: 50, ms: 300 }
     ],
     payloads: [
-        { type: 'queries', at: 1000000 + 120, src: { file: '/app/Foo.php', line: 9 }, body: { query: { sql: 'select 1', pattern: 'select ?', time: 20 } } },
+        {
+            type: 'queries',
+            at: 1000000 + 120,
+            src: { file: '/app/Foo.php', line: 9 },
+            body: { query: { sql: 'select 1', pattern: 'select ?', time: 20 } }
+        },
         { type: 'queries', at: 1000000 + 160, body: { query: { sql: 'select 2', pattern: 'select ?', time: 120 } } },
         { type: 'queries', at: 1000000 + 170, body: { transaction: 'begin' } },
-        { type: 'http', at: 1000000 + 300, body: { method: 'POST', url: 'https://x.test/a', status: 502, duration: 0.06 } },
+        {
+            type: 'http',
+            at: 1000000 + 300,
+            body: { method: 'POST', url: 'https://x.test/a', status: 502, duration: 0.06 }
+        },
         { type: 'cache', at: 1000000 + 100, body: { op: 'missed', key: 'cart:1' } },
         {
             type: 'lens_screen',
             at: 1000000 + 400,
-            body: { id: 'events', blocks: [{ kind: 'table', columns: ['Event'], rows: [{ cells: ['OrderCreated', '2 listeners'], at: 200 }, { cells: ['Old'], duration: 5 }] }] }
+            body: {
+                id: 'events',
+                blocks: [
+                    {
+                        kind: 'table',
+                        columns: ['Event'],
+                        rows: [
+                            { cells: ['OrderCreated', '2 listeners'], at: 200 },
+                            { cells: ['Old'], duration: 5 }
+                        ]
+                    }
+                ]
+            }
         }
     ]
 };
@@ -47,7 +68,11 @@ test('http duration is read as seconds, slow queries warn and transactions are s
 
 test('a payload offset from the package wins over the wall clock', () => {
     const spans = buildSpans(
-        { started_at: 1000, timeline: [], payloads: [{ type: 'queries', at: 9999999, t: 30, body: { query: { sql: 'select 1', time: 5 } } }] },
+        {
+            started_at: 1000,
+            timeline: [],
+            payloads: [{ type: 'queries', at: 9999999, t: 30, body: { query: { sql: 'select 1', time: 5 } } }]
+        },
         100
     );
     assert.equal(spans[0].t, 25);
@@ -72,13 +97,24 @@ test('related finds repeated shapes and neighbours; filters match kind and text'
 
 test('no record or no started_at gives no spans', () => {
     assert.deepEqual(buildSpans(null, 100), []);
-    assert.deepEqual(buildSpans({ payloads: record.payloads }, 100), buildSpans({ payloads: record.payloads }, 100).filter((s) => s.kind === 'event'));
+    assert.deepEqual(
+        buildSpans({ payloads: record.payloads }, 100),
+        buildSpans({ payloads: record.payloads }, 100).filter((s) => s.kind === 'event')
+    );
 });
 
 test('shortSql keeps the verb, the table and the first filter column', () => {
-    assert.equal(shortSql("select * from `users` where `users`.`id` = 4 and `deleted_at` is null limit 1"), 'select users where id');
-    assert.equal(shortSql('select a.* from orders a inner join items i on i.order_id = a.id inner join users u on u.id = a.user_id'), 'select orders +2 join');
-    assert.equal(shortSql("insert into `login_devices` (`user_id`) values (1)"), 'insert login_devices');
+    assert.equal(
+        shortSql('select * from `users` where `users`.`id` = 4 and `deleted_at` is null limit 1'),
+        'select users where id'
+    );
+    assert.equal(
+        shortSql(
+            'select a.* from orders a inner join items i on i.order_id = a.id inner join users u on u.id = a.user_id'
+        ),
+        'select orders +2 join'
+    );
+    assert.equal(shortSql('insert into `login_devices` (`user_id`) values (1)'), 'insert login_devices');
     assert.equal(shortSql('update "sessions" set "payload" = \'x\' where "id" = 1'), 'update sessions');
     assert.equal(shortSql('delete from carts where id = 3'), 'delete carts');
     assert.equal(shortSql('begin'), 'begin');
@@ -86,8 +122,50 @@ test('shortSql keeps the verb, the table and the first filter column', () => {
 });
 
 test('a query span is labelled short but still searchable by its full SQL', () => {
-    const spans = buildSpans({ started_at: 1, payloads: [{ type: 'queries', t: 10, body: { query: { sql: 'select * from users where id = 4', pattern: 'select * from users where id = ?', time: 1 } } }] }, 100);
+    const spans = buildSpans(
+        {
+            started_at: 1,
+            payloads: [
+                {
+                    type: 'queries',
+                    t: 10,
+                    body: {
+                        query: {
+                            sql: 'select * from users where id = 4',
+                            pattern: 'select * from users where id = ?',
+                            time: 1
+                        }
+                    }
+                }
+            ]
+        },
+        100
+    );
     assert.equal(spans[0].label, 'select users where id');
     assert.equal((spans[0].detail as { sql: string }).sql, 'select * from users where id = 4');
     assert.equal(filterSpans(spans, new Set(), 'id = ?').length, 1);
+});
+
+test('a lens_span payload becomes a custom span ending at its t', () => {
+    const spans = buildSpans(
+        {
+            started_at: 1000,
+            payloads: [
+                {
+                    type: 'lens_span',
+                    t: 90,
+                    src: { file: '/app/Import.php', line: 4 },
+                    body: { label: 'Import CSV', duration: 30 }
+                }
+            ]
+        },
+        100
+    );
+    assert.equal(spans.length, 1);
+    assert.equal(spans[0].kind, 'custom');
+    assert.equal(spans[0].label, 'Import CSV');
+    assert.equal(spans[0].t, 60);
+    assert.equal(spans[0].d, 30);
+    assert.equal(spans[0].source, 'Import.php:4');
+    assert.ok(relatedOf(spans[0], spans).every((r) => r.tab === undefined));
 });

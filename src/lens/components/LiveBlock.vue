@@ -3,7 +3,14 @@ import { computed, inject, onMounted, onUnmounted, ref, watch, type Ref } from '
 import { columnsFor, formatCell, pick, type LiveColumn } from '../live';
 
 const props = defineProps<{
-    block: { kind: 'live'; title: string | null; event: string; path: string | null; columns: LiveColumn[]; request: string | null };
+    block: {
+        kind: 'live';
+        title: string | null;
+        event: string;
+        path: string | null;
+        columns: LiveColumn[];
+        request: string | null;
+    };
 }>();
 
 const data = ref<unknown>(undefined);
@@ -77,13 +84,13 @@ const labelFor = (key: string) => props.block.columns.find((c) => c.key === key)
 
 <template>
     <section
-        class="rounded-lg border border-line overflow-hidden"
+        class="rounded-lg border border-line bg-(--lens-inset) overflow-hidden"
         data-lens-part="live-block"
     >
-        <div class="flex items-center gap-2 px-3 py-1.5 bg-base-content/[0.03] border-b border-line text-ld-xs font-semibold uppercase tracking-wider text-muted">
+        <div class="flex items-center gap-2 px-3 py-1.5 border-b border-line text-xs font-medium text-muted">
             <span
-                class="size-1.5 rounded-full"
-                :class="updatedAt ? 'bg-success animate-pulse' : 'bg-base-content/30'"
+                class="size-1.5 rounded-full shrink-0"
+                :class="updatedAt ? 'bg-(--lens-post)' : 'bg-(--lens-faint)'"
             ></span>
             <span>{{ block.title }}</span>
         </div>
@@ -92,40 +99,45 @@ const labelFor = (key: string) => props.block.columns.find((c) => c.key === key)
             class="px-3 py-2 text-xs text-muted"
         >
             <template v-if="silent">
-                No <code class="font-mono">{{ block.event }}</code> from the page in 3 seconds: this page may not run what feeds this block.
+                No <code class="font-mono">{{ block.event }}</code> received in 3s.
             </template>
-            <template v-else>Waiting for <code class="font-mono">{{ block.event }}</code> from the page…</template>
+            <template v-else
+                >Waiting for <code class="font-mono">{{ block.event }}</code
+                >…</template
+            >
         </p>
-        <table
+        <div
             v-else-if="Array.isArray(data) && rows.length > 0"
-            class="w-full text-xs"
+            class="overflow-x-auto"
         >
-            <thead>
-                <tr class="text-left text-muted">
-                    <th
-                        v-for="column in columns"
-                        :key="column.key"
-                        class="px-3 py-1.5 font-medium"
+            <table class="w-full text-xs">
+                <thead>
+                    <tr class="text-left text-muted border-b border-(--lens-divider)">
+                        <th
+                            v-for="column in columns"
+                            :key="column.key"
+                            class="px-3 py-1.5 font-medium"
+                        >
+                            {{ column.label }}
+                        </th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-(--lens-divider)">
+                    <tr
+                        v-for="(row, i) in rows"
+                        :key="i"
                     >
-                        {{ column.label }}
-                    </th>
-                </tr>
-            </thead>
-            <tbody class="divide-y divide-(--lens-divider)">
-                <tr
-                    v-for="(row, i) in rows"
-                    :key="i"
-                >
-                    <td
-                        v-for="column in columns"
-                        :key="column.key"
-                        class="px-3 py-1.5 font-mono text-(--lens-strong) tabular-nums break-all"
-                    >
-                        {{ formatCell(pick(row, column.key), column.format) }}
-                    </td>
-                </tr>
-            </tbody>
-        </table>
+                        <td
+                            v-for="column in columns"
+                            :key="column.key"
+                            class="px-3 py-1.5 font-mono text-(--lens-strong) tabular-nums break-all"
+                        >
+                            {{ formatCell(pick(row, column.key), column.format) }}
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
         <p
             v-else-if="Array.isArray(data)"
             class="px-3 py-2 text-xs text-muted"
@@ -139,10 +151,12 @@ const labelFor = (key: string) => props.block.columns.find((c) => c.key === key)
             <div
                 v-for="[key, value] in entries"
                 :key="key"
-                class="grid grid-cols-[minmax(8rem,14rem)_minmax(0,1fr)] gap-3 px-3 py-1.5 text-xs"
+                class="grid grid-cols-1 sm:grid-cols-[minmax(8rem,14rem)_minmax(0,1fr)] gap-0.5 sm:gap-3 px-3 py-1.5 text-xs"
             >
                 <dt class="font-medium text-muted truncate">{{ labelFor(key) }}</dt>
-                <dd class="min-w-0 break-words font-mono text-(--lens-strong)">{{ formatCell(value, formatFor(key)) }}</dd>
+                <dd class="min-w-0 break-words font-mono text-(--lens-strong)">
+                    {{ formatCell(value, formatFor(key)) }}
+                </dd>
             </div>
         </dl>
         <p

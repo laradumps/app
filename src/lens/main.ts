@@ -14,7 +14,7 @@ import LensApp, { notifyAjax, notifyLivewire } from './LensApp.vue';
 import type { LivewireEntry } from './livewire-collector';
 import { useSettingsStore } from '@ui/stores/settings';
 import type { LensBoot } from './loader';
-import { readThemeMode } from './settings';
+import { readThemeMode, resolveColorScheme, resolvePalette } from './settings';
 import { LIVEWIRE_EVENT, openChannel, TAB_LOCK, type TabMessage } from './tab-link';
 import { startTabAlert } from './tab-alert';
 import { isolateLensHost } from './dom-isolation';
@@ -74,7 +74,6 @@ function adoptStyles(shadow: ShadowRoot) {
 }
 
 function openDrawer(boot: LensBoot) {
-
     const host = document.querySelector('laradumps-lens');
     if (!host || !host.shadowRoot) {
         return;
@@ -188,7 +187,8 @@ function closeDrawer() {
     markOpen(false);
 }
 
-const tabHash = (boot: LensBoot) => `#${new URLSearchParams({ page: boot.page, token: boot.token, request: boot.request })}`;
+const tabHash = (boot: LensBoot) =>
+    `#${new URLSearchParams({ page: boot.page, token: boot.token, request: boot.request })}`;
 
 function expandToTab(boot: LensBoot) {
     window.open(`${boot.base}/tab${tabHash(boot)}`, 'laradumps-lens-tab');
@@ -202,25 +202,32 @@ function startTab(host: HTMLElement) {
     host.attachShadow({ mode: 'open' });
     const dark = window.matchMedia('(prefers-color-scheme: dark)');
     const applyTheme = () => {
-        const saved = readThemeMode();
-        host.setAttribute('data-theme', saved === 'light' ? 'light' : saved === 'system' && !dark.matches ? 'light' : 'dark');
+        const palette = resolvePalette(readThemeMode(), dark.matches);
+        host.setAttribute('data-theme', resolveColorScheme(palette));
+        host.setAttribute('data-palette', palette);
     };
     applyTheme();
     dark.addEventListener('change', applyTheme);
 
     const params = new URLSearchParams(location.hash.slice(1));
     const waiting = document.createElement('div');
-    waiting.setAttribute('style', 'display:grid;place-items:center;height:100vh;font:14px system-ui,sans-serif;color:#9aa0ab;background:#1f2128;text-align:center;padding:24px');
+    waiting.setAttribute(
+        'style',
+        'display:grid;place-items:center;height:100vh;font:14px Inter,system-ui,sans-serif;color:#a1a1aa;background:#09090b;text-align:center;padding:24px'
+    );
     waiting.textContent = 'Waiting for a page. Open any page of this app in this browser and Lens follows it here.';
-    if (!params.get('page')) host.shadowRoot!.appendChild(waiting);
-    else openDrawer({
-        page: params.get('page') ?? '',
-        token: params.get('token') ?? '',
-        request: params.get('request') ?? '',
-        summary: { dumps: 0, queries: 0, duplicates: 0, dropped: 0, off: [] },
-        base: location.pathname.replace(/\/tab$/, ''),
-        app: ''
-    });
+    const page = params.get('page') || host.dataset.page;
+    const token = params.get('page') ? params.get('token') : host.dataset.token;
+    if (!page) host.shadowRoot!.appendChild(waiting);
+    else
+        openDrawer({
+            page,
+            token: token ?? '',
+            request: params.get('request') ?? '',
+            summary: { dumps: 0, queries: 0, duplicates: 0, dropped: 0, off: [] },
+            base: location.pathname.replace(/\/tab$/, ''),
+            app: ''
+        });
 
     const channel = openChannel();
     channel?.addEventListener('message', ({ data }: MessageEvent<TabMessage>) => {
