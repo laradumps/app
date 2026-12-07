@@ -19,7 +19,7 @@ const STYLE = `:host{all:initial}
 .above::before{bottom:-4px;box-shadow:1px 1px 1px rgb(0 0 0/.12)}`;
 
 (function startLivewirePlugin() {
-    if (typeof window === 'undefined' || window.__laradumpsLensLivewire) return;
+    if (window.__laradumpsLensLivewire) return;
     window.__laradumpsLensLivewire = [];
 
     let layer: ShadowRoot | null = null;
@@ -36,17 +36,8 @@ const STYLE = `:host{all:initial}
             if (!id || !r || !r.width || !r.height) return void layer.replaceChildren();
             const below = r.bottom + 34 < innerHeight && !(window.__laradumpsLens?.isOpen && r.top > 34);
             const above = !below && r.top > 34;
-            layer.innerHTML = `<style>${STYLE}</style><div class="box"></div><div class="tip ${above ? 'above' : 'below'}"><b></b><i>${Math.round(r.width)} × ${Math.round(r.height)}</i></div>`;
-            Object.assign((layer.querySelector('.box') as HTMLElement).style, {
-                left: `${r.left}px`,
-                top: `${r.top}px`,
-                width: `${r.width}px`,
-                height: `${r.height}px`
-            });
-            Object.assign((layer.querySelector('.tip') as HTMLElement).style, {
-                left: `${Math.max(4, Math.min(r.left, innerWidth - 280))}px`,
-                top: `${below ? r.bottom + 8 : above ? r.top - 32 : Math.max(r.top, 0) + 8}px`
-            });
+            const tipTop = below ? r.bottom + 8 : above ? r.top - 32 : Math.max(r.top, 0) + 8;
+            layer.innerHTML = `<style>${STYLE}</style><div class="box" style="left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px"></div><div class="tip ${above ? 'above' : 'below'}" style="left:${Math.max(4, Math.min(r.left, innerWidth - 280))}px;top:${tipTop}px"><b></b><i>${Math.round(r.width)} × ${Math.round(r.height)}</i></div>`;
             layer.querySelector('b')!.textContent = window.Livewire?.all?.().find((c) => c.id === id)?.name ?? '';
         }
     };
