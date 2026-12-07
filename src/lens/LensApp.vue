@@ -2374,6 +2374,7 @@ onUnmounted(() => {
                     <HistoryTab
                         v-else-if="activeTab === 'history'"
                         :search="api.history"
+                        :clear="api.clearHistory"
                         @open="openPastRequest"
                     />
 

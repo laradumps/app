@@ -4,7 +4,10 @@ import type { RequestRecord } from '../request-tree';
 import { methodColor, methodOf, pathOf } from '../RequestList.vue';
 import type { HistoryQuery } from '../lens-api';
 
-const props = defineProps<{ search: (query: HistoryQuery) => Promise<RequestRecord[] | null> }>();
+const props = defineProps<{
+    search: (query: HistoryQuery) => Promise<RequestRecord[] | null>;
+    clear: () => Promise<boolean>;
+}>();
 const emit = defineEmits<{ (e: 'open', record: RequestRecord): void }>();
 
 const RANGES: [string, string][] = [
@@ -50,7 +53,29 @@ watch([text, status, range], () => {
     timer = setTimeout(run, 250);
 });
 onMounted(run);
-onUnmounted(() => clearTimeout(timer));
+
+const confirming = ref(false);
+let confirmTimer: ReturnType<typeof setTimeout> | undefined;
+const clearAll = async () => {
+    if (!confirming.value) {
+        confirming.value = true;
+        confirmTimer = setTimeout(() => (confirming.value = false), 3000);
+        return;
+    }
+    clearTimeout(confirmTimer);
+    confirming.value = false;
+    if (await props.clear()) {
+        seq++;
+        rows.value = [];
+        loading.value = false;
+        failed.value = false;
+    } else failed.value = true;
+};
+
+onUnmounted(() => {
+    clearTimeout(timer);
+    clearTimeout(confirmTimer);
+});
 
 const when = (at: number) =>
     new Date(at * 1000).toLocaleString([], {
@@ -105,6 +130,19 @@ const statusClass = (code: number) =>
                     {{ label }}
                 </option>
             </select>
+            <button
+                type="button"
+                class="h-7 px-2 rounded-md border text-xs cursor-pointer"
+                :class="
+                    confirming
+                        ? 'border-(--lens-error-ring) bg-(--lens-error-soft) text-(--lens-error)'
+                        : 'border-line text-muted hover:bg-(--lens-raised) hover:text-(--lens-strong)'
+                "
+                :title="confirming ? 'Click again to delete every stored request' : 'Delete the stored history'"
+                @click="clearAll"
+            >
+                {{ confirming ? 'Click to confirm' : 'Clear history' }}
+            </button>
         </div>
 
         <div class="flex-1 overflow-auto">
@@ -112,7 +150,7 @@ const statusClass = (code: number) =>
                 v-if="failed"
                 class="p-4 text-xs text-error"
             >
-                Could not read the history.
+                Could not reach the history.
             </p>
             <p
                 v-else-if="!rows.length"

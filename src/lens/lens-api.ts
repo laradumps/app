@@ -61,12 +61,15 @@ export function createLensApi(boot: Boot) {
         return data ? (data.requests ?? []) : null;
     };
 
+    const clearHistory = async () => (await json('/history', { method: 'DELETE' })) !== null;
+
     return {
         url,
         json,
         page,
         records,
         history,
+        clearHistory,
         explainUrl: (requestId: string, payloadId: string) => url(`/explain/${enc(requestId)}/${enc(payloadId)}`)
     };
 }
