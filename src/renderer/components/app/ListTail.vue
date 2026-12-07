@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, onUnmounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
-import AmbientBackdrop from '@/components/app/AmbientBackdrop.vue';
 import { emptyExample, exampleTokens } from '@ui/empty-examples';
 import { sinceLabel } from '@ui/since-label';
 import { usePayloadStore } from '@ui/stores/payload';
@@ -34,9 +33,6 @@ const STRING_CLASS = 'text-[color-mix(in_oklab,var(--color-success)_55%,var(--co
         class="ld-list-tail relative isolate flex-1 min-h-0 overflow-hidden"
     >
         <div class="ld-list-tail-body absolute inset-0">
-            <div class="absolute inset-0 opacity-60">
-                <AmbientBackdrop />
-            </div>
             <div class="relative flex size-full flex-col items-center justify-center gap-2.5 px-6 text-center">
                 <div class="flex items-center gap-2 text-ld-xs text-base-content/50 select-none">
                     <span
