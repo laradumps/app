@@ -20,6 +20,7 @@ import CacheTab, { type CacheRow } from './tabs/CacheTab.vue';
 import ArtisanTab, { type ArtisanRow } from './tabs/ArtisanTab.vue';
 import ContextMenu, { type MenuItem } from './ContextMenu.vue';
 import BaselineControl from './BaselineControl.vue';
+import UpdateNotice from './UpdateNotice.vue';
 import CompareTab from './tabs/CompareTab.vue';
 import TimelineTab from './tabs/TimelineTab.vue';
 import { compare, keyOf, runOf, type Baseline, type Comparison } from './compare';
@@ -1754,6 +1755,10 @@ onUnmounted(() => {
                     title="Request duration"
                     >· {{ durationLabel }}</span
                 >
+                <UpdateNotice
+                    :url="lensUrl"
+                    :upward="lowDrawer"
+                />
                 <BaselineControl
                     class="hidden md:block"
                     :can-save="selectedKey !== null && !!selectedRecord && loaded.has(selectedRecord.id)"
