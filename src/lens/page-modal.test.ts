@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { coveringLayer, type ModalProbe } from './page-modal.ts';
+import { coveringLayer, watchPageModal, type ModalProbe } from './page-modal.ts';
 
 type Node = { name: string; parentElement: Node | null; width: number; height: number; fixed: boolean };
 
@@ -44,4 +44,43 @@ test('never treats body or html as the overlay', () => {
     const fixedBody = node('body', html, 1000, 800, true);
 
     assert.equal(coveringLayer(probe(fixedBody)), null);
+});
+
+test('waits for the body before watching, as when the drawer reopens from the page head', () => {
+    const listeners: Record<string, () => void> = {};
+    const observed: unknown[] = [];
+    const doc = {
+        body: null as object | null,
+        addEventListener: (type: string, fn: () => void) => (listeners[type] = fn),
+        removeEventListener: () => {},
+        elementsFromPoint: () => []
+    };
+    const g = globalThis as Record<string, unknown>;
+    const saved = { document: g.document, window: g.window, MutationObserver: g.MutationObserver };
+    Object.assign(g, {
+        document: doc,
+        window: { innerWidth: 1000, innerHeight: 800 },
+        MutationObserver: class {
+            observe(target: unknown) {
+                observed.push(target);
+            }
+            disconnect() {}
+        }
+    });
+
+    try {
+        const watch = watchPageModal(
+            null,
+            () => false,
+            () => {}
+        );
+        assert.equal(observed.length, 0);
+
+        doc.body = {};
+        listeners.DOMContentLoaded();
+        assert.deepEqual(observed, [doc.body]);
+        watch.stop();
+    } finally {
+        Object.assign(g, saved);
+    }
 });

@@ -43,15 +43,19 @@ export const watchPageModal = (
     const observer = new MutationObserver(() => {
         if (!frame) frame = requestAnimationFrame(run);
     });
-    observer.observe(document.body, {
-        subtree: true,
-        childList: true,
-        attributes: true,
-        attributeFilter: ['class', 'style', 'open', 'hidden']
-    });
+    const observe = () =>
+        observer.observe(document.body, {
+            subtree: true,
+            childList: true,
+            attributes: true,
+            attributeFilter: ['class', 'style', 'open', 'hidden']
+        });
+    if (document.body) observe();
+    else document.addEventListener('DOMContentLoaded', observe, { once: true });
     return {
         check: run,
         stop: () => {
+            document.removeEventListener('DOMContentLoaded', observe);
             observer.disconnect();
             if (frame) cancelAnimationFrame(frame);
         }
