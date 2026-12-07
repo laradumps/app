@@ -2,7 +2,6 @@
 import { computed, ref } from 'vue';
 import type { RequestRecord } from '../request-tree';
 import { type QueryStats, SLOW_REQUEST_MS, slowQueryMs, isErrorLog, isWarningLog } from '../query-stats';
-import TimelineTab, { type Phase, type WaterfallEvent } from './TimelineTab.vue';
 
 type Tab = 'dumps' | 'queries' | 'livewire' | 'logs' | 'jobs' | 'mail';
 type HomeJob = { name: string; status: string; exception: string };
@@ -21,9 +20,6 @@ const props = defineProps<{
     jobs: HomeJob[];
     hiddenTabs: string[];
     lensMs?: number;
-    timeline?: Phase[];
-    waterfallEvents?: WaterfallEvent[];
-    timelineQueryMs?: number;
 }>();
 
 const emit = defineEmits<{
@@ -321,7 +317,6 @@ const queryChart = computed(() => {
 
 const chartsEl = ref<HTMLElement | null>(null);
 const attentionEl = ref<HTMLElement | null>(null);
-const timelineEl = ref<HTMLElement | null>(null);
 const slowestEl = ref<HTMLElement | null>(null);
 const scrollTo = (el: HTMLElement | null) => el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 </script>
@@ -353,14 +348,6 @@ const scrollTo = (el: HTMLElement | null) => el?.scrollIntoView({ behavior: 'smo
                     @click="scrollTo(attentionEl)"
                 >
                     Needs attention<span v-if="issues.length" class="ml-1 font-mono text-(--lens-strong)">({{ issues.length }})</span>
-                </button>
-                <button
-                    v-if="timeline?.length"
-                    type="button"
-                    class="px-2 py-1 rounded-md font-mono text-ld-2xs uppercase tracking-[0.06em] hover:text-(--lens-strong) hover:bg-(--lens-inset) cursor-pointer transition-colors"
-                    @click="scrollTo(timelineEl)"
-                >
-                    Timeline
                 </button>
                 <button
                     v-if="requests.length > 1"
@@ -580,19 +567,6 @@ const scrollTo = (el: HTMLElement | null) => el?.scrollIntoView({ behavior: 'smo
             >
                 and {{ hiddenGroups }} more in the tabs.
             </p>
-        </section>
-
-        <section v-if="timeline?.length" ref="timelineEl" class="scroll-mt-3">
-            <h3 class="font-mono text-ld-2xs font-medium uppercase tracking-[0.06em] text-muted mb-1.5">Timeline</h3>
-            <div class="rounded-md border border-line overflow-hidden bg-base-200/30">
-                <TimelineTab
-                    :phases="timeline"
-                    :events="waterfallEvents"
-                    :query-ms="timelineQueryMs ?? 0"
-                    :lens-ms="lensMs"
-                    embedded
-                />
-            </div>
         </section>
 
         <section v-if="requests.length > 1" ref="slowestEl" class="scroll-mt-3">

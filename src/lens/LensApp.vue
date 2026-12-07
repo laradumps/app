@@ -12,7 +12,7 @@ export const notifyLivewire = (entry: LivewireEntry) => onLivewire(entry);
 import { ref, reactive, computed, nextTick, onMounted, onUnmounted, provide, watch, watchEffect } from 'vue';
 import type { RequestRecord } from './request-tree';
 import RequestPicker from './RequestPicker.vue';
-import { setSlowQueryMs } from './query-stats';
+import { setSlowQueryMs, slowQueryMs } from './query-stats';
 import RequestList, { methodOf } from './RequestList.vue';
 import QueriesTab from './tabs/QueriesTab.vue';
 import AuthFlagsTab, { type GateRow } from './tabs/AuthFlagsTab.vue';
@@ -21,11 +21,12 @@ import ArtisanTab, { type ArtisanRow } from './tabs/ArtisanTab.vue';
 import ContextMenu, { type MenuItem } from './ContextMenu.vue';
 import BaselineControl from './BaselineControl.vue';
 import CompareTab from './tabs/CompareTab.vue';
+import TimelineTab from './tabs/TimelineTab.vue';
 import { compare, keyOf, runOf, type Baseline, type Comparison } from './compare';
 import LivewireTab, { type LivewireRow } from './tabs/LivewireTab.vue';
 import HomeTab from './tabs/HomeTab.vue';
 import DynamicScreenTab, { type DynamicScreen } from './tabs/DynamicScreenTab.vue';
-import type { WaterfallEvent } from './tabs/TimelineTab.vue';
+import { buildSpans } from './spans';
 import LogsTab from './tabs/LogsTab.vue';
 import { mailBadgeCount } from './mail-badge';
 import JobsTab from './tabs/JobsTab.vue';
@@ -102,6 +103,7 @@ const liveApply = useLiveApply({
 const STORAGE_KEY = 'laradumps.lens';
 const TABS = [
     'home',
+    'timeline',
     'logs',
     'queries',
     'jobs',
@@ -257,7 +259,7 @@ const effectiveHiddenTabs = computed(() => {
 });
 const navTabs = computed(() => {
     const hidden = effectiveHiddenTabs.value;
-    const fixed = ['home', 'queries', 'logs'].filter((tab) => !hidden.has(tab));
+    const fixed = ['home', 'timeline', 'queries', 'logs'].filter((tab) => !hidden.has(tab));
     const after: string[] = [];
 
     if (livewireOn.value && !hidden.has('livewire')) after.push('livewire');
@@ -340,6 +342,7 @@ const MUTE_COOKIE = 'laradumps_lens_mute';
 const TAB_LABELS: Record<string, string> = HIDEABLE_TAB_LABELS;
 const TAB_ICONS: Record<string, string> = {
     home: '<path d="M3 10.5L12 3l9 7.5" /><path d="M5 9.5V20h14V9.5" />',
+    timeline: '<path d="M3 6h9M7 12h11M5 18h8" />',
     logs: '<path d="M5 4h14v16H5z" /><path d="M9 9h6M9 13h6M9 17h4" />',
     queries:
         '<ellipse cx="12" cy="5.5" rx="7.5" ry="3" /><path d="M4.5 5.5v6.5c0 1.66 3.36 3 7.5 3s7.5-1.34 7.5-3V5.5" /><path d="M4.5 12v6.5c0 1.66 3.36 3 7.5 3s7.5-1.34 7.5-3V12" />',
@@ -717,48 +720,10 @@ const activeDynamicScreen = computed(() => {
     return null;
 });
 
-const waterfallEvents = computed<WaterfallEvent[]>(() => {
-    const record = selectedRecord.value;
-    if (!record) return [];
-    const reqStartMs = (record.started_at ?? 0) * 1000;
-    const list: WaterfallEvent[] = [];
-
-    for (const p of record.payloads ?? []) {
-        const at = typeof p?.at === 'number' ? p.at : reqStartMs;
-        const start = Math.max(0, at - reqStartMs);
-        if (p?.type === 'queries' && !p.body?.transaction) {
-            const sql = String(p.body?.query?.sql ?? '');
-            const ms = Number(p.body?.query?.time ?? 0) || 0;
-            list.push({ label: sql, kind: 'query', start, ms });
-        } else if (p?.type === 'http') {
-            const body = p.body ?? {};
-            list.push({
-                label: `${body.method ?? 'HTTP'} ${body.url ?? ''}`.trim(),
-                kind: 'http',
-                start,
-                ms: Number(body.duration ?? 0) || 0
-            });
-        } else if (p?.type === 'cache') {
-            list.push({ label: `${p.body?.op ?? 'cache'} ${p.body?.key ?? ''}`.trim(), kind: 'cache', start, ms: 0 });
-        } else if (p?.type === 'mail') {
-            list.push({ label: String(p.body?.subject ?? 'Mail'), kind: 'mail', start, ms: 0 });
-        } else if (p?.type === 'lens_screen' && p.body?.id === 'events') {
-            for (const block of p.body?.blocks ?? []) {
-                if (block.kind !== 'table') continue;
-                for (const row of block.rows ?? []) {
-                    list.push({
-                        label: String(row.cells?.[0] ?? 'event'),
-                        kind: 'event',
-                        start: Number(row.duration ?? start) || start,
-                        ms: 0
-                    });
-                }
-            }
-        }
-    }
-
-    return list.slice(0, 60);
-});
+const timelineSpans = computed(() => buildSpans(selectedRecord.value, slowQueryMs.value));
+const gotoTab = (tab: string) => {
+    if (tab === 'inspect' || (TABS as readonly string[]).includes(tab)) activeTab.value = tab;
+};
 
 const tabIcon = (tab: string): string | null => {
     if (TAB_ICONS[tab]) return TAB_ICONS[tab];
@@ -775,6 +740,7 @@ const tabIcon = (tab: string): string | null => {
 
 const tabLabel = (tab: string) => {
     if (tab === 'home') return 'Home';
+    if (tab === 'timeline') return 'Timeline';
     if (tab === 'compare') return 'Compare';
     if (tab === 'inspect') return 'Inspect';
     if (tab.startsWith('screen:'))
@@ -785,6 +751,7 @@ const tabCount = (tab: string): number | null => {
     if (tab.startsWith('screen:')) {
         return standaloneScreens.value.find((s) => `screen:${s.id}` === tab)?.count ?? null;
     }
+    if (tab === 'timeline') return timelineSpans.value.length || null;
     if (tab === 'inspect') {
         const sum = inspectSubTabs.value.reduce((total, item) => total + (item.count ?? 0), 0);
         return sum || null;
@@ -1663,7 +1630,9 @@ onUnmounted(() => {
                             settings.tabIcons && tabIcon(tab) ? '-order-1 w-3.5 h-3.5' : 'w-3 h-3',
                             settings.pinnedTab === tab
                                 ? 'flex opacity-90 text-(--lens-accent)'
-                                : 'hidden group-hover:flex opacity-50 hover:opacity-95!'
+                                : settings.tabIcons && tabIcon(tab)
+                                  ? 'hidden group-hover:flex opacity-50 hover:opacity-95!'
+                                  : 'flex invisible group-hover:visible opacity-50 hover:opacity-95!'
                         ]"
                         :title="
                             settings.pinnedTab === tab ? 'Unpin: reloads open Home again' : 'Pin: reloads open this tab'
@@ -2233,13 +2202,21 @@ onUnmounted(() => {
                         :jobs="pageJobs"
                         :hidden-tabs="[...hiddenTabs]"
                         :lens-ms="selectedRecord?.lens_ms"
-                        :timeline="selectedRecord?.timeline"
-                        :waterfall-events="waterfallEvents"
-                        :timeline-query-ms="
-                            (selectedRecord?.summary?.query_ms ?? 0) + (selectedRecord?.summary?.overflow_query_ms ?? 0)
-                        "
                         @open="openAllRequests"
                         @select="drillIntoRequest"
+                    />
+
+                    <TimelineTab
+                        v-else-if="activeTab === 'timeline'"
+                        :phases="selectedRecord?.timeline ?? []"
+                        :spans="timelineSpans"
+                        :query-ms="
+                            (selectedRecord?.summary?.query_ms ?? 0) + (selectedRecord?.summary?.overflow_query_ms ?? 0)
+                        "
+                        :lens-ms="selectedRecord?.lens_ms"
+                        :page="selectedRecord?.kind === 'page'"
+                        :not-recorded="selectedRecord?.summary?.overflow?.queries ?? 0"
+                        @goto="gotoTab"
                     />
 
                     <SettingsTab

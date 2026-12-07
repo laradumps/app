@@ -34,7 +34,7 @@
  */
 :not([data-theme=light]) > [data-lens-skin=clean] {
     color-scheme: dark;
-    font-family: Inter, system-ui, -apple-system, 'Segoe UI', sans-serif;
+    font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
     --font-mono: 'IBM Plex Mono', 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
     --color-base-100: oklch(calc(17.8% * var(--lens-bright, 1)) 0.002 106);
     --color-base-200: oklch(calc(20.0% * var(--lens-bright, 1)) 0.002 106);
@@ -74,7 +74,7 @@
 
 [data-theme=light] > [data-lens-skin=clean] {
     color-scheme: light;
-    font-family: Inter, system-ui, -apple-system, 'Segoe UI', sans-serif;
+    font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
     --font-mono: 'IBM Plex Mono', 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
     --color-base-100: color-mix(in oklab, #ffffff, #f5e9c8 var(--lens-warm, 0%));
     --color-base-200: color-mix(in oklab, #f9f9fb, #ebdcaf var(--lens-warm, 0%));
