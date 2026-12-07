@@ -9,7 +9,19 @@ export const notifyLivewire = (entry: LivewireEntry) => onLivewire(entry);
 </script>
 
 <script setup lang="ts">
-import { ref, reactive, computed, nextTick, onMounted, onUnmounted, provide, watch, watchEffect } from 'vue';
+import {
+    ref,
+    reactive,
+    computed,
+    nextTick,
+    onMounted,
+    onUnmounted,
+    provide,
+    inject,
+    watch,
+    watchEffect,
+    type Ref
+} from 'vue';
 import type { RequestRecord } from './request-tree';
 import RequestPicker from './RequestPicker.vue';
 import { setSlowQueryMs, slowQueryMs } from './query-stats';
@@ -69,6 +81,7 @@ import MailView from './components/MailView.vue';
 import type { BrainWorkflow } from './stores/brains';
 import { pairHttpCalls } from './http-calls';
 import { noteUnseen } from './tab-alert';
+import { watchPageModal } from './page-modal';
 
 const props = withDefaults(
     defineProps<{
@@ -330,7 +343,14 @@ const pinned = ref<boolean>(!inTab && savedState?.pinned === true);
 const followLatest = ref(true);
 const collapsed = ref<boolean>(savedState?.collapsed === true);
 // Pinned to the bottom, the panel can fold down to its header, like Debugbar's bar.
-const barOnly = computed(() => pinned.value && collapsed.value);
+const pageModal = ref(false);
+const modalPeek = ref(false);
+const modalFold = computed(() => !inTab && pageModal.value && !modalPeek.value);
+const barOnly = computed(() => (pinned.value && collapsed.value) || modalFold.value);
+const unfold = () => {
+    collapsed.value = false;
+    if (pageModal.value) modalPeek.value = true;
+};
 const lowDrawer = computed(() => !inTab && (barOnly.value || drawerHeight.value < BAR_HEIGHT + 160));
 
 const togglePin = () => {
@@ -396,9 +416,7 @@ const togglePinnedTab = (tab: string) => {
 };
 
 const selectTab = (tab: (typeof TABS)[number]) => {
-    if (barOnly.value) {
-        collapsed.value = false;
-    }
+    if (barOnly.value) unfold();
     activeTab.value = tab;
 };
 
@@ -1329,13 +1347,17 @@ watch(neededRecords, (ids) => ids.length && loadRecords(ids));
 // Pinned folds down to its bar; floating closes.
 const hide = () => {
     if (inTab) return;
-    if (pinned.value) collapsed.value = true;
+    if (pageModal.value && modalPeek.value) modalPeek.value = false;
+    else if (pinned.value) collapsed.value = true;
     else emit('close');
 };
 
 const toggleBarCollapse = () => {
     if (inTab) return;
-    if (pinned.value) {
+    if (pageModal.value) {
+        if (barOnly.value) unfold();
+        else modalPeek.value = false;
+    } else if (pinned.value) {
         collapsed.value = !collapsed.value;
     } else {
         togglePin();
@@ -1354,7 +1376,8 @@ const onMouseDownResize = (e: MouseEvent) => {
     isDragging.value = true;
 
     const onMouseMove = (moveEvent: MouseEvent) => {
-        if (collapsed.value) collapsed.value = false;
+        if (barOnly.value) unfold();
+        else if (collapsed.value) collapsed.value = false;
         drawerHeight.value = Math.max(
             BAR_HEIGHT,
             Math.min(window.innerHeight - moveEvent.clientY, window.innerHeight * 0.85)
@@ -1406,7 +1429,7 @@ const resetPanel = () => {
 // Keyboard listener for Escape
 const picker = ref<InstanceType<typeof RequestPicker> | null>(null);
 const focusFilter = async () => {
-    if (barOnly.value) collapsed.value = false;
+    if (barOnly.value) unfold();
     if (wide.value && !lowDrawer.value) {
         panelOpen.value = true;
         await nextTick();
@@ -1464,6 +1487,19 @@ const onWindowFocus = () => {
         fetchRecords();
     }
 };
+
+const drawerOpen = inject<Ref<boolean>>('lensDrawerOpen', ref(true));
+const modalWatch = inTab
+    ? null
+    : watchPageModal(
+          document.querySelector('laradumps-lens'),
+          () => drawerOpen.value,
+          (open) => {
+              pageModal.value = open;
+              if (!open) modalPeek.value = false;
+          }
+      );
+watch(drawerOpen, () => modalWatch?.check());
 
 onMounted(() => {
     Promise.allSettled([fetchRecords(), loadBaselines()]).then(() => (fetched.value = true));
@@ -1524,6 +1560,7 @@ onUnmounted(() => {
     if (ajaxTimer) clearTimeout(ajaxTimer);
     if (followTimer) clearTimeout(followTimer);
     keepPush.disconnect();
+    modalWatch?.stop();
     keyTarget().removeEventListener('keydown', onKeyDown as EventListener);
     window.removeEventListener('focus', onWindowFocus);
     document.removeEventListener('visibilitychange', onVisible);
@@ -1938,14 +1975,14 @@ onUnmounted(() => {
                         type="button"
                         class="hidden sm:inline-flex w-7 h-7 items-center justify-center rounded-md text-muted hover:bg-(--lens-raised) hover:text-(--lens-strong) cursor-pointer"
                         :title="
-                            !pinned
+                            !pinned && !pageModal
                                 ? 'Dock to the bottom: keep the page beside the panel'
                                 : barOnly
                                   ? 'Open panel'
                                   : 'Minimize to the bar (Esc)'
                         "
-                        :aria-label="!pinned ? 'Dock to the bottom' : barOnly ? 'Open panel' : 'Minimize'"
-                        :aria-expanded="pinned ? !barOnly : undefined"
+                        :aria-label="!pinned && !pageModal ? 'Dock to the bottom' : barOnly ? 'Open panel' : 'Minimize'"
+                        :aria-expanded="pinned || pageModal ? !barOnly : undefined"
                         @click="toggleBarCollapse"
                     >
                         <svg
