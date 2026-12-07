@@ -4,7 +4,7 @@ import { resolve } from 'path';
 
 const root = import.meta.dirname;
 const bundle = resolve(root, '../laradumps/resources/lens');
-const files = ['loader.js', 'livewire.js', 'app.js', 'app.js.gz', 'app.js.br'];
+const files = ['loader.js', 'page.js', 'livewire.js', 'app.js', 'app.js.gz', 'app.js.br'];
 const targets = process.argv.slice(2).map((project) => resolve(project, 'vendor/laradumps/laradumps/resources/lens'));
 
 let timer = null;

@@ -35,7 +35,7 @@ export function createLensApi(boot: Boot) {
         return fetch(
             url(
                 '',
-                `&light=1${q.since ? `&since=${enc(q.since)}` : ''}` + (q.jobs.length ? `&jobs=${q.jobs.join(',')}` : '') + `&backend=${enc(q.backend ?? '')}`
+                `&light=1${q.since ? `&since=${enc(q.since)}` : `&left=${enc(window.__laradumpsLensNet?.left ?? '')}`}` + (q.jobs.length ? `&jobs=${q.jobs.join(',')}` : '') + `&backend=${enc(q.backend ?? '')}`
             ),
             { headers: { Accept: 'application/json' }, cache: 'no-store' }
         );

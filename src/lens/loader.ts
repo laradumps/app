@@ -1,6 +1,7 @@
 import { LENS_SVG, LENS_SVG_FULL } from './icon';
 import { isolateLensHost } from './dom-isolation';
 import { LIVEWIRE_EVENT, openChannel, TAB_LOCK, type TabMessage } from './tab-link';
+import type {} from './page';
 /**
  * LaraDumps Lens - Zero-dependency Vanilla Loader
  * Renders the pill immediately from data attributes without any network request.
@@ -139,7 +140,7 @@ declare global {
             /* Left: sites put chat widgets and quick-action buttons bottom-right. */
             left: 0;
             z-index: 2147483646;
-            font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
             font-size: 12px;
             line-height: 1.4;
             box-sizing: border-box;
@@ -334,51 +335,12 @@ declare global {
     if (!summary.paused) {
         window.addEventListener(LIVEWIRE_EVENT, (e) => post({ type: 'livewire', page: currentBoot.page, entry: (e as CustomEvent).detail }));
 
-        const PAGE_HEADER = 'X-LaraDumps-Page';
-        const sameOrigin = (url: string | URL) => {
-            try {
-                return new URL(url, location.href).origin === location.origin;
-            } catch {
-                return false;
-            }
-        };
-
-        const fetchFn = window.fetch;
-        window.fetch = function (input: RequestInfo | URL, init?: RequestInit) {
-            let navigation = false;
-            if (sameOrigin(input instanceof Request ? input.url : input)) {
-                const headers = new Headers(init?.headers ?? (input instanceof Request ? input.headers : undefined));
-                navigation = headers.has('X-Livewire-Navigate');
-                headers.set(PAGE_HEADER, currentBoot.page);
-                init = { ...init, headers };
-            }
-            const result = fetchFn.call(this, input, init);
-            if (navigation) return result;
-            result.then((res) => countResponse(res.headers.get('X-LaraDumps-Request'), res.headers.get('X-LaraDumps-Summary'))).catch(() => {});
-            return result;
-        };
-
-        const urls = new WeakMap<XMLHttpRequest, string | URL>();
-        const open = XMLHttpRequest.prototype.open;
-        XMLHttpRequest.prototype.open = function (this: XMLHttpRequest, ...args: unknown[]) {
-            urls.set(this, args[1] as string | URL);
-            return (open as (...a: unknown[]) => void).apply(this, args);
-        } as typeof XMLHttpRequest.prototype.open;
-        const send = XMLHttpRequest.prototype.send;
-        XMLHttpRequest.prototype.send = function (...args: Parameters<XMLHttpRequest['send']>) {
-            const url = urls.get(this);
-            if (url !== undefined && sameOrigin(url)) {
-                try {
-                    this.setRequestHeader(PAGE_HEADER, currentBoot.page);
-                } catch {}
-            }
-            this.addEventListener('loadend', () => {
-                try {
-                    countResponse(this.getResponseHeader('X-LaraDumps-Request'), this.getResponseHeader('X-LaraDumps-Summary'));
-                } catch {}
-            });
-            return send.apply(this, args);
-        };
+        const net = window.__laradumpsLensNet;
+        if (net) {
+            net.page = boot.page;
+            net.onResponse = countResponse;
+            for (const [id, header] of net.pending.splice(0)) countResponse(id, header);
+        }
     }
 
     function renderPill(currBoot: LensBoot) {
@@ -482,7 +444,7 @@ declare global {
 
         // Preload page records in parallel with app.js so slow connections avoid a second waterfall.
         try {
-            const preloadUrl = `${targetBoot.base}/pages/${targetBoot.page}?token=${encodeURIComponent(targetBoot.token)}&light=1&backend=`;
+            const preloadUrl = `${targetBoot.base}/pages/${targetBoot.page}?token=${encodeURIComponent(targetBoot.token)}&light=1&backend=&left=${encodeURIComponent(window.__laradumpsLensNet?.left ?? '')}`;
             (window as Window & { __laradumpsLensPreload?: { page: string; promise: Promise<Response> } }).__laradumpsLensPreload = {
                 page: targetBoot.page,
                 promise: fetch(preloadUrl, { headers: { Accept: 'application/json' }, cache: 'no-store' })
@@ -523,6 +485,7 @@ declare global {
                 });
             }
             currentBoot = newBoot;
+            if (window.__laradumpsLensNet) window.__laradumpsLensNet.page = newBoot.page;
             renderPill(newBoot);
             post({ type: 'page', boot: newBoot });
         },
