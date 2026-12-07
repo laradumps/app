@@ -11,7 +11,7 @@ export function useRecordData() {
     const jobs = ref<LensJob[]>([]);
     const httpPayloads = ref<Record<string, any>[]>([]);
     const seenJobPayloads = new Set<string>();
-        const keptIds = new Set<string>();
+    const keptIds = new Set<string>();
 
     const keep = (payload: Record<string, any>) => {
         if (keptIds.has(payload.id)) return true;
@@ -42,7 +42,7 @@ export function useRecordData() {
             const status = String(body.status ?? 'Queued');
             const at = typeof payload.sent_at === 'number' ? payload.sent_at : null;
             const key = body.job_id && body.job_id !== 'unknown' ? String(body.job_id) : String(payload.id);
-            let job = jobs.value.find((j) => j.key === key && j.request_id === payload.request_id);
+            let job = jobs.value.find((j) => j.key === key);
             if (!job) {
                 jobs.value.push({
                     key,
@@ -69,7 +69,11 @@ export function useRecordData() {
         }
         if (payload.type === 'mail') {
             keptIds.add(payload.id);
-            mails.value.push({ ...toMail(payload.mail ?? {}, payload.ide_handle, payload.context), id: payload.id, request_id: payload.request_id });
+            mails.value.push({
+                ...toMail(payload.mail ?? {}, payload.ide_handle, payload.context),
+                id: payload.id,
+                request_id: payload.request_id
+            });
             return true;
         }
         if (payload.type === 'http') {
@@ -87,7 +91,11 @@ export function useRecordData() {
         return [
             ...new Set(
                 jobs.value
-                    .filter((j) => (j.status === 'Queued' || j.status === 'Processing') && now - (j.queued_at ?? now) < JOB_WAIT_SECONDS)
+                    .filter(
+                        (j) =>
+                            (j.status === 'Queued' || j.status === 'Processing') &&
+                            now - (j.queued_at ?? now) < JOB_WAIT_SECONDS
+                    )
                     .map((j) => j.request_id)
             )
         ];
@@ -102,7 +110,8 @@ export function useRecordData() {
                 if (typeof line.record_id === 'string') job.record_id = line.record_id;
                 const status = String(line.status);
                 const at = typeof line.at === 'number' ? line.at : null;
-                if (job.status !== 'Failed' && (JOB_ORDER[status] ?? 0) >= (JOB_ORDER[job.status] ?? 0)) job.status = status;
+                if (job.status !== 'Failed' && (JOB_ORDER[status] ?? 0) >= (JOB_ORDER[job.status] ?? 0))
+                    job.status = status;
                 if (status === 'Processing') job.started_at = at;
                 if (status === 'Processed' || status === 'Failed') job.ended_at = at;
                 if (status === 'Failed') job.exception = String(line.exception ?? '');
@@ -111,7 +120,8 @@ export function useRecordData() {
     };
 
     const drop = (ids: Set<string>, everything: boolean) => {
-        const keep = (item: { request_id?: string | null }) => (item.request_id ? !ids.has(item.request_id) : !everything);
+        const keep = (item: { request_id?: string | null }) =>
+            item.request_id ? !ids.has(item.request_id) : !everything;
         logs.value = logs.value.filter(keep);
         mails.value = mails.value.filter(keep);
         jobs.value = jobs.value.filter(keep);

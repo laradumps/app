@@ -32,14 +32,19 @@ const statusFilter = ref<string | null>(null);
 const statusCounts = computed(() =>
     props.jobs.reduce<Record<string, number>>((acc, job) => ({ ...acc, [job.status]: (acc[job.status] ?? 0) + 1 }), {})
 );
-const shownJobs = computed(() => (statusFilter.value ? props.jobs.filter((job) => job.status === statusFilter.value) : props.jobs));
+const shownJobs = computed(() =>
+    (statusFilter.value ? props.jobs.filter((job) => job.status === statusFilter.value) : props.jobs).toReversed()
+);
 const toggleStatus = (status: string) => (statusFilter.value = statusFilter.value === status ? null : status);
 
 const isSelected = (job: LensJob) => job.record_id !== null && job.record_id === props.selectedId;
 const recordLinks = (job: LensJob) => {
     const counts = job.record_id ? props.counts[job.record_id] : undefined;
     if (!counts) return [];
-    return RECORD_TABS.filter((t) => counts[t.tab]).map((t) => ({ tab: t.tab, label: `${counts[t.tab]} ${counts[t.tab] === 1 ? t.one : t.many}` }));
+    return RECORD_TABS.filter((t) => counts[t.tab]).map((t) => ({
+        tab: t.tab,
+        label: `${counts[t.tab]} ${counts[t.tab] === 1 ? t.one : t.many}`
+    }));
 };
 </script>
 
@@ -54,7 +59,11 @@ const recordLinks = (job: LensJob) => {
                 :key="status"
                 type="button"
                 class="px-1.5 rounded border tabular-nums"
-                :class="statusFilter === status ? 'border-primary text-primary' : 'border-line text-muted hover:border-primary'"
+                :class="
+                    statusFilter === status
+                        ? 'border-primary text-primary'
+                        : 'border-line text-muted hover:border-primary'
+                "
                 :aria-pressed="statusFilter === status"
                 @click="toggleStatus(status)"
             >
@@ -73,7 +82,10 @@ const recordLinks = (job: LensJob) => {
                     :is="STATUS_ICONS[job.status]"
                     v-if="STATUS_ICONS[job.status]"
                     class="size-3.5 shrink-0"
-                    :class="[jobStatusClasses(job.status).text, job.status === 'Processing' && 'animate-spin [animation-duration:2s]']"
+                    :class="[
+                        jobStatusClasses(job.status).text,
+                        job.status === 'Processing' && 'animate-spin [animation-duration:2s]'
+                    ]"
                     aria-hidden="true"
                 />
                 <span
@@ -121,11 +133,20 @@ const recordLinks = (job: LensJob) => {
                     @click.stop
                     >Horizon</a
                 >
-                <span v-if="jobDuration(job)" class="shrink-0 text-muted tabular-nums">{{ jobDuration(job) }}</span>
+                <span
+                    v-if="jobDuration(job)"
+                    class="shrink-0 text-muted tabular-nums"
+                    >{{ jobDuration(job) }}</span
+                >
                 <span class="shrink-0 text-muted tabular-nums">{{ logTime(job.queued_at ?? job.started_at) }}</span>
             </summary>
             <div class="pr-3 pb-2 pl-26 space-y-2">
-                <div v-if="job.exception" class="font-mono text-error break-all">{{ job.exception }}</div>
+                <div
+                    v-if="job.exception"
+                    class="font-mono text-error break-all"
+                >
+                    {{ job.exception }}
+                </div>
                 <div
                     v-if="hasDump(job.dump)"
                     v-safe-html="job.dump"
