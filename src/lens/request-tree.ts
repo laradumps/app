@@ -23,6 +23,7 @@ export interface RequestRecord {
     started_at: number;
     payloads?: any[];
     dropped: number;
+    exception?: string;
     parent?: string;
     summary?: {
         counts?: Partial<Record<string, number>>;

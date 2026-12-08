@@ -7,7 +7,14 @@ type Tab = 'dumps' | 'queries' | 'livewire' | 'logs' | 'jobs' | 'mail';
 type HomeJob = { name: string; status: string; exception: string };
 type HomeLog = { level: string; message: string; exception: { class: string; file: string; line: number } | null };
 type QueryTimePoint = { ms: number; sql: string; failed: boolean; requestId: string };
-type Issue = { level: 'error' | 'warn' | 'info'; title: string; detail: string; source: string; tab: Tab | null };
+type Issue = {
+    level: 'error' | 'warn' | 'info';
+    title: string;
+    detail: string;
+    source: string;
+    tab: Tab | null;
+    select?: string;
+};
 
 const props = defineProps<{
     requests: RequestRecord[];
@@ -55,7 +62,16 @@ const issues = computed<Issue[]>(() => {
     const scope = props.requests;
 
     for (const r of scope) {
-        if (r.status >= 500)
+        if (r.status >= 500 && r.kind === 'test')
+            list.push({
+                level: 'error',
+                title: `Test failed: ${r.path}`,
+                detail: r.exception || r.path,
+                source: r.route ?? '',
+                tab: null,
+                select: r.id
+            });
+        else if (r.status >= 500)
             list.push({
                 level: 'error',
                 title: `${r.status} response`,
@@ -362,11 +378,11 @@ const queryChart = computed(() => {
                     :key="i"
                 >
                     <component
-                        :is="issue.tab ? 'button' : 'div'"
+                        :is="issue.tab || issue.select ? 'button' : 'div'"
                         type="button"
                         class="w-full flex flex-wrap sm:flex-nowrap items-start gap-2 px-3 py-2 text-left"
-                        :class="{ 'hover:bg-(--lens-raised) cursor-pointer': issue.tab }"
-                        @click="issue.tab && emit('open', issue.tab)"
+                        :class="{ 'hover:bg-(--lens-raised) cursor-pointer': issue.tab || issue.select }"
+                        @click="issue.select ? emit('select', issue.select) : issue.tab && emit('open', issue.tab)"
                     >
                         <span
                             class="mt-1.5 w-2 h-2 rounded-full shrink-0"

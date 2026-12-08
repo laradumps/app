@@ -574,7 +574,7 @@ const withData = computed(
 );
 // Requests with nothing to show are noise: only the selected one stays regardless.
 const shownRequests = computed(() =>
-    requests.value.filter((r) => r.id === selectedRequestId.value || withData.value.has(r.id))
+    requests.value.filter((r) => r.id === selectedRequestId.value || r.kind === 'test' || withData.value.has(r.id))
 );
 
 const forRequest = <T extends { request_id: string }>(items: T[]) =>
@@ -2082,6 +2082,21 @@ onUnmounted(() => {
                 >
                     {{ tabOverflow }} {{ TAB_LABELS[activeTab].toLowerCase() }} truncated (limit {{ tabLimit }}). Adjust
                     <code class="font-mono">lens.max_entries</code> in <code class="font-mono">laradumps.yaml</code>.
+                </div>
+                <div
+                    v-if="selectedRecord?.kind === 'test' && selectedRecord.exception"
+                    :key="'failure-' + selectedRecord.id"
+                    class="shrink-0 max-h-40 overflow-auto px-3 sm:px-4 py-2 text-xs bg-(--lens-error-soft) text-(--lens-error) border-b border-(--lens-error-ring)"
+                    data-lens-part="test-failure"
+                >
+                    <div class="font-semibold">
+                        Test failed<span
+                            v-if="selectedRecord.route"
+                            class="ml-2 font-mono font-normal opacity-80"
+                            >{{ selectedRecord.route }}</span
+                        >
+                    </div>
+                    <pre class="mt-1 font-mono whitespace-pre-wrap break-words">{{ selectedRecord.exception }}</pre>
                 </div>
                 <details
                     v-if="selectedRecord?.kind === 'job' && DATA_TABS.includes(activeTab) && activeTab !== 'jobs'"
