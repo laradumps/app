@@ -30,6 +30,8 @@ const props = defineProps<{
     mode: 'popover' | 'panel';
     unread?: Set<string>;
     newCount?: number;
+    backgroundCount?: number;
+    showBackground?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -38,6 +40,7 @@ const emit = defineEmits<{
     (e: 'menu', id: string, x: number, y: number): void;
     (e: 'read-all'): void;
     (e: 'latest'): void;
+    (e: 'toggle-background'): void;
 }>();
 
 const filter = ref('');
@@ -154,6 +157,22 @@ const onKey = (e: KeyboardEvent) => {
                 @click="emit('read-all')"
             >
                 Mark {{ unread.size }} read
+            </button>
+            <button
+                v-if="backgroundCount"
+                type="button"
+                class="shrink-0 inline-flex items-center gap-1 px-1.5 py-0.5 rounded border text-ld-xs font-medium cursor-pointer transition-colors whitespace-nowrap"
+                :class="
+                    showBackground
+                        ? 'bg-(--lens-selected) text-(--lens-strong) border-(--lens-line-strong)'
+                        : 'border-transparent text-muted hover:text-(--lens-strong) hover:border-line'
+                "
+                :aria-pressed="showBackground"
+                :title="`${showBackground ? 'Hide' : 'Show'} ${backgroundCount} jobs and commands that ran in the background`"
+                data-lens-part="background-toggle"
+                @click="emit('toggle-background')"
+            >
+                Background {{ backgroundCount }}
             </button>
             <button
                 type="button"

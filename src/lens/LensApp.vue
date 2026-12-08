@@ -327,6 +327,7 @@ const PANEL_WIDTH = 256;
 const clampPanel = (width: number) => Math.max(200, Math.min(width, Math.max(200, window.innerWidth * 0.5)));
 const panelWidth = ref<number>(clampPanel(Number(savedState?.panelWidth) || PANEL_WIDTH));
 const panelOpen = ref<boolean>(savedState?.panelOpen !== false);
+const showBackground = ref<boolean>(savedState?.showBackground === true);
 const wideQuery = window.matchMedia('(min-width: 1100px)');
 const wide = ref(wideQuery.matches);
 const onWide = () => (wide.value = wideQuery.matches);
@@ -472,13 +473,14 @@ const saveState = () => {
                 pinned: pinned.value,
                 collapsed: collapsed.value,
                 panelOpen: panelOpen.value,
-                panelWidth: panelWidth.value
+                panelWidth: panelWidth.value,
+                showBackground: showBackground.value
             })
         );
     } catch {}
 };
 
-watch([activeTab, drawerHeight, pinned, collapsed, panelOpen], () => {
+watch([activeTab, drawerHeight, pinned, collapsed, panelOpen, showBackground], () => {
     saveState();
 });
 
@@ -967,6 +969,12 @@ const DATA_TABS: string[] = ['dumps', 'queries', 'livewire', 'logs', 'jobs', 'ma
 const NAV_KINDS = ['page', 'redirect', 'inertia'];
 // Jobs finish in the queue worker on their own time; only what the browser did moves the selection.
 const backendIds = reactive(new Set<string>());
+const backgroundCount = computed(() => shownRequests.value.filter((r) => backendIds.has(r.id)).length);
+const listedRequests = computed(() =>
+    showBackground.value
+        ? shownRequests.value
+        : shownRequests.value.filter((r) => !backendIds.has(r.id) || r.id === selectedRequestId.value)
+);
 const newestRequestId = () => {
     const list = shownRequests.value.filter((r) => r.kind !== 'job' && !backendIds.has(r.id));
     const tab = activeTab.value;
@@ -2578,7 +2586,9 @@ onUnmounted(() => {
                 </div>
                 <RequestList
                     mode="panel"
-                    :requests="shownRequests"
+                    :requests="listedRequests"
+                    :background-count="backgroundCount"
+                    :show-background="showBackground"
                     :selected-id="selectedRequestId"
                     :counts="tabCounts"
                     :n-plus-one="nPlusOneRequests"
@@ -2588,6 +2598,7 @@ onUnmounted(() => {
                     @menu="openRequestMenu"
                     @read-all="markRead([...unread])"
                     @latest="goLatest"
+                    @toggle-background="showBackground = !showBackground"
                 />
             </aside>
         </div>
