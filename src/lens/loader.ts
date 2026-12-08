@@ -1,4 +1,4 @@
-import { LENS_SVG, LENS_SVG_FULL } from './icon';
+import { LENS_SVG } from './icon';
 import { isolateLensHost } from './dom-isolation';
 import { LIVEWIRE_EVENT, openChannel, TAB_LOCK, type TabMessage } from './tab-link';
 import type {} from './page';
@@ -380,7 +380,7 @@ declare global {
 
         pillContainer.innerHTML = `
             <button type="button" class="lens-pill-btn lens-pill-icon" aria-label="${sentence}" title="${sentence}${issues ? ` (${issues})` : ''} · Double-click to hide">
-                <span class="lens-brand">${LENS_SVG_FULL}</span>
+                <span class="lens-brand">${LENS_SVG}</span>
                 ${dot}
             </button>
         `;
