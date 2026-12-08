@@ -36,7 +36,8 @@ const THEME_LABELS: Record<ThemeMode, string> = {
     dark: 'Lens Dark',
     light: 'Lens Light',
     slate: 'Slate Indigo',
-    warm: 'Warm Stone'
+    warm: 'Warm Stone',
+    sixteen: 'Sixteen 98'
 };
 
 const THEME_SWATCHES: Record<ThemeMode, string> = {
@@ -44,7 +45,8 @@ const THEME_SWATCHES: Record<ThemeMode, string> = {
     dark: 'linear-gradient(135deg, #09090b 65%, #f59e0b 65%)',
     light: 'linear-gradient(135deg, #fafafa 65%, #d97706 65%)',
     slate: 'linear-gradient(135deg, #0f172a 65%, #818cf8 65%)',
-    warm: 'linear-gradient(135deg, #f8f7f4 65%, #c2410c 65%)'
+    warm: 'linear-gradient(135deg, #f8f7f4 65%, #c2410c 65%)',
+    sixteen: 'linear-gradient(135deg, #04001c 65%, #bc3480 65%)'
 };
 
 const TAB_LABELS: Record<string, string> = { timeline: 'Timeline', ...HIDEABLE_TAB_LABELS };

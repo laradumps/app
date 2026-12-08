@@ -483,7 +483,8 @@ watch([activeTab, drawerHeight, pinned, collapsed, panelOpen], () => {
 });
 
 // The saved height can outgrow a window made smaller later: clamp in CSS so the panel never leaves the screen.
-const panelHeight = computed(() => (barOnly.value ? `${BAR_HEIGHT}px` : `min(${drawerHeight.value}px, 85vh)`));
+const barHeight = computed(() => (resolvedPalette.value === 'sixteen' ? 30 : BAR_HEIGHT));
+const panelHeight = computed(() => (barOnly.value ? `${barHeight.value}px` : `min(${drawerHeight.value}px, 85vh)`));
 
 // shortcut: overwrites inline padding the host page put on <body>; save and restore it if a site needs that.
 const pushPage = () => {

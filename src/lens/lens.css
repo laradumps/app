@@ -116,6 +116,141 @@
     --ld-accent: #818cf8;
 }
 
+:not([data-theme='light']) > [data-lens-skin='clean'][data-lens-palette='sixteen'] {
+    font-family: 'Osaka-Mono', 'MS Gothic', 'Cascadia Mono', Consolas, 'SF Mono', Menlo, ui-monospace, monospace;
+    --font-mono: 'Osaka-Mono', 'MS Gothic', 'Cascadia Mono', Consolas, 'SF Mono', Menlo, ui-monospace, monospace;
+    --color-base-100: #04001c;
+    --color-base-200: #101030;
+    --color-base-300: #181c48;
+    --color-base-content: #dcd8fc;
+    --color-primary: #bc3480;
+    --color-primary-content: #ffffff;
+    --color-secondary: #3bbfb8;
+    --color-accent: #bc3480;
+    --color-info: #5090dc;
+    --color-success: #86c742;
+    --color-warning: #f5a032;
+    --color-error: #ec4850;
+    --lens-strong: #e8e4ff;
+    --lens-muted: #8c8cac;
+    --lens-faint: #6e6a94;
+    --lens-line: #30589c;
+    --lens-line-strong: #5090d8;
+    --lens-divider: #1c2a5c;
+    --lens-inset: #0c0c30;
+    --lens-popover: #101030;
+    --lens-raised: #181c48;
+    --lens-selected: #30589c;
+    --lens-badge: #402c88;
+    --lens-accent: #bc3480;
+    --lens-accent-text: #f4d070;
+    --lens-accent-content: #ffffff;
+    --lens-accent-soft: rgb(188 54 128 / 0.18);
+    --lens-accent-ring: rgb(209 108 165 / 0.55);
+    --ld-accent: #bc3480;
+    --lens-link: #5090dc;
+    --lens-get: #5090dc;
+    --lens-get-soft: rgb(80 145 221 / 0.16);
+    --lens-get-ring: rgb(80 145 221 / 0.45);
+    --lens-post: #86c742;
+    --lens-post-soft: rgb(134 199 66 / 0.14);
+    --lens-post-ring: rgb(134 199 66 / 0.4);
+    --lens-kind: #3bbfb8;
+    --lens-kind-soft: rgb(59 191 184 / 0.14);
+    --lens-kind-ring: rgb(59 191 184 / 0.4);
+    --lens-warn: #f5a032;
+    --lens-warn-content: #04001c;
+    --lens-warn-soft: rgb(245 160 50 / 0.14);
+    --lens-warn-ring: rgb(245 160 50 / 0.42);
+    --lens-error: #ec4850;
+    --lens-error-soft: rgb(239 72 83 / 0.14);
+    --lens-error-ring: rgb(239 72 83 / 0.42);
+    --lens-sql-kw: #d16ca5;
+    --lens-sql-str: #86c742;
+    --lens-sql-num: #f5a032;
+}
+
+[data-lens-palette='sixteen'] :is(.rounded, .rounded-xs, .rounded-sm, .rounded-md, .rounded-lg, .rounded-xl),
+[data-lens-palette='sixteen'] :is(.input, .select, .textarea, .btn, .badge, kbd, .kbd) {
+    border-radius: 0;
+}
+
+[data-lens-palette='sixteen'] [data-lens-part='bar'] {
+    height: 30px;
+    background: #0c0c30;
+    box-shadow: 0 1px 0 #30589c;
+}
+
+[data-lens-palette='sixteen'] [data-lens-part='brand'] > span {
+    width: 1.25rem;
+    height: 1.25rem;
+}
+
+[data-lens-palette='sixteen'] [data-lens-part='tab'] {
+    font-size: 11px;
+    line-height: 1;
+}
+
+[data-lens-palette='sixteen'] [data-lens-part='tab-label'] {
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+
+[data-lens-palette='sixteen'] [data-lens-part='tab-count'] {
+    font-size: 10px;
+    padding: 2px 4px;
+    background: #402c88;
+    color: #dcd8fc;
+}
+
+[data-lens-palette='sixteen'] [data-lens-part='tab'][aria-selected='true'] [data-lens-part='tab-pin'] {
+    background: currentColor;
+}
+
+[data-lens-palette='sixteen'] [data-lens-part='tab'][aria-selected='true'] {
+    color: #f4d070;
+}
+
+[data-lens-palette='sixteen'] [data-lens-part='tab'][aria-selected='true']::after {
+    background: #bc3480;
+    bottom: 4px;
+}
+
+[data-lens-palette='sixteen'] [data-lens-part='tab'][aria-selected='true'] svg {
+    color: inherit;
+}
+
+[data-lens-palette='sixteen'] :is([role='menu'], [role='dialog'], .dropdown-content) {
+    border: 3px double #ecdcb0;
+    box-shadow: 4px 4px 0 #000;
+}
+
+[data-lens-palette='sixteen'] ::selection {
+    background: #bc3480;
+    color: #fff;
+}
+
+[data-lens-palette='sixteen'] [data-ld-part='group'] {
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+}
+
+[data-lens-palette='sixteen'] pre.sf-dump .sf-dump-str {
+    color: #86c742;
+}
+
+[data-lens-palette='sixteen'] pre.sf-dump :is(.sf-dump-num, .sf-dump-index) {
+    color: #f5a032;
+}
+
+[data-lens-palette='sixteen'] pre.sf-dump .sf-dump-key {
+    color: #d16ca5;
+}
+
+[data-lens-palette='sixteen'] pre.sf-dump :is(.sf-dump-public, .sf-dump-protected, .sf-dump-private) {
+    color: #3bbfb8;
+}
+
 [data-theme='light'] > [data-lens-skin='clean'] {
     color-scheme: light;
     font-family:

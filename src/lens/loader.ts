@@ -117,7 +117,7 @@ declare global {
             saved = localStorage.getItem('laradumps.lens.theme');
         } catch {}
         const palette =
-            saved === 'light' || saved === 'dark' || saved === 'slate' || saved === 'warm'
+            saved === 'light' || saved === 'dark' || saved === 'slate' || saved === 'warm' || saved === 'sixteen'
                 ? saved
                 : saved === 'terminal'
                   ? 'dark'
@@ -153,6 +153,11 @@ declare global {
         :host([data-palette=slate]) {
             --bg: #1e293b; --fg: #f1f5f9; --muted: #94a3b8; --line: #293548; --hover: #334155;
             --accent: #818cf8;
+        }
+        :host([data-palette=sixteen]) {
+            --bg: #0c0c30; --fg: #dcd8fc; --muted: #8c8cac; --line: #30589c; --hover: #181c48;
+            --accent: #bc3480; --warn: #f5a032; --err: #ec4850; --shadow: rgb(0 0 0 / .6);
+            font-family: 'Osaka-Mono', 'MS Gothic', 'Cascadia Mono', Consolas, 'SF Mono', Menlo, ui-monospace, monospace;
         }
         :host([data-theme=light]) {
             --bg: #ffffff; --fg: #09090b; --muted: #52525b; --line: #e4e4e7; --hover: #f4f4f5;
@@ -195,6 +200,7 @@ declare global {
             border-radius: 0 6px 6px 0;
             box-shadow: 0 4px 16px -4px var(--shadow);
         }
+        :host([data-palette=sixteen][data-moved]) .lens-pill-btn { border-radius: 0; box-shadow: 3px 3px 0 #000; }
         .lens-pill-btn:hover { background: var(--hover); }
         .lens-pill-btn:focus-visible { outline: 1px solid var(--accent); outline-offset: -1px; }
         .lens-brand { display: flex; width: 26px; height: 26px; flex-shrink: 0; }

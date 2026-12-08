@@ -61,9 +61,14 @@ test('theme mode maps the old terminal skin to dark and resolves Auto from the O
     assert.equal(readThemeMode(), 'dark');
     stored.set('laradumps.lens.theme', 'warm');
     assert.equal(readThemeMode(), 'warm');
+    stored.set('laradumps.lens.theme', 'sixteen');
+    assert.equal(readThemeMode(), 'sixteen');
+    stored.set('laradumps.lens.theme', 'bogus');
+    assert.equal(readThemeMode(), 'system');
 
     assert.equal(resolvePalette('system', true), 'dark');
     assert.equal(resolvePalette('system', false), 'light');
     assert.equal(resolveColorScheme('warm'), 'light');
     assert.equal(resolveColorScheme('slate'), 'dark');
+    assert.equal(resolveColorScheme('sixteen'), 'dark');
 });

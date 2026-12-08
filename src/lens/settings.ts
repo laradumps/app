@@ -81,14 +81,14 @@ export function hiddenTabsWithCounts(
 }
 
 export const THEME_KEY = 'laradumps.lens.theme';
-export const THEME_MODES = ['system', 'dark', 'light', 'slate', 'warm'] as const;
+export const THEME_MODES = ['system', 'dark', 'light', 'slate', 'warm', 'sixteen'] as const;
 export type ThemeMode = (typeof THEME_MODES)[number];
-export type ResolvedPalette = 'dark' | 'light' | 'slate' | 'warm';
+export type ResolvedPalette = Exclude<ThemeMode, 'system'>;
 
 export function readThemeMode(): ThemeMode {
     try {
         const saved = localStorage.getItem(THEME_KEY);
-        if (saved === 'dark' || saved === 'light' || saved === 'slate' || saved === 'warm') return saved;
+        if (saved !== 'system' && THEME_MODES.includes(saved as ThemeMode)) return saved as ThemeMode;
         if (saved === 'terminal') return 'dark';
         return 'system';
     } catch {
