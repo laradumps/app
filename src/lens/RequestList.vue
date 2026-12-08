@@ -212,10 +212,11 @@ const onKey = (e: KeyboardEvent) => {
                 type="button"
                 role="option"
                 tabindex="-1"
+                data-lens-part="request-row"
                 class="flex items-center gap-2 w-full px-3 sm:px-3.5 py-2.5 sm:py-2 min-h-10 sm:min-h-0 border-b border-(--lens-divider) text-left font-mono text-xs cursor-pointer transition-colors"
                 :class="
                     highlighted(i, r.id)
-                        ? 'bg-(--lens-selected) shadow-[inset_2px_0_0_var(--lens-accent)]'
+                        ? 'bg-(--lens-row-current) text-(--lens-row-current-text) shadow-[inset_2px_0_0_var(--lens-accent)]'
                         : 'hover:bg-(--lens-inset)'
                 "
                 :aria-selected="r.id === selectedId"
@@ -261,6 +262,7 @@ const onKey = (e: KeyboardEvent) => {
                 ></span>
                 <span
                     class="shrink-0 text-ld-xs tabular-nums"
+                    data-lens-part="request-status"
                     :class="r.status >= 400 ? 'text-error' : isRedirect ? 'text-(--lens-warn)' : 'text-muted'"
                     >{{ r.kind === 'job' ? '' : r.status || '' }}</span
                 >
