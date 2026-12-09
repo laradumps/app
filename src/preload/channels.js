@@ -101,6 +101,7 @@ export const RECEIVE = [
     'autoUpdater:checking-for-update',
     'autoUpdater:download-progress',
     'autoUpdater:error',
+    'autoUpdater:manual-download',
     'autoUpdater:update-available',
     'autoUpdater:update-downloaded',
     'autoUpdater:update-not-available',

@@ -19,6 +19,7 @@ let mainWindow: BrowserWindow;
 let updateDownloaded = false;
 let checkTimer: ReturnType<typeof setInterval> | null = null;
 let pendingRestore4x = false;
+let silentCheck = false;
 let initialized = false;
 
 export const applyUpdateChannel = (
@@ -51,11 +52,13 @@ export const init = async (window: BrowserWindow) => {
 
     autoUpdater.on('checking-for-update', () => {
         console.log('[AutoUpdater] Checking for updates...');
+        if (silentCheck) return;
         mainWindow.webContents.send('autoUpdater:checking-for-update');
     });
 
     autoUpdater.on('update-available', async (updateInfo: UpdateInfo): Promise<void> => {
         console.log('[AutoUpdater] Update available:', updateInfo.version);
+        silentCheck = false;
         if (pendingRestore4x) {
             pendingRestore4x = false;
             if (!/^4\./.test(String(updateInfo.version ?? ''))) {
@@ -70,12 +73,20 @@ export const init = async (window: BrowserWindow) => {
     autoUpdater.on('update-not-available', () => {
         console.log('[AutoUpdater] No updates available');
         pendingRestore4x = false;
+        if (silentCheck) {
+            silentCheck = false;
+            return;
+        }
         mainWindow.webContents.send('autoUpdater:update-not-available');
     });
 
     autoUpdater.on('error', (err) => {
         console.error('[AutoUpdater] Error:', err.message);
         pendingRestore4x = false;
+        if (silentCheck) {
+            silentCheck = false;
+            return;
+        }
         mainWindow.webContents.send('autoUpdater:error', err.message);
     });
 
@@ -92,7 +103,11 @@ export const init = async (window: BrowserWindow) => {
 
     if (app.isPackaged && !process.windowsStore && !process.env.SNAP && !checkTimer) {
         checkTimer = setInterval(() => {
-            if (!updateDownloaded) void autoUpdater.checkForUpdates().catch(() => undefined);
+            if (updateDownloaded) return;
+            silentCheck = true;
+            void autoUpdater.checkForUpdates().catch(() => {
+                silentCheck = false;
+            });
         }, UPDATE_CHECK_INTERVAL_MS);
         checkTimer.unref();
     }
@@ -107,6 +122,7 @@ export const init = async (window: BrowserWindow) => {
                 version: app.getVersion()
             });
             pendingRestore4x = restoreStable;
+            silentCheck = false;
 
             if (!app.isPackaged && !autoUpdater.forceDevUpdateConfig) {
                 pendingRestore4x = false;
@@ -127,12 +143,13 @@ export const init = async (window: BrowserWindow) => {
 
     ipcMain.on('main:download-update', async (): Promise<void> => {
         console.log('[AutoUpdater] User requested download');
+        silentCheck = false;
 
         if (process.platform === 'darwin' && shouldUseDmgForMacUpdate(globalUpdateInfo?.version)) {
             await downloadUpdateMacOS();
         } else if (process.platform === 'linux' && !process.env.APPIMAGE) {
             await shell.openExternal('https://github.com/laradumps/app/releases/latest');
-            mainWindow.webContents.send('autoUpdater:error', 'Opened releases page for manual download');
+            mainWindow.webContents.send('autoUpdater:manual-download');
         } else {
             try {
                 await autoUpdater.downloadUpdate();

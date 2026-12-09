@@ -266,10 +266,14 @@ export function useUpdater() {
         void revertBetaOnAbort();
     };
 
+    const onManualDownload = () => {
+        status.value = 'available';
+        settingsStore.setUpdateDownloading(false);
+    };
+
     const onError = (_event: unknown, message: string) => {
         lastCheckedAt.value = new Date();
-        const wasDownloading = status.value === 'downloading';
-        downloadFailed.value = wasDownloading || Boolean(targetVersion.value);
+        downloadFailed.value = status.value === 'downloading' || status.value === 'ready';
         status.value = 'error';
         errorMessage.value = String(message || t('settings.updates.unknown_error'));
         settingsStore.setUpdateDownloading(false);
@@ -286,6 +290,7 @@ export function useUpdater() {
         window.ipcRenderer.on('autoUpdater:update-downloaded', onUpdateDownloaded);
         window.ipcRenderer.on('autoUpdater:update-not-available', onUpdateNotAvailable);
         window.ipcRenderer.on('autoUpdater:error', onError);
+        window.ipcRenderer.on('autoUpdater:manual-download', onManualDownload);
     };
 
     return {
