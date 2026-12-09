@@ -1,11 +1,14 @@
 <script lang="ts">
 import type { LivewireEntry } from './livewire-collector';
+import type { InertiaEntry } from './inertia-collector';
 
 let onAjax: (requestId: string) => void = () => {};
 let onLivewire: (entry: LivewireEntry) => void = () => {};
+let onInertia: (entry: InertiaEntry) => void = () => {};
 
 export const notifyAjax = (requestId: string) => onAjax(requestId);
 export const notifyLivewire = (entry: LivewireEntry) => onLivewire(entry);
+export const notifyInertia = (entry: InertiaEntry) => onInertia(entry);
 </script>
 
 <script setup lang="ts">
@@ -38,6 +41,7 @@ import TimelineTab from './tabs/TimelineTab.vue';
 import HistoryTab from './tabs/HistoryTab.vue';
 import { compare, keyOf, runOf, type Baseline, type Comparison } from './compare';
 import LivewireTab, { type LivewireRow } from './tabs/LivewireTab.vue';
+import InertiaTab from './tabs/InertiaTab.vue';
 import HomeTab from './tabs/HomeTab.vue';
 import DynamicScreenTab, { type DynamicScreen } from './tabs/DynamicScreenTab.vue';
 import { buildSpans } from './spans';
@@ -69,6 +73,7 @@ import { useLiveApply } from '@ui/live-apply';
 import { usePayloadStore } from '@ui/stores/payload';
 import { useQueriesPayloadStore } from './stores/queries';
 import { useLivewireStore } from './stores/livewire';
+import { useInertiaStore } from './stores/inertia';
 import { useTimeStore } from './stores/time';
 import type { LensBoot } from './loader';
 import { createLensApi } from './lens-api';
@@ -104,6 +109,7 @@ const away = () => !inTab && document.hidden;
 const payloadStore = usePayloadStore();
 const queriesStore = useQueriesPayloadStore();
 const livewireStore = useLivewireStore();
+const inertiaStore = useInertiaStore();
 const timeStore = useTimeStore();
 const liveApply = useLiveApply({
     handlers: {
@@ -127,6 +133,7 @@ const TABS = [
     'brain',
     'http',
     'livewire',
+    'inertia',
     'cache',
     'artisan',
     'auth',
@@ -201,6 +208,7 @@ const livewireOn = computed(() => {
     const plugin = plugins.value.find((entry) => entry.id === 'livewire');
     return plugin ? plugin.active : legacyLivewireOn.value;
 });
+const inertiaOn = computed(() => plugins.value.some((entry) => entry.id === 'inertia' && entry.active));
 type ConfigDiff = { missing: string[]; removed: string[]; legacy: boolean };
 const configDiff = ref<ConfigDiff | null>(null);
 const configFixing = ref(false);
@@ -257,8 +265,8 @@ const toggleYamlObserver = async (key: string) => {
             if (Array.isArray(res.plugins)) plugins.value = res.plugins as LensPluginState[];
             if (typeof res.livewire === 'boolean') legacyLivewireOn.value = res.livewire;
             observerNotice.value =
-                key === 'livewire' && nextEnabled
-                    ? 'Saved to laradumps.yaml — reload the page to activate Livewire tracking.'
+                (key === 'livewire' || key === 'inertia') && nextEnabled
+                    ? `Saved to laradumps.yaml — reload the page to activate ${key === 'livewire' ? 'Livewire' : 'Inertia'} tracking.`
                     : 'Saved to laradumps.yaml — takes effect on the next request.';
         } else {
             observerError.value =
@@ -275,11 +283,21 @@ const toggleYamlObserver = async (key: string) => {
 };
 const peekedTab = ref<HideableTab | null>(null);
 const hiddenTabs = computed(
-    () => new Set<string>(livewireOn.value ? settings.value.hiddenTabs : [...settings.value.hiddenTabs, 'livewire'])
+    () =>
+        new Set<string>([
+            ...settings.value.hiddenTabs,
+            ...(livewireOn.value ? [] : ['livewire']),
+            ...(inertiaOn.value ? [] : ['inertia'])
+        ])
 );
 const effectiveHiddenTabs = computed(() => {
     const next = new Set<string>(hiddenTabs.value);
-    if (peekedTab.value && (peekedTab.value !== 'livewire' || livewireOn.value)) next.delete(peekedTab.value);
+    if (
+        peekedTab.value &&
+        (peekedTab.value !== 'livewire' || livewireOn.value) &&
+        (peekedTab.value !== 'inertia' || inertiaOn.value)
+    )
+        next.delete(peekedTab.value);
     return next;
 });
 const navTabs = computed(() => {
@@ -288,6 +306,7 @@ const navTabs = computed(() => {
     const after: string[] = [];
 
     if (livewireOn.value && !hidden.has('livewire')) after.push('livewire');
+    if (inertiaOn.value && !hidden.has('inertia')) after.push('inertia');
     if ((shownMails.value.length > 0 || mailScreens.value.length > 0) && !hidden.has('mail')) after.push('mail');
     if (shownJobs.value.length > 0 && !hidden.has('jobs')) after.push('jobs');
     if (shownHttpPayloads.value.length > 0 && !hidden.has('http')) after.push('http');
@@ -385,6 +404,7 @@ const TAB_ICONS: Record<string, string> = {
     brain: '<circle cx="6" cy="12" r="2.5" /><circle cx="18" cy="6" r="2.5" /><circle cx="18" cy="18" r="2.5" /><path d="M8.3 10.9l7.4-3.8M8.3 13.1l7.4 3.8" />',
     http: '<circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18" />',
     livewire: '<path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z" />',
+    inertia: '<path d="M12 3l9 5-9 5-9-5 9-5z" /><path d="M3 13l9 5 9-5" />',
     cache: '<path d="M21 8l-9-5-9 5 9 5 9-5z" /><path d="M3 8v8l9 5 9-5V8" /><path d="M12 13v8" />',
     artisan: '<path d="M4 17l6-5-6-5" /><path d="M12 19h8" />',
     auth: '<path d="M12 3l7 3v5c0 5-3.2 8.5-7 10-3.8-1.5-7-5-7-10V6l7-3z" />',
@@ -436,7 +456,7 @@ const selectTab = (tab: (typeof TABS)[number]) => {
 
 const requests = ref<RequestRecord[]>([]);
 const loaded = ref(new Set<string>());
-const loading = new Set<string>();
+const loading = new Map<string, Promise<void>>();
 const selectedRequestId = ref<string | null>(null);
 provide('laradumps.lens.request', selectedRequestId);
 let defaultPicked = false;
@@ -556,6 +576,7 @@ const tabCounts = computed(() => {
     for (const item of payloadStore.payload) if (item.type !== 'screen') add(item.request_id, 'dumps');
     for (const q of queriesStore.payload) if (q.queries && !q.queries.transaction) add(q.request_id, 'queries');
     for (const lw of livewireStore.requests) add(lw.request_id, 'livewire', lw.components.length);
+    for (const visit of inertiaStore.visits) add(visit.request, 'inertia');
     for (const l of logs.value) add(l.request_id, 'logs');
     for (const j of jobs.value) add(j.request_id, 'jobs');
     for (const m of mails.value) add(m.request_id, 'mail');
@@ -795,6 +816,7 @@ const tabCount = (tab: string): number | null => {
         {
             queries: queryStats.value.count,
             livewire: livewireCount.value,
+            inertia: shownInertia.value.length,
             dumps: dumpsCount.value,
             logs: shownLogs.value.length,
             jobs: shownJobs.value.length,
@@ -809,7 +831,9 @@ const emptyTab = computed(
     () =>
         (DATA_TABS.includes(activeTab.value) &&
             tabCount(activeTab.value) === 0 &&
-            !(activeTab.value === 'queries' && jobQueryGroups.value.length)) ||
+            !(activeTab.value === 'queries' && jobQueryGroups.value.length) &&
+            !(activeTab.value === 'livewire' && document.querySelector('[wire\\:id]')) &&
+            !(activeTab.value === 'inertia' && inertiaStore.visits.length)) ||
         (activeTab.value === 'compare' && !comparison.value)
 );
 const queryOverflow = computed(() => {
@@ -928,8 +952,7 @@ const openAllRequests = (tab: (typeof TABS)[number]) => {
     openTab(tab);
 };
 const drillIntoRequest = (id: string) => {
-    selectRequest(id);
-    openTab('queries');
+    selectRequest(id, () => openTab('queries'));
 };
 const shownMails = computed(() => forRequest(mails.value));
 const shownHttpPayloads = computed(() => forRequest(httpPayloads.value));
@@ -974,7 +997,16 @@ const shownLivewire = computed(() => {
 });
 const livewireCount = computed(() => new Set(shownLivewire.value.map((r) => r.component.id)).size);
 
-const DATA_TABS: string[] = ['dumps', 'queries', 'livewire', 'logs', 'jobs', 'mail', 'brain', 'http'];
+const shownInertia = computed(() => {
+    const selected = selectedRequestId.value;
+    if (!selected) return inertiaStore.visits;
+    const known = new Set(requests.value.map((r) => r.id));
+    return inertiaStore.visits.filter(
+        (v) => v.request === selected || (followLatest.value && (!v.request || !known.has(v.request)))
+    );
+});
+
+const DATA_TABS: string[] = ['dumps', 'queries', 'livewire', 'inertia', 'logs', 'jobs', 'mail', 'brain', 'http'];
 const NAV_KINDS = ['page', 'redirect', 'inertia'];
 // Jobs finish in the queue worker on their own time; only what the browser did moves the selection.
 const backendIds = reactive(new Set<string>());
@@ -1023,16 +1055,17 @@ const openPastRequest = (rec: RequestRecord) => {
         const at = requests.value.findIndex((r) => r.started_at > rec.started_at);
         requests.value.splice(at < 0 ? requests.value.length : at, 0, rec);
     }
-    selectRequest(rec.id);
-    selectTab('home');
+    selectRequest(rec.id, () => selectTab('home'));
 };
 
 const rootRequests = computed(() => shownRequests.value.filter((r) => r.kind !== 'job'));
-const selectRequest = (id: string | null) => {
-    const roots = rootRequests.value;
-    followLatest.value = id === null || id === roots[roots.length - 1]?.id;
-    showRequest(id);
-};
+const selectRequest = (id: string | null, then?: () => void) =>
+    showWhenLoaded(id, () => {
+        const roots = rootRequests.value;
+        followLatest.value = id === null || id === roots[roots.length - 1]?.id;
+        showRequest(id);
+        then?.();
+    });
 const unfollowedAt = ref(0);
 watch(followLatest, (following) => {
     if (!following) unfollowedAt.value = rootRequests.value.length;
@@ -1060,6 +1093,7 @@ const clearRequests = (ids: string[], everything = false) => {
     payloadStore.payload = payloadStore.payload.filter(keep);
     queriesStore.payload = queriesStore.payload.filter(keep);
     livewireStore.requests = livewireStore.requests.filter(keep);
+    inertiaStore.visits = inertiaStore.visits.filter((v) => keep({ request_id: v.request }));
     dropRecordData(drop, everything);
     if (selectedRequestId.value && drop.has(selectedRequestId.value)) showRequest(newestRequestId());
 };
@@ -1127,6 +1161,7 @@ const hiddenTabsWithData = computed(() =>
             mail: tabCount('mail') ?? 0,
             http: shownHttpCallsCount.value,
             livewire: livewireOn.value ? livewireCount.value : 0,
+            inertia: inertiaOn.value ? shownInertia.value.length : 0,
             brain: Object.keys(shownBrains.value).length,
             cache: shownCache.value.length,
             artisan: shownArtisan.value.length,
@@ -1260,14 +1295,12 @@ const latestWithTab = computed(() => {
 });
 
 const openJobRecord = (recordId: string, tab: DataTab) => {
-    activeTab.value = tab;
-    selectRequest(recordId);
+    selectRequest(recordId, () => (activeTab.value = tab));
 };
 
 const openRequestTab = (id: string, tab: string) => {
     if (!DATA_TABS.includes(tab)) return;
-    activeTab.value = tab as DataTab;
-    selectRequest(id);
+    selectRequest(id, () => (activeTab.value = tab as DataTab));
 };
 
 const onTabKey = (e: KeyboardEvent) => {
@@ -1323,7 +1356,7 @@ const followNewest = () => {
     followTimer = setTimeout(() => {
         followTimer = null;
         const newest = newestRequestId();
-        if (canFollow(newest)) showRequest(newest);
+        if (canFollow(newest)) showWhenLoaded(newest, () => canFollow(newest) && showRequest(newest));
     }, 400);
 };
 
@@ -1361,6 +1394,7 @@ const fetchRecords = async (sinceId: string | null = null): Promise<boolean> => 
                 legacyLivewireOn.value = data.livewire;
             }
             if (!livewireOn.value && activeTab.value === 'livewire') activeTab.value = 'home';
+            if (!inertiaOn.value && activeTab.value === 'inertia') activeTab.value = 'home';
             if (data.observers && typeof data.observers === 'object') {
                 observers.value = data.observers as LensObserversState;
             }
@@ -1421,14 +1455,26 @@ const neededRecords = computed(() => {
 const loadRecords = async (ids: string[]) => {
     for (let i = 0; i < ids.length; i += 50) {
         const chunk = ids.slice(i, i + 50);
-        chunk.forEach((id) => loading.add(id));
-        try {
-            for (const rec of await api.records(chunk)) ingestRecord(rec);
-        } catch {
-        } finally {
-            chunk.forEach((id) => loading.delete(id));
-        }
+        const batch = api.records(chunk).then(
+            (recs) => recs.forEach(ingestRecord),
+            () => {}
+        );
+        chunk.forEach((id) => loading.set(id, batch));
+        await batch;
+        chunk.forEach((id) => loading.delete(id));
     }
+};
+let showToken = 0;
+const showWhenLoaded = (id: string | null, show: () => void) => {
+    const token = ++showToken;
+    const missing = id
+        ? requests.value.filter((r) => (r.id === id || r.parent === id) && !loaded.value.has(r.id)).map((r) => r.id)
+        : [];
+    if (!missing.length) return show();
+    const fresh = missing.filter((m) => !loading.has(m));
+    Promise.all([fresh.length && loadRecords(fresh), ...missing.map((m) => loading.get(m))]).then(
+        () => token === showToken && show()
+    );
 };
 watch(neededRecords, (ids) => ids.length && loadRecords(ids));
 
@@ -1620,6 +1666,10 @@ onMounted(() => {
         if (!entry.request || !cleared.has(entry.request)) livewireStore.live(entry);
     };
     if (!inTab) for (const entry of window.__laradumpsLensLivewire ?? []) onLivewire(entry);
+    onInertia = (entry: InertiaEntry) => {
+        if (!entry.request || !cleared.has(entry.request)) inertiaStore.live(entry);
+    };
+    if (!inTab) for (const entry of window.__laradumpsLensInertia ?? []) onInertia(entry);
     onAjax = (requestId: string) => {
         if (pageFull.value) return;
         if (away()) {
@@ -1668,7 +1718,11 @@ onUnmounted(() => {
         data-lens-skin="clean"
         :data-lens-palette="resolvedPalette"
         :data-lens-loading="ready ? undefined : ''"
-        :style="inTab ? { height: '100%' } : barOnly ? {} : { height: panelHeight }"
+        :data-lens-glass="settings.glass && !inTab ? '' : undefined"
+        :style="[
+            inTab ? { height: '100%' } : barOnly ? {} : { height: panelHeight },
+            { '--lens-glass': settings.glass / 100 }
+        ]"
         role="region"
         aria-label="LaraDumps Lens"
     >
@@ -2259,6 +2313,7 @@ onUnmounted(() => {
                         :query-times="pageQueryTimes"
                         :dumps="pageDumpsCount"
                         :livewire="livewireRows.length"
+                        :inertia="inertiaStore.visits.length"
                         :logs="pageLogs"
                         :mails="onPage(mails).length"
                         :jobs="pageJobs"
@@ -2302,6 +2357,7 @@ onUnmounted(() => {
                         @pin="pinned = !pinned"
                         @tab-alert="settings = { ...settings, tabAlert: !settings.tabAlert }"
                         @tab-icons="settings = { ...settings, tabIcons: !settings.tabIcons }"
+                        @glass="settings = { ...settings, glass: $event }"
                     />
 
                     <div
@@ -2419,6 +2475,13 @@ onUnmounted(() => {
                     <LivewireTab
                         v-else-if="activeTab === 'livewire'"
                         :rows="shownLivewire"
+                        :all="livewireRows"
+                    />
+
+                    <InertiaTab
+                        v-else-if="activeTab === 'inertia'"
+                        :visits="shownInertia"
+                        :all="inertiaStore.visits"
                     />
 
                     <HistoryTab

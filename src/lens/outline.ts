@@ -1,0 +1,25 @@
+const STYLE = `:host{all:initial}
+.box{position:fixed;z-index:2147483644;pointer-events:none;background:rgb(111 168 220/.55)}
+.tip{position:fixed;z-index:2147483644;pointer-events:none;padding:5px 8px;border-radius:3px;background:#fff;color:#222;box-shadow:0 1px 4px rgb(0 0 0/.35);font:11px/1.3 system-ui,-apple-system,'Segoe UI',sans-serif;white-space:nowrap}
+.tip b{color:#881280;font:600 11px/1.3 ui-monospace,SFMono-Regular,Menlo,monospace}
+.tip i{margin-left:8px;color:#888;font-style:normal}
+.tip::before{content:'';position:absolute;left:10px;width:8px;height:8px;background:#fff;transform:rotate(45deg)}
+.below::before{top:-4px;box-shadow:-1px -1px 1px rgb(0 0 0/.12)}
+.above::before{bottom:-4px;box-shadow:1px 1px 1px rgb(0 0 0/.12)}`;
+
+let layer: ShadowRoot | null = null;
+
+export function outline(r: DOMRect | null | undefined, name = '') {
+    if (!layer) {
+        if (!r) return;
+        const host = document.createElement('laradumps-outline');
+        layer = host.attachShadow({ mode: 'open' });
+        document.documentElement.append(host);
+    }
+    if (!r || !r.width || !r.height) return void layer.replaceChildren();
+    const below = r.bottom + 34 < innerHeight && !((window as any).__laradumpsLens?.isOpen && r.top > 34);
+    const above = !below && r.top > 34;
+    const tipTop = below ? r.bottom + 8 : above ? r.top - 32 : Math.max(r.top, 0) + 8;
+    layer.innerHTML = `<style>${STYLE}</style><div class="box" style="left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px"></div><div class="tip ${above ? 'above' : 'below'}" style="left:${Math.max(4, Math.min(r.left, innerWidth - 280))}px;top:${tipTop}px"><b></b><i>${Math.round(r.width)} × ${Math.round(r.height)}</i></div>`;
+    layer.querySelector('b')!.textContent = name;
+}

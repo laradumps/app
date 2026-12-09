@@ -1,6 +1,6 @@
 import { LENS_SVG } from './icon';
 import { isolateLensHost } from './dom-isolation';
-import { LIVEWIRE_EVENT, openChannel, TAB_LOCK, type TabMessage } from './tab-link';
+import { INERTIA_EVENT, LIVEWIRE_EVENT, openChannel, TAB_LOCK, type TabMessage } from './tab-link';
 import type {} from './page';
 /**
  * LaraDumps Lens - Zero-dependency Vanilla Loader
@@ -331,6 +331,9 @@ declare global {
     };
 
     if (!summary.paused) {
+        window.addEventListener(INERTIA_EVENT, (e) =>
+            post({ type: 'inertia', page: currentBoot.page, entry: (e as CustomEvent).detail })
+        );
         window.addEventListener(LIVEWIRE_EVENT, (e) =>
             post({ type: 'livewire', page: currentBoot.page, entry: (e as CustomEvent).detail })
         );

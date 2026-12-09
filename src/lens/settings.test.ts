@@ -22,11 +22,12 @@ test('lists only hidden tabs with positive counts and skips the currently peeked
     ]);
 });
 
-test('exposes all ten yaml lens.observers keys in Settings order', () => {
+test('exposes all eleven yaml lens.observers keys in Settings order', () => {
     assert.deepEqual(
         LENS_OBSERVERS.map((o) => o.key),
         [
             'livewire',
+            'inertia',
             'cache',
             'gate',
             'commands',
@@ -50,6 +51,22 @@ test('tab icons are on unless the user turned them off', () => {
     assert.equal(readSettings().tabIcons, true);
     stored.set('laradumps.lens.settings', JSON.stringify({ tabIcons: false }));
     assert.equal(readSettings().tabIcons, false);
+});
+
+test('glass is off by default and clamped to 0-100', () => {
+    const stored = new Map<string, string>();
+    Object.assign(globalThis, {
+        document: { cookie: '' },
+        localStorage: { getItem: (key: string) => stored.get(key) ?? null }
+    });
+
+    assert.equal(readSettings().glass, 0);
+    stored.set('laradumps.lens.settings', JSON.stringify({ glass: 42.4 }));
+    assert.equal(readSettings().glass, 42);
+    stored.set('laradumps.lens.settings', JSON.stringify({ glass: 300 }));
+    assert.equal(readSettings().glass, 100);
+    stored.set('laradumps.lens.settings', JSON.stringify({ glass: 'x' }));
+    assert.equal(readSettings().glass, 0);
 });
 
 test('theme mode maps the old terminal skin to dark and resolves Auto from the OS', () => {

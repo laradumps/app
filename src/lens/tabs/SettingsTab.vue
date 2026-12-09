@@ -30,6 +30,7 @@ const emit = defineEmits<{
     (e: 'pin'): void;
     (e: 'tab-alert'): void;
     (e: 'tab-icons'): void;
+    (e: 'glass', level: number): void;
 }>();
 
 const shownObservers = computed(() =>
@@ -95,6 +96,27 @@ const PINNABLE_TABS: string[] = ['timeline', ...HIDEABLE_TABS];
                             <span class="font-medium text-xs truncate">{{ THEME_LABELS[mode] }}</span>
                         </label>
                     </div>
+                    <label
+                        class="mt-2 flex items-center gap-3 px-3 py-2.5 rounded-lg border border-line bg-(--lens-inset)"
+                    >
+                        <span class="min-w-0 flex-1">
+                            <span class="block text-xs font-medium text-(--lens-strong)">Glass</span>
+                            <span class="block text-ld-xs text-muted mt-0.5">See the page through the panel</span>
+                        </span>
+                        <input
+                            type="range"
+                            min="0"
+                            max="100"
+                            step="5"
+                            class="w-28 accent-(--lens-accent) cursor-pointer"
+                            aria-label="Glass level"
+                            :value="settings.glass"
+                            @input="emit('glass', Number(($event.target as HTMLInputElement).value))"
+                        />
+                        <span class="w-9 text-right font-mono text-xs tabular-nums text-muted">{{
+                            settings.glass ? `${settings.glass}%` : 'Off'
+                        }}</span>
+                    </label>
                 </section>
 
                 <section class="min-w-0">

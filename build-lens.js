@@ -45,6 +45,15 @@ buildSync({
     target: 'es2020'
 });
 
+buildSync({
+    entryPoints: [resolve(import.meta.dirname, 'src/lens/inertia-plugin.ts')],
+    outfile: resolve(outDir, 'inertia.js'),
+    bundle: true,
+    format: 'iife',
+    minify: true,
+    target: 'es2020'
+});
+
 // 2. Build app.js with Vite
 console.log('Building app.js with Vite...');
 await viteBuild({
@@ -56,6 +65,8 @@ const loaderFile = resolve(outDir, 'loader.js');
 const appFile = resolve(outDir, 'app.js');
 const livewireFile = resolve(outDir, 'livewire.js');
 const livewireGzip = gzipSync(readFileSync(livewireFile)).length;
+const inertiaFile = resolve(outDir, 'inertia.js');
+const inertiaGzip = gzipSync(readFileSync(inertiaFile)).length;
 const pageFile = resolve(outDir, 'page.js');
 const pageGzip = gzipSync(readFileSync(pageFile)).length;
 
@@ -73,6 +84,7 @@ const appBr = appBrotli.length;
 console.log(`\n--- Lens Bundle Sizes ---`);
 console.log(`loader.js: ${(loaderContent.length / 1024).toFixed(2)} KB raw, ${(loaderGzip / 1024).toFixed(2)} KB gzip (budget: <= 6 KB)`);
 console.log(`livewire.js: ${(livewireGzip / 1024).toFixed(2)} KB gzip (budget: <= 2 KB)`);
+console.log(`inertia.js: ${(inertiaGzip / 1024).toFixed(2)} KB gzip (budget: <= 2 KB)`);
 console.log(`page.js: ${(pageGzip / 1024).toFixed(2)} KB gzip (budget: <= 1 KB)`);
 console.log(`app.js:    ${(appContent.length / 1024).toFixed(2)} KB raw, ${(appGzip / 1024).toFixed(2)} KB gzip, ${(appBr / 1024).toFixed(2)} KB br (budget: <= 370 KB gzip)`);
 
@@ -83,6 +95,11 @@ if (loaderGzip > 6 * 1024) {
 
 if (livewireGzip > 2 * 1024) {
     console.error(`ERROR: livewire.js exceeds gzip budget of 2 KB! Actual: ${(livewireGzip / 1024).toFixed(2)} KB`);
+    process.exit(1);
+}
+
+if (inertiaGzip > 2 * 1024) {
+    console.error(`ERROR: inertia.js exceeds gzip budget of 2 KB! Actual: ${(inertiaGzip / 1024).toFixed(2)} KB`);
     process.exit(1);
 }
 
@@ -100,6 +117,7 @@ if (appGzip > 370 * 1024) {
 copyFileSync(loaderFile, resolve(targetDir, 'loader.js'));
 copyFileSync(appFile, resolve(targetDir, 'app.js'));
 copyFileSync(livewireFile, resolve(targetDir, 'livewire.js'));
+copyFileSync(inertiaFile, resolve(targetDir, 'inertia.js'));
 copyFileSync(pageFile, resolve(targetDir, 'page.js'));
 writeFileSync(resolve(targetDir, 'app.js.gz'), appGzipped);
 writeFileSync(resolve(targetDir, 'app.js.br'), appBrotli);

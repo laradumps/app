@@ -28,6 +28,7 @@ export const HIDEABLE_TABS = [
     'brain',
     'http',
     'livewire',
+    'inertia',
     'cache',
     'artisan',
     'auth'
@@ -38,6 +39,7 @@ export const HIDEABLE_TAB_LABELS: Record<HideableTab, string> = {
     dumps: 'Dumps',
     queries: 'Queries',
     livewire: 'Livewire',
+    inertia: 'Inertia',
     logs: 'Logs',
     jobs: 'Jobs',
     mail: 'Mail',
@@ -50,6 +52,11 @@ export const HIDEABLE_TAB_LABELS: Record<HideableTab, string> = {
 
 export const LENS_OBSERVERS = [
     { key: 'livewire', label: 'Livewire', description: 'Component state & updates (reload page after turning on)' },
+    {
+        key: 'inertia',
+        label: 'Inertia',
+        description: 'Page visits, props & validation errors (reload page after turning on)'
+    },
     { key: 'cache', label: 'Cache', description: 'Reads, hits, misses & writes' },
     { key: 'gate', label: 'Auth', description: 'Gate & policy authorization checks' },
     { key: 'commands', label: 'Artisan commands', description: 'Commands run & output' },
@@ -125,13 +132,15 @@ export type LensSettings = {
     tabAlert: boolean;
     tabIcons: boolean;
     pinnedTab: string | null;
+    glass: number;
 };
 
 export const DEFAULT_SETTINGS: LensSettings = {
     hiddenTabs: [],
     tabAlert: true,
     tabIcons: true,
-    pinnedTab: null
+    pinnedTab: null,
+    glass: 0
 };
 
 export function readSettings(): LensSettings {
@@ -144,7 +153,8 @@ export function readSettings(): LensSettings {
             tabAlert: saved.tabAlert !== false,
             tabIcons: saved.tabIcons !== false,
             pinnedTab:
-                typeof saved.pinnedTab === 'string' && /^[\w:-]{1,80}$/.test(saved.pinnedTab) ? saved.pinnedTab : null
+                typeof saved.pinnedTab === 'string' && /^[\w:-]{1,80}$/.test(saved.pinnedTab) ? saved.pinnedTab : null,
+            glass: Number.isFinite(saved.glass) ? Math.min(100, Math.max(0, Math.round(saved.glass))) : 0
         };
     } catch {
         return { ...DEFAULT_SETTINGS, hiddenTabs: [] };

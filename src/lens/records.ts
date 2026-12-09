@@ -26,7 +26,7 @@ export type LensJob = {
     horizon: string | null;
 };
 export type LensMail = Mail & { id: string; request_id: string };
-export type DataTab = 'dumps' | 'queries' | 'livewire' | 'logs' | 'jobs' | 'mail' | 'brain' | 'http';
+export type DataTab = 'dumps' | 'queries' | 'livewire' | 'inertia' | 'logs' | 'jobs' | 'mail' | 'brain' | 'http';
 
 export const hasDump = (value: unknown) => value !== null && value !== '' && !(isDumpTree(value) && (value.ld as any)?.t === 'a' && !(value.ld as any).n);
 

@@ -4,7 +4,7 @@ import type { RequestRecord } from '../request-tree';
 import { type QueryStats, SLOW_REQUEST_MS, slowQueryMs, isErrorLog, isWarningLog } from '../query-stats';
 import { homeMarkdown, ms } from '../home-markdown';
 
-type Tab = 'dumps' | 'queries' | 'livewire' | 'logs' | 'jobs' | 'mail';
+type Tab = 'dumps' | 'queries' | 'livewire' | 'inertia' | 'logs' | 'jobs' | 'mail';
 type HomeJob = { name: string; status: string; exception: string };
 type HomeLog = { level: string; message: string; exception: { class: string; file: string; line: number } | null };
 type QueryTimePoint = { ms: number; sql: string; failed: boolean; requestId: string };
@@ -23,6 +23,7 @@ const props = defineProps<{
     queryTimes?: QueryTimePoint[];
     dumps: number;
     livewire: number;
+    inertia?: number;
     logs: HomeLog[];
     mails: number;
     jobs: HomeJob[];
@@ -187,6 +188,7 @@ const allMetrics = computed(() => [
     },
     { tab: 'dumps' as Tab, label: 'Dumps', value: props.dumps, detail: '', alert: '' },
     { tab: 'livewire' as Tab, label: 'Livewire', value: props.livewire, detail: '', alert: '' },
+    { tab: 'inertia' as Tab, label: 'Inertia', value: props.inertia ?? 0, detail: '', alert: '' },
     {
         tab: 'logs' as Tab,
         label: 'Logs',

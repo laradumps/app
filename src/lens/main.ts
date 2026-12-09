@@ -10,12 +10,13 @@ import clipboard from '@ui/plugins/clipboard';
 import { i18n } from './i18n';
 import stylesCss from './lens.css?inline';
 import jsonPrettyCss from 'vue-json-pretty/lib/styles.css?inline';
-import LensApp, { notifyAjax, notifyLivewire } from './LensApp.vue';
+import LensApp, { notifyAjax, notifyInertia, notifyLivewire } from './LensApp.vue';
 import type { LivewireEntry } from './livewire-collector';
+import type { InertiaEntry } from './inertia-collector';
 import { useSettingsStore } from '@ui/stores/settings';
 import type { LensBoot } from './loader';
 import { readThemeMode, resolveColorScheme, resolvePalette } from './settings';
-import { LIVEWIRE_EVENT, openChannel, TAB_LOCK, type TabMessage } from './tab-link';
+import { INERTIA_EVENT, LIVEWIRE_EVENT, openChannel, TAB_LOCK, type TabMessage } from './tab-link';
 import { startTabAlert } from './tab-alert';
 import { isolateLensHost } from './dom-isolation';
 
@@ -29,6 +30,7 @@ const allCss = stylesCss + '\n' + jsonPrettyCss + '\n' + sfcCss;
 const loader = window.__laradumpsLens;
 loader?.onRequest?.(notifyAjax);
 window.addEventListener(LIVEWIRE_EVENT, (e) => notifyLivewire((e as CustomEvent<LivewireEntry>).detail));
+window.addEventListener(INERTIA_EVENT, (e) => notifyInertia((e as CustomEvent<InertiaEntry>).detail));
 
 let vueAppInstance: App | null = null;
 let vm: { refresh(): void } | null = null;
@@ -241,6 +243,8 @@ function startTab(host: HTMLElement) {
             notifyAjax(data.id);
         } else if (data?.type === 'livewire' && data.page === currentPage) {
             notifyLivewire(data.entry as LivewireEntry);
+        } else if (data?.type === 'inertia' && data.page === currentPage) {
+            notifyInertia(data.entry as InertiaEntry);
         }
     });
     navigator.locks?.request(TAB_LOCK, () => {

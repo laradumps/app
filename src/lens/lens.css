@@ -377,3 +377,45 @@
     background: var(--color-base-100);
     color: var(--color-muted);
 }
+
+[data-lens-skin][data-lens-glass] {
+    --lens-glass-reach: 60%;
+    --lens-glass-surface: 45%;
+    --lens-glass-filter: blur(20px) saturate(1.6);
+    --lens-glass-base-200: var(--color-base-200);
+    --lens-glass-inset: var(--lens-inset);
+    background-color: transparent;
+    box-shadow:
+        0 -18px 48px -16px rgb(0 0 0 / 0.45),
+        inset 0 1px 0 rgb(255 255 255 / 0.08);
+}
+
+[data-lens-skin][data-lens-glass]::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background-color: color-mix(
+        in srgb,
+        var(--color-base-100) calc(100% - var(--lens-glass) * var(--lens-glass-reach)),
+        transparent
+    );
+    -webkit-backdrop-filter: var(--lens-glass-filter);
+    backdrop-filter: var(--lens-glass-filter);
+}
+
+[data-theme='light'] > [data-lens-skin][data-lens-glass] {
+    --lens-glass-reach: 35%;
+    --lens-glass-surface: 75%;
+    --lens-glass-filter: blur(28px) grayscale(1) contrast(0.5) brightness(1.6);
+    box-shadow:
+        0 -18px 48px -16px rgb(0 0 0 / 0.22),
+        inset 0 1px 0 rgb(255 255 255 / 0.7);
+}
+
+[data-lens-skin][data-lens-glass] > * {
+    --color-base-100: transparent;
+    --color-base-200: color-mix(in srgb, var(--lens-glass-base-200) var(--lens-glass-surface), transparent);
+    --lens-inset: color-mix(in srgb, var(--lens-glass-inset) var(--lens-glass-surface), transparent);
+}
