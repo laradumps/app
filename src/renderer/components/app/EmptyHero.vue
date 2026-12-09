@@ -1,18 +1,20 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, nextTick, onActivated, onDeactivated, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { ClipboardDocumentIcon } from '@heroicons/vue/24/outline';
 import AmbientBackdrop from '@/components/app/AmbientBackdrop.vue';
+import { emptyHeroTopOffset } from '@/utils/emptyHeroOffset';
 import { emptyExample, emptyMacTitle, exampleTokens } from '@ui/empty-examples';
 import { useNativeSkin } from '@ui/composables/useWindowsNative';
-import { useToastStore } from '@ui/stores/toast';
 import logo from '../../../img/icon.png';
 
 const props = defineProps<{ screen: string }>();
 
 const { t } = useI18n();
-const toast = useToastStore();
 const nativeSkin = useNativeSkin();
+
+const heroRef = ref<HTMLElement | null>(null);
+const innerRef = ref<HTMLElement | null>(null);
+const topOffset = ref(160);
 
 const example = computed(() => emptyExample(props.screen));
 const tokens = computed(() => exampleTokens(example.value.slice(0, -1)));
@@ -21,19 +23,68 @@ const STRING_CLASS = 'text-[color-mix(in_oklab,var(--color-success)_70%,var(--co
 const tokenClass = (isString: boolean) => (isString ? STRING_CLASS : 'text-base-content/85');
 const title = computed(() => (nativeSkin.value ? emptyMacTitle(props.screen) : t('empty')));
 
-async function copy() {
-    await navigator.clipboard.writeText(example.value);
-    toast.show(t('toast_copied_to_clipboard'), 'success');
-}
+let observer: ResizeObserver | null = null;
+
+const updateOffset = () => {
+    const hero = heroRef.value;
+    if (!hero) return;
+    const stage = hero.closest<HTMLElement>('[data-ld-part="screen-stage"]');
+    const stageRect = (stage ?? hero).getBoundingClientRect();
+    const heroRect = hero.getBoundingClientRect();
+    if (stageRect.height <= 0) return;
+    const headerHeight = stage ? Math.max(0, Math.round(heroRect.top - stageRect.top + stage.scrollTop)) : 0;
+    const next = emptyHeroTopOffset(stageRect.height, headerHeight);
+    topOffset.value = next;
+    if (innerRef.value) {
+        innerRef.value.style.paddingTop = `${next}px`;
+    }
+};
+
+const disconnectObserver = () => {
+    observer?.disconnect();
+    observer = null;
+};
+
+const connectObserver = () => {
+    disconnectObserver();
+    if (typeof ResizeObserver === 'undefined' || !heroRef.value) return;
+    observer = new ResizeObserver(updateOffset);
+    observer.observe(heroRef.value);
+    const stage = heroRef.value.closest<HTMLElement>('[data-ld-part="screen-stage"]');
+    if (stage && stage !== heroRef.value) observer.observe(stage);
+};
+
+onMounted(() => {
+    updateOffset();
+    connectObserver();
+});
+
+onActivated(() => {
+    updateOffset();
+    connectObserver();
+});
+
+onDeactivated(disconnectObserver);
+onUnmounted(disconnectObserver);
+
+watch(
+    () => props.screen,
+    () => nextTick(updateOffset)
+);
 </script>
 
 <template>
     <div
+        ref="heroRef"
         data-ld-part="empty-hero"
-        class="relative isolate flex size-full min-h-[18rem] items-center justify-center overflow-hidden"
+        class="relative isolate flex size-full min-h-[18rem] items-start justify-center overflow-hidden"
     >
         <AmbientBackdrop />
-        <div class="w-full max-w-xl px-6 py-10">
+        <div
+            ref="innerRef"
+            class="w-full max-w-xl px-6 pb-8"
+            :style="{ paddingTop: `${topOffset}px` }"
+        >
             <div class="flex items-center gap-3 select-none">
                 <div class="relative size-8 shrink-0">
                     <div
@@ -51,7 +102,7 @@ async function copy() {
 
             <div
                 v-if="example"
-                class="mt-8 flex items-center gap-3"
+                class="mt-8"
             >
                 <code class="ld-empty-big min-w-0 break-words font-mono select-text"
                     ><span
@@ -66,15 +117,6 @@ async function copy() {
                             class="ld-empty-caret"
                         ></span></span
                 ></code>
-                <button
-                    type="button"
-                    class="ml-auto grid size-8 shrink-0 place-items-center rounded-md text-base-content/30 hover:bg-base-content/10 hover:text-base-content cursor-pointer"
-                    :aria-label="t('welcome.copy')"
-                    :title="t('welcome.copy')"
-                    @click="copy"
-                >
-                    <ClipboardDocumentIcon class="size-5" />
-                </button>
             </div>
 
             <h1 class="mt-6 text-base font-semibold text-base-content select-none">{{ title }}</h1>

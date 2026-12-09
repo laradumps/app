@@ -104,6 +104,7 @@ const isGenericDumpScreen = computed(
 
     <EmptyHero
         v-if="!activeView && !isGenericDumpScreen && payloadStore.get(screenName).length === 0"
+        class="flex-1"
         :screen="screenName"
     />
 </template>

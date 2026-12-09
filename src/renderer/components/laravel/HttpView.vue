@@ -1,6 +1,7 @@
 <script lang="ts" setup>
 import ListTail from '@/components/app/ListTail.vue';
 import ViewToolbar from '@/components/common/ViewToolbar.vue';
+import EmptyHero from '@/components/app/EmptyHero.vue';
 import HttpTab from '../../../lens/tabs/HttpTab.vue';
 import RequestPicker from '../../../lens/RequestPicker.vue';
 import { httpRequestsOf } from '../../../lens/http-calls';
@@ -49,36 +50,43 @@ const newCount = computed(() => {
             :can-clear="items.length > 0"
             @clear="payloadStore.clear('http')"
         />
-        <div
-            v-if="grouped.requests.length"
-            class="shrink-0 flex items-center h-10 px-2 border-b border-line text-xs"
-        >
-            <RequestPicker
-                :requests="grouped.requests"
-                :selected-id="selectedId"
-                :counts="grouped.counts"
-                :n-plus-one="emptySet"
-                max-height="60vh"
-                :docked="false"
-                :panel-open="false"
-                :upward="false"
-                :new-count="newCount"
-                @select="select"
-                @latest="select(latestId)"
-            />
-        </div>
-        <div class="flex-1 min-h-0">
-            <HttpTab
-                :key="selectedId ?? 'all'"
-                :items="shown"
+        <EmptyHero
+            v-if="items.length === 0"
+            class="flex-1"
+            screen="http"
+        />
+        <template v-else>
+            <div
+                v-if="grouped.requests.length"
+                class="shrink-0 flex items-center h-10 px-2 border-b border-line text-xs"
             >
-                <template
-                    v-if="shown.length"
-                    #tail
+                <RequestPicker
+                    :requests="grouped.requests"
+                    :selected-id="selectedId"
+                    :counts="grouped.counts"
+                    :n-plus-one="emptySet"
+                    max-height="60vh"
+                    :docked="false"
+                    :panel-open="false"
+                    :upward="false"
+                    :new-count="newCount"
+                    @select="select"
+                    @latest="select(latestId)"
+                />
+            </div>
+            <div class="flex-1 min-h-0">
+                <HttpTab
+                    :key="selectedId ?? 'all'"
+                    :items="shown"
                 >
-                    <ListTail screen="http" />
-                </template>
-            </HttpTab>
-        </div>
+                    <template
+                        v-if="shown.length"
+                        #tail
+                    >
+                        <ListTail screen="http" />
+                    </template>
+                </HttpTab>
+            </div>
+        </template>
     </div>
 </template>

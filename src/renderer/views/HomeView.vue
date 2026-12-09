@@ -199,6 +199,7 @@ const handleCloseSplit = () => {
         >
             <PauseBanner />
             <div
+                data-ld-part="screen-stage"
                 class="flex-1 min-h-0"
                 :class="isKnownScreen(inScreenWindow) ? 'overflow-hidden' : 'overflow-y-auto'"
             >
@@ -260,6 +261,7 @@ const handleCloseSplit = () => {
                                 </Teleport>
                             </div>
                             <div
+                                data-ld-part="screen-stage"
                                 class="flex flex-col flex-1 min-h-0"
                                 :class="isKnownScreen(screenStore.screen) ? 'overflow-hidden' : 'overflow-auto'"
                             >
@@ -291,6 +293,7 @@ const handleCloseSplit = () => {
                                 </IconButton>
                             </div>
                             <div
+                                data-ld-part="screen-stage"
                                 class="flex flex-col flex-1 min-h-0"
                                 :class="
                                     isKnownScreen(splitPanesStore.splitConfig.screenName)
@@ -348,6 +351,7 @@ const handleCloseSplit = () => {
                         </div>
                         <div class="flex flex-col flex-1 min-w-0 min-h-0">
                             <div
+                                data-ld-part="screen-stage"
                                 class="flex flex-col flex-1 min-h-0"
                                 :class="isKnownScreen(screenStore.screen) ? 'overflow-hidden' : 'overflow-y-auto'"
                             >
