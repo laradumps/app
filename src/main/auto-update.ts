@@ -51,6 +51,7 @@ export const init = async (window: BrowserWindow) => {
 
     autoUpdater.on('checking-for-update', () => {
         console.log('[AutoUpdater] Checking for updates...');
+        mainWindow.webContents.send('autoUpdater:checking-for-update');
     });
 
     autoUpdater.on('update-available', async (updateInfo: UpdateInfo): Promise<void> => {
@@ -117,7 +118,9 @@ export const init = async (window: BrowserWindow) => {
                 await autoUpdater.checkForUpdates();
             } catch (err) {
                 pendingRestore4x = false;
-                console.error('[AutoUpdater] Check failed:', err instanceof Error ? err.message : String(err));
+                const message = err instanceof Error ? err.message : String(err);
+                console.error('[AutoUpdater] Check failed:', message);
+                mainWindow.webContents.send('autoUpdater:error', message);
             }
         }
     );
@@ -155,8 +158,10 @@ export const init = async (window: BrowserWindow) => {
                 if (fs.existsSync(dmgPath)) {
                     await shell.openPath(dmgPath);
                     setTimeout(() => app.quit(), 1000);
+                    return;
                 }
             }
+            mainWindow.webContents.send('autoUpdater:error', 'Downloaded installer package was not found.');
         } else {
             setImmediate(() => autoUpdater.quitAndInstall());
         }

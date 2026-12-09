@@ -96,6 +96,7 @@ export const RECEIVE = [
     'app:screen-window-update',
     'app:theme-dark',
     'app:theme-light',
+    'autoUpdater:checking-for-update',
     'autoUpdater:download-progress',
     'autoUpdater:error',
     'autoUpdater:update-available',

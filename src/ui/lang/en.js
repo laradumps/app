@@ -99,6 +99,32 @@ export default {
             restore_backups: 'Restore laradumps.yaml backups ({count})',
             backups_restored: 'Restored {count} laradumps.yaml backup(s).'
         },
+        updates: {
+            idle_title: 'Ready to check for updates',
+            idle_hint: 'Check for new versions or manage how updates download.',
+            up_to_date_title: 'LaraDumps is up to date',
+            available_title: 'Version {version} is available',
+            available_hint: 'Ready to download and install.',
+            downloading_version: 'Downloading {version}…',
+            downloading_hint: 'Downloading update package…',
+            downloading_dmg_hint: 'Downloading macOS installer disk image…',
+            ready_title: 'Version {version} is ready to install',
+            ready_hint: 'Restart LaraDumps to finish installing this update.',
+            mac_dmg_ready_hint: 'Clicking Install opens the .dmg image so you can drag LaraDumps into Applications.',
+            error_title: 'Update check failed',
+            unknown_error: 'Could not reach the release server. Please try again.',
+            checking_hint: 'Checking {channel} channel…',
+            channel_stable: 'Stable',
+            channel_beta: 'Beta',
+            last_checked: 'Last checked at {time}',
+            download_mode_hint: 'Download automatically in the background or ask first.',
+            copy_build_info: 'Copy build info',
+            restore_confirm_prompt: 'Switch to stable 4.x and disable beta updates?',
+            confirm_restore_4x: 'Confirm 4.x',
+            yaml_backups_found: '{count} laradumps.yaml backup(s) available.',
+            retry: 'Retry',
+            open_releases: 'Open Releases'
+        },
         enable: 'Enable',
         changes_saved: 'Changes saved',
         custom_theme: 'Custom Theme',
@@ -173,7 +199,8 @@ export default {
             integrations: 'Integrations',
             mcp: 'MCP Server',
             shortcuts: 'Shortcuts',
-            app: 'App'
+            app: 'App',
+            updates: 'Updates'
         },
         hints: {
             keep_per_view: 'When a view is full, the oldest entry goes first.',
@@ -232,7 +259,9 @@ export default {
         version: 'Version',
         release_date: 'Release Date',
         ready_to_install: 'Ready to Install',
-        whats_new: "What's new"
+        whats_new: "What's new",
+        status_pill_ready: 'Update ready',
+        status_pill_available: 'Update available'
     },
     pause: 'Pause',
     resume: 'Resume',

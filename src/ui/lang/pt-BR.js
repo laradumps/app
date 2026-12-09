@@ -99,6 +99,32 @@ export default {
             restore_backups: 'Restaurar backups laradumps.yaml ({count})',
             backups_restored: '{count} arquivo(s) laradumps.yaml restaurado(s).'
         },
+        updates: {
+            idle_title: 'Pronto para verificar atualizações',
+            idle_hint: 'Verifique novas versões ou escolha como as atualizações são baixadas.',
+            up_to_date_title: 'O LaraDumps está atualizado',
+            available_title: 'A versão {version} está disponível',
+            available_hint: 'Pronta para baixar e instalar.',
+            downloading_version: 'Baixando {version}…',
+            downloading_hint: 'Baixando pacote de atualização…',
+            downloading_dmg_hint: 'Baixando imagem de instalação (.dmg) para macOS…',
+            ready_title: 'A versão {version} está pronta para instalar',
+            ready_hint: 'Reinicie o LaraDumps para concluir a instalação.',
+            mac_dmg_ready_hint: 'Clicar em Instalar abre a imagem .dmg para arrastar o LaraDumps para Aplicativos.',
+            error_title: 'Falha ao verificar atualizações',
+            unknown_error: 'Não foi possível conectar ao servidor de releases. Tente novamente.',
+            checking_hint: 'Verificando canal {channel}…',
+            channel_stable: 'Estável',
+            channel_beta: 'Beta',
+            last_checked: 'Última verificação às {time}',
+            download_mode_hint: 'Baixa automaticamente em segundo plano ou pergunta antes.',
+            copy_build_info: 'Copiar info do build',
+            restore_confirm_prompt: 'Voltar para a 4.x estável e desativar atualizações beta?',
+            confirm_restore_4x: 'Confirmar 4.x',
+            yaml_backups_found: '{count} backup(s) de laradumps.yaml disponível(is).',
+            retry: 'Tentar novamente',
+            open_releases: 'Abrir Releases'
+        },
         enable: 'Habilitar',
         changes_saved: 'Alterações salvas',
         custom_theme: 'Tema personalizado',
@@ -170,7 +196,8 @@ export default {
             integrations: 'Integrações',
             mcp: 'Servidor MCP',
             shortcuts: 'Atalhos',
-            app: 'App'
+            app: 'App',
+            updates: 'Atualizações'
         },
         hints: {
             keep_per_view: 'Quando a view enche, a entrada mais antiga sai primeiro.',
@@ -230,7 +257,9 @@ export default {
         version: 'Versão',
         release_date: 'Data de lançamento',
         ready_to_install: 'Pronto para Instalar',
-        whats_new: 'Ver novidades'
+        whats_new: 'Ver novidades',
+        status_pill_ready: 'Atualização pronta',
+        status_pill_available: 'Atualização disponível'
     },
     pause: 'Pausar',
     resume: 'Retomar',

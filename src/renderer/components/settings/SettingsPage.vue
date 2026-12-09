@@ -10,12 +10,15 @@ import {
     PuzzlePieceIcon,
     KeyIcon,
     CommandLineIcon,
-    SwatchIcon
+    SwatchIcon,
+    ArrowDownTrayIcon
 } from '@heroicons/vue/24/outline';
 import { settingsPage } from '@/composables/usePages';
+import { useUpdater } from '@/composables/useUpdater';
 import AppPage from '@/components/page/AppPage.vue';
 import PageNav, { type PageNavItem } from '@/components/page/PageNav.vue';
 import GeneralSettings from './panels/GeneralSettings.vue';
+import UpdatesSettings from './panels/UpdatesSettings.vue';
 import AppearanceSettings from './panels/AppearanceSettings.vue';
 import ThemesSettings from './panels/ThemesSettings.vue';
 import LimitedDumpsSettings from './panels/LimitedDumpsSettings.vue';
@@ -26,6 +29,7 @@ import ShortcutsSettings from './panels/ShortcutsSettings.vue';
 import McpSettings from './panels/McpSettings.vue';
 
 const { t } = useI18n();
+const { hasPendingUpdate } = useUpdater();
 
 // Sub items of Appearance; 'appearance' stays the id of its General page so old links keep working.
 const appearanceChildren: Record<string, string> = { appearance: 'appearance_general', themes: 'themes' };
@@ -33,6 +37,7 @@ const appearanceChildren: Record<string, string> = { appearance: 'appearance_gen
 const navGroups = [
     [
         ['app', Cog6ToothIcon],
+        ['updates', ArrowDownTrayIcon],
         ['appearance', RectangleGroupIcon],
         ['themes', SwatchIcon],
         ['notifications', BellIcon],
@@ -55,6 +60,7 @@ const navItems = computed<PageNavItem[]>(() =>
             icon,
             label: t(`settings.sections.${appearanceChildren[id] ?? id}`),
             parent: appearanceChildren[id] ? t('settings.sections.appearance') : undefined,
+            badge: id === 'updates' && hasPendingUpdate.value ? '1' : undefined,
             separated: groupIndex > 0 && index === 0
         }))
     )
@@ -63,7 +69,8 @@ const navItems = computed<PageNavItem[]>(() =>
 const current = computed(() => navItems.value.find((item) => item.id === settingsPage.value));
 
 const sectionDescriptions: Record<string, string> = {
-    app: 'Language, updates, and startup behavior for LaraDumps.',
+    app: 'Language and startup behavior for LaraDumps.',
+    updates: 'Release checks, v5 beta program, and rollback to 4.x.',
     appearance: 'Control navigation layout, window translucency, and typography.',
     themes: 'Choose a built-in theme, install community skins, or customize colors.',
     notifications: 'Configure desktop alerts and dock badge counters.',
@@ -74,7 +81,7 @@ const sectionDescriptions: Record<string, string> = {
     mcp: 'Expose dumps and logs to AI coding agents over local MCP.'
 };
 
-const currentDescription = computed(() => (settingsPage.value ? sectionDescriptions[settingsPage.value] ?? '' : ''));
+const currentDescription = computed(() => (settingsPage.value ? (sectionDescriptions[settingsPage.value] ?? '') : ''));
 
 const select = (id: string) => {
     settingsPage.value = id;
@@ -110,6 +117,7 @@ const select = (id: string) => {
         <NotificationSettings v-else-if="settingsPage === 'notifications'" />
         <IntegrationSettings v-else-if="settingsPage === 'integrations'" />
         <GeneralSettings v-else-if="settingsPage === 'app'" />
+        <UpdatesSettings v-else-if="settingsPage === 'updates'" />
         <ShortcutsSettings v-else-if="settingsPage === 'shortcuts'" />
         <McpSettings v-else-if="settingsPage === 'mcp'" />
     </AppPage>

@@ -25,9 +25,12 @@ import { useThemeMenu } from '@/composables/useThemeMenu';
 import { useXDebug } from '@/store/xdebug';
 import { useTerminalCli, type TerminalSuggestion } from '@/composables/useTerminalCli';
 import BetaBadge from '@/components/app/BetaBadge.vue';
+import { useUpdater } from '@/composables/useUpdater';
 
 const menuView = ref('root');
 provide('menuView', menuView);
+
+const { hasPendingUpdate, status: updateStatus, toastDismissed } = useUpdater();
 
 const globalSearch = useGlobalSearchStore();
 const pauseStore = usePausePayloadStore();
@@ -454,6 +457,18 @@ onUnmounted(() => {
             </div>
 
             <div class="ml-auto flex items-center gap-3 text-ld-xs text-base-content/40">
+                <button
+                    v-if="hasPendingUpdate && toastDismissed"
+                    type="button"
+                    class="inline-flex items-center px-1.5 h-5 rounded text-[0.625rem] font-medium bg-warning/15 text-warning hover:bg-warning/25 transition-colors cursor-pointer shrink-0 [-webkit-app-region:no-drag]"
+                    @click.stop="openSettings('updates')"
+                >
+                    {{
+                        updateStatus === 'ready'
+                            ? $t('app_update_info.status_pill_ready')
+                            : $t('app_update_info.status_pill_available')
+                    }}
+                </button>
                 <BetaBadge />
                 <button
                     type="button"
@@ -684,6 +699,18 @@ onUnmounted(() => {
             class="contents"
             @click="menuOpen = false"
         >
+            <button
+                v-if="hasPendingUpdate && toastDismissed"
+                type="button"
+                class="inline-flex items-center px-1.5 h-5 rounded text-[0.625rem] font-medium bg-warning/15 text-warning hover:bg-warning/25 transition-colors cursor-pointer shrink-0 [-webkit-app-region:no-drag]"
+                @click.stop="openSettings('updates')"
+            >
+                {{
+                    updateStatus === 'ready'
+                        ? $t('app_update_info.status_pill_ready')
+                        : $t('app_update_info.status_pill_available')
+                }}
+            </button>
             <BetaBadge />
             <button
                 type="button"
