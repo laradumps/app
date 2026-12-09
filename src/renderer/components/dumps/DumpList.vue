@@ -7,7 +7,7 @@ import EmptyHero from '@/components/app/EmptyHero.vue';
 import ListTail from '@/components/app/ListTail.vue';
 import WelcomePage from '@/components/app/WelcomePage.vue';
 import ViewToolbar from '@/components/common/ViewToolbar.vue';
-import { computed, onMounted, onUnmounted, ref } from 'vue';
+import { computed, onMounted, onUnmounted, provide, ref } from 'vue';
 import { useMacNative } from '@/composables/useMacNative';
 import { modKey, useNativeSkin } from '@ui/composables/useWindowsNative';
 import { useDumpSelection } from '@ui/composables/useDumpSelection';
@@ -34,6 +34,7 @@ const props = withDefaults(
 const payloadStore = usePayloadStore();
 const screenStore = useScreenStore();
 const listScreen = computed(() => props.screenName ?? screenStore.screen);
+provide('screenName', listScreen);
 const showEmpty = computed(
     () =>
         props.dumpsBagFiltered.length === 0 &&
