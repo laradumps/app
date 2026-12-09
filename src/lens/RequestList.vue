@@ -14,6 +14,16 @@ export const KINDS: Partial<Record<RequestRecord['kind'], string>> = {
     schedule: 'schedule',
     test: 'test'
 };
+export type RequestScope = 'http' | 'background' | 'all';
+export const SCOPES: { key: RequestScope; label: string; title: string }[] = [
+    { key: 'http', label: 'HTTP', title: 'Requests this browser made' },
+    {
+        key: 'background',
+        label: 'Background',
+        title: 'Jobs, commands, schedules, tests and requests from outside the browser'
+    },
+    { key: 'all', label: 'All', title: 'Everything, in order' }
+];
 export const methodOf = (r: RequestRecord) => (r.kind === 'job' ? 'JOB' : r.method);
 export const pathOf = (r: RequestRecord) => (r.kind === 'job' ? r.path.split('\\').pop() || r.path : r.path);
 export const methodColor = (method: string) => (method === 'GET' ? 'text-(--lens-get)' : 'text-(--lens-post)');
@@ -30,8 +40,8 @@ const props = defineProps<{
     mode: 'popover' | 'panel';
     unread?: Set<string>;
     newCount?: number;
-    backgroundCount?: number;
-    showBackground?: boolean;
+    scope?: RequestScope;
+    scopeCounts?: Record<RequestScope, number>;
 }>();
 
 const emit = defineEmits<{
@@ -40,7 +50,7 @@ const emit = defineEmits<{
     (e: 'menu', id: string, x: number, y: number): void;
     (e: 'read-all'): void;
     (e: 'latest'): void;
-    (e: 'toggle-background'): void;
+    (e: 'scope', scope: RequestScope): void;
 }>();
 
 const filter = ref('');
@@ -159,22 +169,6 @@ const onKey = (e: KeyboardEvent) => {
                 Mark {{ unread.size }} read
             </button>
             <button
-                v-if="backgroundCount"
-                type="button"
-                class="shrink-0 inline-flex items-center gap-1 px-1.5 py-0.5 rounded border text-ld-xs font-medium cursor-pointer transition-colors whitespace-nowrap"
-                :class="
-                    showBackground
-                        ? 'bg-(--lens-selected) text-(--lens-strong) border-(--lens-line-strong)'
-                        : 'border-transparent text-muted hover:text-(--lens-strong) hover:border-line'
-                "
-                :aria-pressed="showBackground"
-                :title="`${showBackground ? 'Hide' : 'Show'} ${backgroundCount} jobs and commands that ran in the background`"
-                data-lens-part="background-toggle"
-                @click="emit('toggle-background')"
-            >
-                Background {{ backgroundCount }}
-            </button>
-            <button
                 type="button"
                 class="shrink-0 inline-flex items-center gap-1 px-1.5 py-0.5 rounded border text-ld-xs font-medium cursor-pointer transition-colors"
                 :class="
@@ -200,6 +194,32 @@ const onKey = (e: KeyboardEvent) => {
                     <path d="M17 7h4v4" />
                 </svg>
                 <span>Peak</span>
+            </button>
+        </div>
+        <div
+            v-if="scope && scopeCounts"
+            class="shrink-0 flex items-center gap-1 h-8 px-3 border-b border-line"
+            role="tablist"
+            aria-label="Request source"
+            data-lens-part="request-scope"
+        >
+            <button
+                v-for="s in SCOPES"
+                :key="s.key"
+                type="button"
+                role="tab"
+                class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded border text-ld-xs font-medium cursor-pointer transition-colors whitespace-nowrap"
+                :class="
+                    scope === s.key
+                        ? 'bg-(--lens-selected) text-(--lens-strong) border-(--lens-line-strong)'
+                        : 'border-transparent text-muted hover:text-(--lens-strong) hover:border-line'
+                "
+                :aria-selected="scope === s.key"
+                :title="s.title"
+                @click="emit('scope', s.key)"
+            >
+                {{ s.label }}
+                <span class="tabular-nums opacity-70">{{ scopeCounts[s.key] }}</span>
             </button>
         </div>
         <div

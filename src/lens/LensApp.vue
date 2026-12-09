@@ -25,7 +25,7 @@ import {
 import type { RequestRecord } from './request-tree';
 import RequestPicker from './RequestPicker.vue';
 import { setSlowQueryMs, slowQueryMs } from './query-stats';
-import RequestList, { methodOf } from './RequestList.vue';
+import RequestList, { methodOf, SCOPES, type RequestScope } from './RequestList.vue';
 import QueriesTab from './tabs/QueriesTab.vue';
 import AuthFlagsTab, { type GateRow } from './tabs/AuthFlagsTab.vue';
 import CacheTab, { type CacheRow } from './tabs/CacheTab.vue';
@@ -327,7 +327,7 @@ const PANEL_WIDTH = 256;
 const clampPanel = (width: number) => Math.max(200, Math.min(width, Math.max(200, window.innerWidth * 0.5)));
 const panelWidth = ref<number>(clampPanel(Number(savedState?.panelWidth) || PANEL_WIDTH));
 const panelOpen = ref<boolean>(savedState?.panelOpen !== false);
-const showBackground = ref<boolean>(savedState?.showBackground === true);
+const requestScope = ref<RequestScope>(SCOPES.find((s) => s.key === savedState?.scope)?.key ?? 'http');
 const wideQuery = window.matchMedia('(min-width: 1100px)');
 const wide = ref(wideQuery.matches);
 const onWide = () => (wide.value = wideQuery.matches);
@@ -474,13 +474,13 @@ const saveState = () => {
                 collapsed: collapsed.value,
                 panelOpen: panelOpen.value,
                 panelWidth: panelWidth.value,
-                showBackground: showBackground.value
+                scope: requestScope.value
             })
         );
     } catch {}
 };
 
-watch([activeTab, drawerHeight, pinned, collapsed, panelOpen, showBackground], () => {
+watch([activeTab, drawerHeight, pinned, collapsed, panelOpen, requestScope], () => {
     saveState();
 });
 
@@ -969,11 +969,18 @@ const DATA_TABS: string[] = ['dumps', 'queries', 'livewire', 'logs', 'jobs', 'ma
 const NAV_KINDS = ['page', 'redirect', 'inertia'];
 // Jobs finish in the queue worker on their own time; only what the browser did moves the selection.
 const backendIds = reactive(new Set<string>());
-const backgroundCount = computed(() => shownRequests.value.filter((r) => backendIds.has(r.id)).length);
+const BACKGROUND_KINDS: RequestRecord['kind'][] = ['job', 'command', 'schedule', 'test'];
+const isBackground = (r: RequestRecord) => backendIds.has(r.id) || BACKGROUND_KINDS.includes(r.kind);
+const scopeCounts = computed(() => {
+    const background = shownRequests.value.filter(isBackground).length;
+    return { http: shownRequests.value.length - background, background, all: shownRequests.value.length };
+});
 const listedRequests = computed(() =>
-    showBackground.value
+    requestScope.value === 'all'
         ? shownRequests.value
-        : shownRequests.value.filter((r) => !backendIds.has(r.id) || r.id === selectedRequestId.value)
+        : shownRequests.value.filter(
+              (r) => r.id === selectedRequestId.value || isBackground(r) === (requestScope.value === 'background')
+          )
 );
 const newestRequestId = () => {
     const list = shownRequests.value.filter((r) => r.kind !== 'job' && !backendIds.has(r.id));
@@ -2587,8 +2594,8 @@ onUnmounted(() => {
                 <RequestList
                     mode="panel"
                     :requests="listedRequests"
-                    :background-count="backgroundCount"
-                    :show-background="showBackground"
+                    :scope="requestScope"
+                    :scope-counts="scopeCounts"
                     :selected-id="selectedRequestId"
                     :counts="tabCounts"
                     :n-plus-one="nPlusOneRequests"
@@ -2598,7 +2605,7 @@ onUnmounted(() => {
                     @menu="openRequestMenu"
                     @read-all="markRead([...unread])"
                     @latest="goLatest"
-                    @toggle-background="showBackground = !showBackground"
+                    @scope="requestScope = $event"
                 />
             </aside>
         </div>
