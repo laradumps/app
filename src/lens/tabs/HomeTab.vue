@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue';
 import type { RequestRecord } from '../request-tree';
 import { type QueryStats, SLOW_REQUEST_MS, slowQueryMs, isErrorLog, isWarningLog } from '../query-stats';
+import { homeMarkdown, ms } from '../home-markdown';
 
 type Tab = 'dumps' | 'queries' | 'livewire' | 'logs' | 'jobs' | 'mail';
 type HomeJob = { name: string; status: string; exception: string };
@@ -36,9 +37,6 @@ const emit = defineEmits<{
 
 const LIST_LIMIT = 3;
 
-const ms = (value: number) =>
-    value >= 1000 ? `${(value / 1000).toFixed(2)}s` : `${value < 10 ? value.toFixed(2) : Math.round(value)}ms`;
-
 const statusClass = (status: number) =>
     status >= 500
         ? 'bg-(--lens-error-soft) text-(--lens-error) ring-(--lens-error-ring)'
@@ -57,7 +55,7 @@ const slowestRequests = computed(() =>
 );
 const totalDuration = computed(() => props.requests.reduce((sum, r) => sum + r.duration_ms, 0));
 
-const issues = computed<Issue[]>(() => {
+const buildIssues = (limit: number) => {
     const list: Issue[] = [];
     const scope = props.requests;
 
@@ -89,7 +87,7 @@ const issues = computed<Issue[]>(() => {
             tab: 'queries'
         });
     }
-    for (const log of errorLogs.value.slice(0, LIST_LIMIT)) {
+    for (const log of errorLogs.value.slice(0, limit)) {
         list.push({
             level: 'error',
             title: log.exception ? log.exception.class : `Log ${log.level}`,
@@ -98,7 +96,7 @@ const issues = computed<Issue[]>(() => {
             tab: 'logs'
         });
     }
-    for (const job of failedJobs.value.slice(0, LIST_LIMIT)) {
+    for (const job of failedJobs.value.slice(0, limit)) {
         list.push({
             level: 'error',
             title: 'Job failed',
@@ -107,7 +105,7 @@ const issues = computed<Issue[]>(() => {
             tab: 'jobs'
         });
     }
-    for (const g of props.stats.nPlusOneGroups.slice(0, LIST_LIMIT)) {
+    for (const g of props.stats.nPlusOneGroups.slice(0, limit)) {
         list.push({
             level: 'warn',
             title: g.suggestion ? `N+1 ×${g.runs} · Try ${g.suggestion}` : `N+1, ran ${g.runs} times`,
@@ -136,7 +134,7 @@ const issues = computed<Issue[]>(() => {
                 tab: null
             });
     }
-    for (const g of props.stats.duplicateGroups.slice(0, LIST_LIMIT)) {
+    for (const g of props.stats.duplicateGroups.slice(0, limit)) {
         list.push({
             level: 'warn',
             title: `Duplicate, ran ${g.runs} times`,
@@ -166,7 +164,8 @@ const issues = computed<Issue[]>(() => {
     }
 
     return list;
-});
+};
+const issues = computed(() => buildIssues(LIST_LIMIT));
 
 const hiddenGroups = computed(
     () =>
@@ -342,6 +341,28 @@ const queryChart = computed(() => {
         slowest: { ms: slice[maxIdx].ms, sql: slice[maxIdx].sql }
     };
 });
+
+const copied = ref<'idle' | 'done' | 'failed'>('idle');
+const copyForAi = async () => {
+    const text = homeMarkdown({
+        requests: props.requests,
+        issues: buildIssues(Infinity),
+        metrics: metrics.value.map((m) => ({
+            label: m.label,
+            value: m.value,
+            detail: [m.detail, m.tab === 'queries' ? queryNotes.value.join(' · ') : ''].filter(Boolean).join(' · ')
+        })),
+        requestChart: requestChart.value,
+        queryChart: queryChart.value
+    });
+    try {
+        await navigator.clipboard.writeText(text);
+        copied.value = 'done';
+    } catch {
+        copied.value = 'failed';
+    }
+    setTimeout(() => (copied.value = 'idle'), 2000);
+};
 </script>
 
 <template>
@@ -353,6 +374,16 @@ const queryChart = computed(() => {
                 >
                 <span class="text-xs font-mono text-muted tabular-nums">{{ ms(totalDuration) }} total</span>
             </div>
+            <button
+                v-if="requests.length"
+                type="button"
+                class="px-2 py-0.5 rounded-md border border-(--lens-line-strong) text-xs font-medium cursor-pointer hover:text-(--lens-strong) hover:bg-(--lens-raised)"
+                data-lens-part="copy-for-ai"
+                title="Copy everything on this page as Markdown to paste into an AI chat"
+                @click="copyForAi"
+            >
+                {{ copied === 'done' ? 'Copied' : copied === 'failed' ? 'Copy failed' : 'Copy for AI' }}
+            </button>
         </section>
 
         <section>
