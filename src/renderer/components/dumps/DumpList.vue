@@ -5,7 +5,6 @@ import { Payload } from '@ui/types/Payload';
 import DumpStream from '@ui/dumps/DumpStream.vue';
 import EmptyHero from '@/components/app/EmptyHero.vue';
 import ListTail from '@/components/app/ListTail.vue';
-import WelcomePage from '@/components/app/WelcomePage.vue';
 import ViewToolbar from '@/components/common/ViewToolbar.vue';
 import { computed, onMounted, onUnmounted, provide, ref } from 'vue';
 import { useMacNative } from '@/composables/useMacNative';
@@ -18,7 +17,6 @@ const props = withDefaults(
     defineProps<{
         dumpsBagFiltered: Payload[];
         groupedDumps: Record<string, Payload[]>;
-        showWelcome?: boolean;
         emptyScreenExclude?: string[];
         containerClass?: string;
         groupStickyClass?: string;
@@ -26,7 +24,6 @@ const props = withDefaults(
         screenName?: string;
     }>(),
     {
-        showWelcome: true,
         emptyScreenExclude: () => []
     }
 );
@@ -36,15 +33,9 @@ const screenStore = useScreenStore();
 const listScreen = computed(() => props.screenName ?? screenStore.screen);
 provide('screenName', listScreen);
 const showEmpty = computed(
-    () =>
-        props.dumpsBagFiltered.length === 0 &&
-        !props.emptyScreenExclude.includes(listScreen.value) &&
-        !(listScreen.value === 'home' && payloadStore.payload.length === 0)
+    () => props.dumpsBagFiltered.length === 0 && !props.emptyScreenExclude.includes(listScreen.value)
 );
-const showWelcomePage = computed(
-    () => props.showWelcome && payloadStore.payload.length === 0 && listScreen.value === 'home'
-);
-const showTail = computed(() => props.dumpsBagFiltered.length > 0 && !showWelcomePage.value);
+const showTail = computed(() => props.dumpsBagFiltered.length > 0);
 const screenDumpCount = computed(() => payloadStore.get(listScreen.value).length);
 
 const macNative = useMacNative();
@@ -102,9 +93,7 @@ onMounted(() => {
 onUnmounted(() => {
     window.removeEventListener('keydown', onKeydown);
 });
-const stickyClass = computed(
-    () => props.groupStickyClass ?? (showWelcomePage.value || nativeSkin.value ? 'sticky top-0' : 'sticky top-10')
-);
+const stickyClass = computed(() => props.groupStickyClass ?? (nativeSkin.value ? 'sticky top-0' : 'sticky top-10'));
 </script>
 
 <template>
@@ -115,7 +104,6 @@ const stickyClass = computed(
         <div id="top"></div>
 
         <ViewToolbar
-            v-if="!showWelcomePage"
             v-show="!nativeSkin"
             class="sticky top-0 z-80 shrink-0 bg-base-200"
             :count="dumpsBagFiltered.length"
@@ -126,7 +114,7 @@ const stickyClass = computed(
 
         <div
             :class="{
-                'w-full': dumpsBagFiltered.length === 0 && listScreen !== 'home',
+                'w-full': dumpsBagFiltered.length === 0,
                 'flex flex-1 flex-col': showEmpty || showTail
             }"
         >
@@ -149,10 +137,5 @@ const stickyClass = computed(
         </div>
 
         <div id="bottom"></div>
-
-        <WelcomePage
-            v-if="showWelcomePage"
-            class="w-full flex-1"
-        />
     </div>
 </template>

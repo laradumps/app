@@ -375,7 +375,7 @@ const getContextPayload = computed(() => {
 });
 
 const shouldDisplayContext = computed(() => {
-    return settingsStore.settings.show_context && hasContext.value;
+    return hasContext.value;
 });
 
 onUnmounted(() => {
@@ -514,7 +514,7 @@ onUnmounted(() => {
                             <span>{{ burstCollapsed ? `+${(burstCount ?? 1) - 1}` : `×${burstCount}` }}</span>
                         </button>
                         <span
-                            v-if="settingsStore.settings.show_variable_type && payload.dump?.variable_type"
+                            v-if="payload.dump?.variable_type"
                             data-ld-part="dump-type"
                             class="ld-mac-meta-type text-ld-2xs uppercase tracking-wide text-base-content/35"
                             >{{ payload.dump.variable_type }}</span
@@ -608,7 +608,7 @@ onUnmounted(() => {
                             }}</span
                         >
                         <span
-                            v-if="settingsStore.settings.show_variable_type && payload.dump?.variable_type"
+                            v-if="payload.dump?.variable_type"
                             data-ld-part="dump-type"
                             class="ld-mac-meta-type text-ld-2xs uppercase tracking-wide text-base-content/45"
                             >{{ payload.dump.variable_type }}</span
@@ -642,13 +642,7 @@ onUnmounted(() => {
                     <!-- Dump: Raw Content HTML -->
                     <div v-else-if="payload.type === 'dump' && payload.dump">
                         <div
-                            v-if="
-                                !isCleanDump &&
-                                (dumpVar ||
-                                    (!nativeSkin &&
-                                        settingsStore.settings.show_variable_type &&
-                                        payload.dump.variable_type !== undefined))
-                            "
+                            v-if="!isCleanDump && (dumpVar || (!nativeSkin && payload.dump.variable_type !== undefined))"
                             class="flex items-center gap-1.5 mb-2"
                         >
                             <span
@@ -658,11 +652,7 @@ onUnmounted(() => {
                                 >{{ dumpVar }}</span
                             >
                             <span
-                                v-if="
-                                    !nativeSkin &&
-                                    settingsStore.settings.show_variable_type &&
-                                    payload.dump.variable_type !== undefined
-                                "
+                                v-if="!nativeSkin && payload.dump.variable_type !== undefined"
                                 class="font-mono text-[0.65rem] bg-base-300/60 text-base-content/55 px-1.5 py-px rounded"
                                 >{{ payload.dump.variable_type }}</span
                             >

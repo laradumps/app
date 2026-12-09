@@ -5,7 +5,6 @@ import {
     Cog6ToothIcon,
     RectangleGroupIcon,
     InboxStackIcon,
-    EyeIcon,
     BellIcon,
     PuzzlePieceIcon,
     KeyIcon,
@@ -22,7 +21,6 @@ import UpdatesSettings from './panels/UpdatesSettings.vue';
 import AppearanceSettings from './panels/AppearanceSettings.vue';
 import ThemesSettings from './panels/ThemesSettings.vue';
 import LimitedDumpsSettings from './panels/LimitedDumpsSettings.vue';
-import ReadingSettings from './panels/ReadingSettings.vue';
 import NotificationSettings from './panels/NotificationSettings.vue';
 import IntegrationSettings from './panels/IntegrationSettings.vue';
 import ShortcutsSettings from './panels/ShortcutsSettings.vue';
@@ -43,10 +41,7 @@ const navGroups = [
         ['notifications', BellIcon],
         ['shortcuts', KeyIcon]
     ],
-    [
-        ['capture', InboxStackIcon],
-        ['reading', EyeIcon]
-    ],
+    [['capture', InboxStackIcon]],
     [
         ['integrations', PuzzlePieceIcon],
         ['mcp', CommandLineIcon]
@@ -76,7 +71,6 @@ const sectionDescriptions: Record<string, string> = {
     notifications: 'Configure desktop alerts and dock badge counters.',
     shortcuts: 'Customize keyboard shortcuts for search, clearing, and navigation.',
     capture: 'Keep memory usage predictable during heavy local debugging sessions.',
-    reading: 'Adjust how individual dumps display types and execution context.',
     integrations: 'Configure your IDE handler and external editor links.',
     mcp: 'Expose dumps and logs to AI coding agents over local MCP.'
 };
@@ -111,7 +105,6 @@ const select = (id: string) => {
             </p>
         </div>
         <LimitedDumpsSettings v-if="settingsPage === 'capture'" />
-        <ReadingSettings v-else-if="settingsPage === 'reading'" />
         <AppearanceSettings v-else-if="settingsPage === 'appearance'" />
         <ThemesSettings v-else-if="settingsPage === 'themes'" />
         <NotificationSettings v-else-if="settingsPage === 'notifications'" />

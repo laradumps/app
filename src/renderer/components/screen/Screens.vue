@@ -268,7 +268,11 @@ const toggleLens = () => {
         values: { enabled: !lensOn.value }
     });
 };
-watch(lensOn, (lens) => window.ipcRenderer.send('menu:state', { lens }), { immediate: true });
+watch(
+    [lensOn, () => Boolean(currentProjectStore.projectInfo?.path)],
+    ([lens, hasProject]) => window.ipcRenderer.send('menu:state', { lens: hasProject ? lens : null }),
+    { immediate: true }
+);
 const runMenuItem = (id: string) => {
     const [kind, action, value] = id.split(':');
     if (kind === 'ssh') {
@@ -282,7 +286,8 @@ const runMenuItem = (id: string) => {
     return false;
 };
 const onMenuBarAction = (_event: unknown, id: string) => {
-    if (typeof id === 'string') runMenuItem(id);
+    if (id === 'lens') toggleLens();
+    else if (typeof id === 'string') runMenuItem(id);
 };
 watch(
     () =>

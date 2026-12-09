@@ -5,7 +5,7 @@ import { mcpRunning } from './mcp-manager';
 import { getSettings } from './settings';
 import { sshTunnel } from './ssh';
 import { xdebugState } from './xdebug';
-import { isUserDump, statusRows, Tone, trayCount } from './tray-status';
+import { isUserDump, statusClickAction, statusRows, StatusRow, Tone, trayCount } from './tray-status';
 
 let tray: Electron.Tray;
 const isMac: boolean = process.platform === 'darwin';
@@ -65,6 +65,13 @@ const reveal = (window: BrowserWindow): void => {
     window.focus();
 };
 
+const onStatusClick = (row: StatusRow, window: BrowserWindow, revealDump: (id: string, screen: string) => void): void => {
+    const action = statusClickAction(row.label, Boolean(lastDump), lens !== undefined);
+    if (action === 'reveal-dump' && lastDump) revealDump(lastDump.id, lastDump.screen);
+    else if (action === 'toggle-lens' && !window.isDestroyed()) window.webContents.send('menu:action', 'lens');
+    else reveal(window);
+};
+
 const buildMenu = (window: BrowserWindow, revealDump: (id: string, screen: string) => void): Menu => {
     const settings = getSettings();
     const server = serverStatus();
@@ -92,7 +99,7 @@ const buildMenu = (window: BrowserWindow, revealDump: (id: string, screen: strin
             (row): MenuItemConstructorOptions => ({
                 label: `${row.label}: ${row.detail}`,
                 icon: dot(row.tone),
-                click: () => (row.label === 'App' && lastDump ? revealDump(lastDump.id, lastDump.screen) : reveal(window))
+                click: () => onStatusClick(row, window, revealDump)
             })
         ),
         { type: 'separator' },
@@ -132,6 +139,7 @@ export const init = async (window: BrowserWindow, revealDump: (id: string, scree
     ipcMain.on('menu:state', (_event, state: { paused?: unknown; lens?: unknown }) => {
         if (typeof state?.paused === 'boolean') paused = state.paused;
         if (typeof state?.lens === 'boolean') lens = state.lens;
+        else if (state?.lens === null) lens = undefined;
     });
 
     const iconPath: string = path.join(app.getAppPath(), 'src/img/icon@2x.png');

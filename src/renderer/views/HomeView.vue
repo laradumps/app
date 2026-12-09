@@ -1,8 +1,9 @@
 <script lang="ts" setup>
-import { computed, onBeforeMount, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, onBeforeMount, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue';
 import { useScreenStore } from '@/store/screen';
 import { useI18nStore } from '@/store/i18n';
 import { useI18n } from 'vue-i18n';
+import AmbientBackdrop from '@/components/app/AmbientBackdrop.vue';
 import Screens from '@/components/screen/Screens.vue';
 import ScreenContent from '@/components/screen/ScreenContent.vue';
 import PauseBanner from '@/components/common/PauseBanner.vue';
@@ -184,6 +185,18 @@ const handleCloseSplit = () => {
         toggleScreen(splitScreenName, true);
     }
 };
+
+const splitEmptyCount = ref(0);
+const splitActive = computed(() => Boolean(splitPanesStore.splitConfig?.active));
+provide('sharedBackdrop', {
+    active: splitActive,
+    mount: () => {
+        splitEmptyCount.value += 1;
+        return () => {
+            splitEmptyCount.value = Math.max(0, splitEmptyCount.value - 1);
+        };
+    }
+});
 </script>
 
 <template>
@@ -227,8 +240,10 @@ const handleCloseSplit = () => {
             >
                 <div
                     v-if="splitPanesStore.splitConfig?.active"
-                    class="absolute inset-0 flex flex-col"
+                    :data-ld-split="splitPanesStore.splitConfig.orientation"
+                    class="absolute inset-0 isolate flex flex-col overflow-hidden"
                 >
+                <AmbientBackdrop v-if="splitEmptyCount > 0" />
                 <SplitPanes
                     :orientation="splitPanesStore.splitConfig.orientation"
                     :initial-split="settingsStore.settings.split_pane_size ?? 50"

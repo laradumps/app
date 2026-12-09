@@ -18,8 +18,8 @@
 }
 .welcome-drift {
     background:
-        radial-gradient(40% 40% at 30% 40%, rgb(253 190 22 / 0.14), transparent 70%),
-        radial-gradient(35% 35% at 72% 62%, color-mix(in oklab, currentColor 5%, transparent), transparent 70%);
+        radial-gradient(40% 40% at 30% 40%, rgb(253 190 22 / 0.04), transparent 70%),
+        radial-gradient(35% 35% at 72% 62%, color-mix(in oklab, currentColor 4%, transparent), transparent 70%);
     animation: welcome-drift 28s ease-in-out infinite alternate;
     will-change: transform;
 }

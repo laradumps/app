@@ -27,13 +27,17 @@ const enabledCount = computed(
 );
 
 const loadEnvironmentState = () => {
-    if (!currentProjectStore.projectInfo?.path) return;
+    if (!currentProjectStore.projectInfo?.path) {
+        lensOn.value = null;
+        envState.value = {};
+        return;
+    }
 
     window.ipcRenderer.send('storage.get-yaml', currentProjectStore.projectInfo.path);
 };
 
 const handleYamlReply = (_: any, data: any) => {
-    lensOn.value = lensEnabled(data);
+    lensOn.value = currentProjectStore.projectInfo?.path ? lensEnabled(data) : null;
     if (!data?.app) return;
 
     const state: Record<string, boolean> = {};

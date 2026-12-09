@@ -156,7 +156,6 @@ const onMenuAction = (_event: unknown, name: string) => {
     else if ((name === 'environments' || name === 'ssh') && !macNative.value) openMenu(name);
     else if (name === 'clear-all') window.dispatchEvent(new Event('ld-clear-all'));
     else if (name === 'always-on-top') window.dispatchEvent(new Event('ld-toggle-always-on-top'));
-    else if (name === 'lens') window.dispatchEvent(new Event('ld-toggle-lens'));
 };
 const onWindowMenuAction = (event: Event) => onMenuAction(null, (event as CustomEvent<string>).detail);
 watch(

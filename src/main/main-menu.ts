@@ -1,8 +1,15 @@
 import { app, BrowserWindow, ipcMain, Menu, shell, type MenuItemConstructorOptions, type NativeImage } from 'electron';
 import { blankIcon, projectIcon } from './project-icon';
 
-const action = (name: string) => (_item: unknown, window?: BrowserWindow) =>
+const action = (name: string) => (_item: unknown, window?: BrowserWindow) => {
+    if (name === 'lens') {
+        for (const win of BrowserWindow.getAllWindows()) {
+            if (!win.isDestroyed()) win.webContents.send('menu:action', name);
+        }
+        return;
+    }
     (window ?? BrowserWindow.getFocusedWindow())?.webContents.send('menu:action', name);
+};
 
 async function getMenuTemplate() {
     const menuTemplate = [
@@ -132,7 +139,7 @@ async function getMenuTemplate() {
                     { label: 'Environments', submenu: dynamicSubmenu(dynamicItems.environments) },
                     { label: 'SSH', submenu: dynamicSubmenu(dynamicItems.ssh) },
                     { id: 'xdebug', label: 'Xdebug', type: 'checkbox', click: action('xdebug') },
-                    { id: 'lens', label: 'Lens', type: 'checkbox', click: action('lens') },
+                    { id: 'lens', label: 'Lens', type: 'checkbox', enabled: false, click: action('lens') },
                     { type: 'separator' },
                     { label: 'Clear All Screens', click: action('clear-all') },
                     { type: 'separator' },
@@ -160,7 +167,7 @@ async function getMenuTemplate() {
     return menuTemplate;
 }
 
-type MenuState = { paused?: boolean; alwaysOnTop?: boolean; hasSaved?: boolean; xdebug?: boolean; lens?: boolean };
+type MenuState = { paused?: boolean; alwaysOnTop?: boolean; hasSaved?: boolean; xdebug?: boolean; lens?: boolean | null };
 const STATE_KEYS: (keyof MenuState)[] = ['paused', 'alwaysOnTop', 'hasSaved', 'xdebug', 'lens'];
 type PopupItem = {
     id?: string;
@@ -223,7 +230,15 @@ const applyState = (menu: Menu, state: MenuState) => {
     if (pin && typeof state.alwaysOnTop === 'boolean') pin.checked = state.alwaysOnTop;
     if (saved && typeof state.hasSaved === 'boolean') saved.enabled = state.hasSaved;
     if (xdebug && typeof state.xdebug === 'boolean') xdebug.checked = state.xdebug;
-    if (lens && typeof state.lens === 'boolean') lens.checked = state.lens;
+    if (lens) {
+        if (typeof state.lens === 'boolean') {
+            lens.enabled = true;
+            lens.checked = state.lens;
+        } else if (state.lens === null) {
+            lens.enabled = false;
+            lens.checked = false;
+        }
+    }
 };
 
 let ipcReady = false;

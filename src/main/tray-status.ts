@@ -1,5 +1,6 @@
 export type Tone = 'ok' | 'warn' | 'bad' | 'off';
 export type StatusRow = { label: string; detail: string; tone: Tone };
+export type StatusClickAction = 'reveal-dump' | 'toggle-lens' | 'reveal';
 export type XdebugMode = 'off' | 'debug' | 'arming' | 'disarming' | 'failed';
 
 const USER_DUMP_TYPES = ['dump', 'dump_group', 'html', 'json', 'json_validate', 'mailable', 'model', 'query', 'table', 'time_track', 'validate'];
@@ -56,6 +57,12 @@ const mcpRow = ({ enabled, running, port }: StatusInput['mcp']): StatusRow => {
     if (!enabled) return { label: 'MCP', detail: 'off', tone: 'off' };
     if (!running) return { label: 'MCP', detail: 'enabled but not running', tone: 'bad' };
     return { label: 'MCP', detail: `on · port ${port}`, tone: 'ok' };
+};
+
+export const statusClickAction = (label: string, hasLastDump: boolean, hasLens: boolean): StatusClickAction => {
+    if (label === 'App' && hasLastDump) return 'reveal-dump';
+    if (label === 'Lens' && hasLens) return 'toggle-lens';
+    return 'reveal';
 };
 
 export function statusRows(s: StatusInput, now: number): StatusRow[] {

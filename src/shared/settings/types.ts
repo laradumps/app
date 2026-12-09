@@ -36,7 +36,6 @@ export interface Settings {
     window_y?: number;
     show_pause_button: boolean;
     show_ssh_button: boolean;
-    show_variable_type: boolean;
     limit_dumps: number;
     mcp_enabled: boolean;
     mcp_port: number;
@@ -52,7 +51,6 @@ export interface Settings {
     /** Last time the account was confirmed Pro; Pro themes survive 2 days offline from here. */
     pro_themes_verified_at?: number | null;
     show_badge_count: boolean;
-    show_context: boolean;
     use_theme_layout: boolean;
     split_pane_screen?: string | null;
     split_pane_orientation?: 'vertical' | 'horizontal';

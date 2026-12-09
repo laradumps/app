@@ -1,5 +1,16 @@
 <script setup lang="ts">
-import { computed, nextTick, onActivated, onDeactivated, onMounted, onUnmounted, ref, watch } from 'vue';
+import {
+    computed,
+    inject,
+    nextTick,
+    onActivated,
+    onDeactivated,
+    onMounted,
+    onUnmounted,
+    ref,
+    watch,
+    type ComputedRef
+} from 'vue';
 import { useI18n } from 'vue-i18n';
 import AmbientBackdrop from '@/components/app/AmbientBackdrop.vue';
 import { emptyHeroTopOffset } from '@/utils/emptyHeroOffset';
@@ -9,6 +20,23 @@ import logo from '../../../img/icon.png';
 
 const props = defineProps<{ screen: string }>();
 
+type SharedBackdrop = {
+    active: ComputedRef<boolean>;
+    mount: () => () => void;
+};
+
+const sharedBackdrop = inject<SharedBackdrop | null>('sharedBackdrop', null);
+let releaseBackdrop: (() => void) | null = null;
+
+const acquireBackdrop = () => {
+    if (!releaseBackdrop && sharedBackdrop?.active.value) releaseBackdrop = sharedBackdrop.mount();
+};
+
+const dropBackdrop = () => {
+    releaseBackdrop?.();
+    releaseBackdrop = null;
+};
+
 const { t } = useI18n();
 const nativeSkin = useNativeSkin();
 
@@ -16,11 +44,31 @@ const heroRef = ref<HTMLElement | null>(null);
 const innerRef = ref<HTMLElement | null>(null);
 const topOffset = ref(160);
 
+type CodeToken = { text: string; kind: 'string' | 'paren' | 'plain' };
+
+const tokenize = (source: string): CodeToken[] =>
+    exampleTokens(source).flatMap((token) =>
+        token.string
+            ? [{ text: token.text, kind: 'string' as const }]
+            : token.text
+                  .split(/([()])/)
+                  .filter((part) => part !== '')
+                  .map((part) => ({
+                      text: part,
+                      kind: part === '(' || part === ')' ? ('paren' as const) : ('plain' as const)
+                  }))
+    );
+
 const example = computed(() => emptyExample(props.screen));
-const tokens = computed(() => exampleTokens(example.value.slice(0, -1)));
-const lastToken = computed(() => exampleTokens(example.value).at(-1));
-const STRING_CLASS = 'text-[color-mix(in_oklab,var(--color-success)_70%,var(--color-base-content))]';
-const tokenClass = (isString: boolean) => (isString ? STRING_CLASS : 'text-base-content/85');
+const tokens = computed(() => tokenize(example.value.slice(0, -1)));
+const lastToken = computed(() => tokenize(example.value).at(-1));
+const STRING_CLASS = 'text-[color-mix(in_oklab,var(--color-success)_55%,var(--color-base-content))]/65';
+const TOKEN_CLASSES: Record<CodeToken['kind'], string> = {
+    string: STRING_CLASS,
+    paren: 'text-[#fdbe16]/70',
+    plain: 'text-base-content/50'
+};
+const tokenClass = (kind: CodeToken['kind'] = 'plain') => TOKEN_CLASSES[kind];
 const title = computed(() => (nativeSkin.value ? emptyMacTitle(props.screen) : t('empty')));
 
 let observer: ResizeObserver | null = null;
@@ -28,11 +76,14 @@ let observer: ResizeObserver | null = null;
 const updateOffset = () => {
     const hero = heroRef.value;
     if (!hero) return;
-    const stage = hero.closest<HTMLElement>('[data-ld-part="screen-stage"]');
+    const splitStage = hero.closest<HTMLElement>('[data-ld-split="vertical"]');
+    const stage = splitStage ?? hero.closest<HTMLElement>('[data-ld-part="screen-stage"]');
     const stageRect = (stage ?? hero).getBoundingClientRect();
     const heroRect = hero.getBoundingClientRect();
     if (stageRect.height <= 0) return;
-    const headerHeight = stage ? Math.max(0, Math.round(heroRect.top - stageRect.top + stage.scrollTop)) : 0;
+    const headerHeight = stage
+        ? Math.max(0, Math.round(heroRect.top - stageRect.top + (splitStage ? 0 : stage.scrollTop)))
+        : 0;
     const next = emptyHeroTopOffset(stageRect.height, headerHeight);
     topOffset.value = next;
     if (innerRef.value) {
@@ -50,22 +101,37 @@ const connectObserver = () => {
     if (typeof ResizeObserver === 'undefined' || !heroRef.value) return;
     observer = new ResizeObserver(updateOffset);
     observer.observe(heroRef.value);
-    const stage = heroRef.value.closest<HTMLElement>('[data-ld-part="screen-stage"]');
+    const stage =
+        heroRef.value.closest<HTMLElement>('[data-ld-split="vertical"]') ??
+        heroRef.value.closest<HTMLElement>('[data-ld-part="screen-stage"]');
     if (stage && stage !== heroRef.value) observer.observe(stage);
 };
 
 onMounted(() => {
+    acquireBackdrop();
     updateOffset();
     connectObserver();
 });
 
 onActivated(() => {
+    acquireBackdrop();
     updateOffset();
     connectObserver();
 });
 
-onDeactivated(disconnectObserver);
-onUnmounted(disconnectObserver);
+onDeactivated(() => {
+    dropBackdrop();
+    disconnectObserver();
+});
+onUnmounted(() => {
+    dropBackdrop();
+    disconnectObserver();
+});
+
+watch(
+    () => sharedBackdrop?.active.value ?? false,
+    (active) => (active ? acquireBackdrop() : dropBackdrop())
+);
 
 watch(
     () => props.screen,
@@ -79,25 +145,29 @@ watch(
         data-ld-part="empty-hero"
         class="relative isolate flex size-full min-h-[18rem] items-start justify-center overflow-hidden"
     >
-        <AmbientBackdrop />
+        <AmbientBackdrop v-if="!sharedBackdrop?.active.value" />
         <div
             ref="innerRef"
             class="w-full max-w-xl px-6 pb-8"
             :style="{ paddingTop: `${topOffset}px` }"
         >
-            <div class="flex items-center gap-3 select-none">
-                <div class="relative size-8 shrink-0">
-                    <div
-                        aria-hidden="true"
-                        class="ld-logo-glow absolute -inset-4 rounded-full bg-[#fdbe16]/20 blur-xl"
-                    ></div>
-                    <img
-                        :src="logo"
-                        alt=""
-                        class="relative size-8 drop-shadow-lg"
-                    />
-                </div>
-                <div class="text-ld-xs font-semibold uppercase tracking-[0.25em] text-base-content/45">LaraDumps</div>
+            <div class="flex h-8 items-center gap-3 select-none">
+                <template v-if="screen === 'home'">
+                    <div class="relative size-8 shrink-0">
+                        <div
+                            aria-hidden="true"
+                            class="ld-logo-glow absolute -inset-4 rounded-full bg-[#fdbe16]/10 blur-xl"
+                        ></div>
+                        <img
+                            :src="logo"
+                            alt=""
+                            class="relative size-8 opacity-70 saturate-75"
+                        />
+                    </div>
+                    <div class="text-ld-xs font-semibold uppercase tracking-[0.25em] text-base-content/50">
+                        LaraDumps
+                    </div>
+                </template>
             </div>
 
             <div
@@ -108,26 +178,30 @@ watch(
                     ><span
                         v-for="(token, index) in tokens"
                         :key="index"
-                        :class="tokenClass(token.string)"
+                        :class="tokenClass(token.kind)"
                         >{{ token.text }}</span
                     ><span class="whitespace-nowrap"
-                        ><span :class="tokenClass(lastToken?.string ?? false)">{{ example.slice(-1) }}</span
+                        ><span :class="tokenClass(lastToken?.kind)">{{ example.slice(-1) }}</span
                         ><span
+                            v-if="screen === 'home'"
                             aria-hidden="true"
                             class="ld-empty-caret"
                         ></span></span
                 ></code>
             </div>
 
-            <h1 class="mt-6 text-base font-semibold text-base-content select-none">{{ title }}</h1>
-            <p class="mt-1 text-sm text-base-content/55 select-none">{{ t('empty_message') }}</p>
+            <h1 class="mt-6 text-base font-semibold text-base-content/65 select-none">{{ title }}</h1>
+            <p class="mt-1 text-sm text-base-content/40 select-none">{{ t('empty_message') }}</p>
         </div>
     </div>
 </template>
 
 <style scoped>
+[data-ld-part='empty-hero'] {
+    container-type: inline-size;
+}
 .ld-empty-big {
-    font-size: clamp(1.125rem, 2.6vw, 1.75rem);
+    font-size: clamp(0.7rem, 2.85cqi, 1.25rem);
     font-weight: 500;
     line-height: 1.2;
     letter-spacing: -0.03em;

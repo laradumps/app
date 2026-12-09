@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ago, isUserDump, passesHibernation, statusRows, trayCount, type StatusInput } from './tray-status.ts';
+import { ago, isUserDump, passesHibernation, statusClickAction, statusRows, trayCount, type StatusInput } from './tray-status.ts';
 
 const base: StatusInput = {
     listening: true,
@@ -59,6 +59,14 @@ test('tray status: hibernation keeps ds() dumps and their updates, drops observe
     assert.equal(passesHibernation('jobs'), false);
     assert.equal(isUserDump('label'), false);
     assert.equal(row({ hibernating: true, lastDumpAt: 88_000 }, 'App')?.detail, 'hibernating, ds() only · last dump 12s ago');
+});
+
+test('tray status: click action reveals last dump, toggles lens when project is open, or reveals window', () => {
+    assert.equal(statusClickAction('App', true, true), 'reveal-dump');
+    assert.equal(statusClickAction('App', false, true), 'reveal');
+    assert.equal(statusClickAction('Lens', false, true), 'toggle-lens');
+    assert.equal(statusClickAction('Lens', true, false), 'reveal');
+    assert.equal(statusClickAction('MCP', true, true), 'reveal');
 });
 
 test('tray status: counter title', () => {

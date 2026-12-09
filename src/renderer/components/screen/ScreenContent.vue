@@ -13,24 +13,18 @@ import { usePayloadStore } from '@ui/stores/payload';
 import { isKnownScreen } from '@ui/screens';
 import { computed, provide, toRef } from 'vue';
 
-const props = withDefaults(
-    defineProps<{
-        screenName: string;
-        mode?: 'normal' | 'screen-window' | 'split-pane';
-        yamlConfig?: Record<string, any>;
-        hideHeader?: boolean;
-        extraClass?: string;
-        openScreenWindow?: (screen?: string) => void;
-        dumpsBagFiltered?: Payload[];
-        groupedDumps?: Record<string, Payload[]>;
-        emptyScreenExclude?: string[];
-        screenWindowItems?: any[];
-        showWelcome?: boolean;
-    }>(),
-    {
-        showWelcome: true
-    }
-);
+const props = defineProps<{
+    screenName: string;
+    mode?: 'normal' | 'screen-window' | 'split-pane';
+    yamlConfig?: Record<string, any>;
+    hideHeader?: boolean;
+    extraClass?: string;
+    openScreenWindow?: (screen?: string) => void;
+    dumpsBagFiltered?: Payload[];
+    groupedDumps?: Record<string, Payload[]>;
+    emptyScreenExclude?: string[];
+    screenWindowItems?: any[];
+}>();
 
 const payloadStore = usePayloadStore();
 
@@ -98,7 +92,6 @@ const isGenericDumpScreen = computed(
             :dumps-bag-filtered="dumpsBagFiltered"
             :grouped-dumps="groupedDumps"
             :empty-screen-exclude="emptyScreenExclude"
-            :show-welcome="showWelcome"
         />
     </KeepAlive>
 
