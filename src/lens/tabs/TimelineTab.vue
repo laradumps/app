@@ -13,6 +13,9 @@ const props = defineProps<{
     lensMs?: number;
     page?: boolean;
     notRecorded?: number;
+    overflow?: Partial<Record<string, number>>;
+    overflowShapes?: { sql: string; count: number; ms: number }[];
+    overflowQueryMs?: number;
 }>();
 const emit = defineEmits<{ (e: 'goto', tab: string): void }>();
 
@@ -60,6 +63,7 @@ const browserRows = computed(() => {
 });
 
 const browserScale = computed(() => browserRows.value.reduce((m, r) => Math.max(m, r.val), 1));
+const hasPageMetrics = computed(() => Boolean(props.page && (serverTiming.value.length || browserRows.value.length)));
 
 onMounted(() => {
     try {
@@ -152,7 +156,8 @@ onUnmounted(() => {
 
         <div
             v-if="spans?.length || phases.length"
-            class="flex min-h-64 sm:min-h-80 flex-1 flex-col"
+            class="flex flex-1 flex-col"
+            :class="hasPageMetrics ? 'min-h-56' : 'min-h-0'"
         >
             <SpanWaterfall
                 class="min-h-0 flex-1"
@@ -160,11 +165,14 @@ onUnmounted(() => {
                 :phases="phases"
                 :total="total"
                 :not-recorded="notRecorded ?? 0"
+                :overflow="overflow"
+                :overflow-shapes="overflowShapes"
+                :overflow-query-ms="overflowQueryMs ?? 0"
                 @goto="emit('goto', $event)"
             />
         </div>
 
-        <template v-if="serverTiming.length">
+        <template v-if="page && serverTiming.length">
             <div class="px-3 sm:px-3.5 pt-3 pb-1.5 text-xs font-medium text-muted">Server-Timing header</div>
             <div
                 v-for="(row, i) in serverTiming"

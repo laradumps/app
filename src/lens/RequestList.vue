@@ -225,7 +225,7 @@ const onKey = (e: KeyboardEvent) => {
         <div
             ref="list"
             class="flex-1 min-h-0 overflow-auto outline-none"
-            :class="mode === 'popover' ? 'max-h-100' : ''"
+            :class="mode === 'popover' ? 'max-h-[calc(8*(2.5rem+1px))] sm:max-h-[calc(8*(2rem+1px))]' : ''"
             role="listbox"
             aria-label="Requests"
             :tabindex="mode === 'panel' ? 0 : undefined"

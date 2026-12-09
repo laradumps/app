@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onUnmounted, ref, watch } from 'vue';
 import type { RequestRecord } from './request-tree';
-import RequestList, { methodColor, methodOf, pathOf } from './RequestList.vue';
+import RequestList, { methodColor, methodOf, pathOf, type RequestScope } from './RequestList.vue';
 
 const props = defineProps<{
     requests: RequestRecord[];
@@ -14,6 +14,8 @@ const props = defineProps<{
     upward: boolean;
     unread?: Set<string>;
     newCount?: number;
+    scope?: RequestScope;
+    scopeCounts?: Record<RequestScope, number>;
 }>();
 
 const emit = defineEmits<{
@@ -22,6 +24,7 @@ const emit = defineEmits<{
     (e: 'menu', id: string, x: number, y: number): void;
     (e: 'read-all'): void;
     (e: 'latest'): void;
+    (e: 'scope', scope: RequestScope): void;
 }>();
 
 const open = ref(false);
@@ -139,6 +142,8 @@ onUnmounted(() => window.removeEventListener('pointerdown', onOutside, true));
                 :n-plus-one="nPlusOne"
                 :unread="unread"
                 :new-count="newCount"
+                :scope="scope"
+                :scope-counts="scopeCounts"
                 @select="pick"
                 @latest="
                     emit('latest');
@@ -146,6 +151,7 @@ onUnmounted(() => window.removeEventListener('pointerdown', onOutside, true));
                 "
                 @menu="(id, x, y) => emit('menu', id, x, y)"
                 @read-all="emit('read-all')"
+                @scope="emit('scope', $event)"
                 @close="close(true)"
             />
         </div>

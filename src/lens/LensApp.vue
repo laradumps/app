@@ -1802,7 +1802,9 @@ onUnmounted(() => {
             >
                 <RequestPicker
                     ref="picker"
-                    :requests="shownRequests"
+                    :requests="listedRequests"
+                    :scope="requestScope"
+                    :scope-counts="scopeCounts"
                     :selected-id="selectedRequestId"
                     :counts="tabCounts"
                     :n-plus-one="nPlusOneRequests"
@@ -1823,6 +1825,7 @@ onUnmounted(() => {
                     @read-all="markRead([...unread])"
                     @latest="goLatest"
                     @toggle-panel="panelOpen = !panelOpen"
+                    @scope="requestScope = $event"
                 />
                 <span
                     v-if="durationLabel"
@@ -2263,6 +2266,9 @@ onUnmounted(() => {
                         :lens-ms="selectedRecord?.lens_ms"
                         :page="selectedRecord?.kind === 'page'"
                         :not-recorded="selectedRecord?.summary?.overflow?.queries ?? 0"
+                        :overflow="selectedRecord?.summary?.overflow"
+                        :overflow-shapes="selectedRecord?.summary?.overflow_shapes"
+                        :overflow-query-ms="selectedRecord?.summary?.overflow_query_ms ?? 0"
                         @goto="gotoTab"
                     />
 

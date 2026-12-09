@@ -1,17 +1,30 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
-import { filterSpans, SPAN_KIND_LABEL, SPAN_KINDS, type Phase, type Span, type SpanKind } from '../spans';
+import { filterSpans, shortSql, SPAN_KIND_LABEL, SPAN_KINDS, type Phase, type Span, type SpanKind } from '../spans';
 import SpanDetail from './SpanDetail.vue';
 
 type Row = { key: string; span?: Span; group?: Span[] };
 type Place = { left: number; top?: number; bottom?: number; maxHeight: number };
+type OverflowShape = { sql: string; count: number; ms: number };
 
 const props = withDefaults(
-    defineProps<{ spans: Span[]; total: number; phases?: Phase[]; viewHeight?: number; notRecorded?: number }>(),
+    defineProps<{
+        spans: Span[];
+        total: number;
+        phases?: Phase[];
+        viewHeight?: number;
+        notRecorded?: number;
+        overflow?: Partial<Record<string, number>>;
+        overflowShapes?: OverflowShape[];
+        overflowQueryMs?: number;
+    }>(),
     {
         viewHeight: 320,
         notRecorded: 0,
-        phases: () => []
+        phases: () => [],
+        overflow: () => ({}),
+        overflowShapes: () => [],
+        overflowQueryMs: 0
     }
 );
 const emit = defineEmits<{ (e: 'goto', tab: string): void }>();
@@ -30,7 +43,9 @@ const scroller = ref<HTMLElement | null>(null);
 const viewH = ref(props.viewHeight);
 let sizer: ResizeObserver | null = null;
 onMounted(() => {
-    if (!scroller.value || typeof ResizeObserver === 'undefined') return;
+    if (!scroller.value) return;
+    viewH.value = scroller.value.clientHeight || props.viewHeight;
+    if (typeof ResizeObserver === 'undefined') return;
     sizer = new ResizeObserver(() => (viewH.value = scroller.value?.clientHeight || props.viewHeight));
     sizer.observe(scroller.value);
 });
@@ -105,6 +120,14 @@ const selected = computed(() =>
 
 const ticks = computed(() => [0, 0.25, 0.5, 0.75, 1].map((f) => ({ f, ms: end.value * f })));
 const phaseBars = computed(() => props.phases.filter((p) => p.label && p.ms > 0));
+const overflowQueries = computed(() => props.overflow?.queries ?? props.notRecorded ?? 0);
+const extraOverflow = computed(() =>
+    Object.entries(props.overflow ?? {})
+        .filter(([kind, count]) => kind !== 'queries' && (count ?? 0) > 0)
+        .map(([kind, count]) => `+${count} ${kind}`)
+);
+const hasOverflow = computed(() => overflowQueries.value > 0 || extraOverflow.value.length > 0);
+const overflowOpen = ref(false);
 
 const ms = (value: number) =>
     value >= 1000
@@ -152,8 +175,13 @@ const reveal = async (id: number) => {
     const el = scroller.value;
     if (!el || index < 0) return;
     const top = index * ROW;
-    if (top < el.scrollTop) el.scrollTop = top;
-    else if (top + ROW > el.scrollTop + viewH.value) el.scrollTop = top + ROW - viewH.value;
+    if (top < el.scrollTop) {
+        el.scrollTop = top;
+        scrollTop.value = el.scrollTop;
+    } else if (top + ROW > el.scrollTop + viewH.value) {
+        el.scrollTop = top + ROW - viewH.value;
+        scrollTop.value = el.scrollTop;
+    }
     await nextTick();
 };
 
@@ -197,8 +225,15 @@ watch([kinds, query], () => {
 });
 watch(
     () => props.spans,
-    () => {
-        expanded.value = new Set();
+    (next, prev) => {
+        const same =
+            prev &&
+            next.length === prev.length &&
+            next.every((s, i) => s.id === prev[i].id && s.t === prev[i].t && s.label === prev[i].label);
+        if (!same) {
+            expanded.value = new Set();
+            overflowOpen.value = false;
+        }
         if (selectedId.value !== null && !selected.value) select(null);
     }
 );
@@ -207,7 +242,7 @@ watch(
 <template>
     <div
         ref="root"
-        class="relative flex h-full min-h-64 sm:min-h-80 flex-col"
+        class="relative flex h-full min-h-0 flex-col"
         data-lens-part="span-waterfall"
         tabindex="0"
         @keydown="onKey"
@@ -362,11 +397,67 @@ watch(
             </div>
         </div>
         <div
-            v-if="notRecorded > 0"
-            class="shrink-0 border-t border-(--lens-divider) px-3 sm:px-3.5 py-1.5 text-xs text-faint"
+            v-if="hasOverflow"
+            class="shrink-0 border-t border-(--lens-divider) bg-(--lens-inset)/60 text-xs text-muted"
             data-lens-part="span-overflow"
         >
-            +{{ notRecorded }} more {{ notRecorded === 1 ? 'query' : 'queries' }} not recorded (cap reached)
+            <button
+                v-if="overflowShapes.length"
+                type="button"
+                class="flex w-full items-center justify-between gap-2 px-3 sm:px-3.5 py-1.5 text-left hover:bg-(--lens-raised) cursor-pointer"
+                :aria-expanded="overflowOpen"
+                @click="overflowOpen = !overflowOpen"
+            >
+                <span>
+                    <template v-if="overflowQueries > 0">
+                        +{{ overflowQueries }} more {{ overflowQueries === 1 ? 'query' : 'queries' }} not recorded<template
+                            v-if="overflowQueryMs > 0"
+                        >
+                            · {{ ms(overflowQueryMs) }}</template
+                        >
+                    </template>
+                    <template v-if="extraOverflow.length">
+                        <template v-if="overflowQueries > 0"> · </template>{{ extraOverflow.join(' · ') }} not recorded
+                    </template>
+                </span>
+                <span class="shrink-0 font-mono text-ld-2xs text-faint">
+                    {{
+                        overflowOpen
+                            ? 'Hide shapes'
+                            : `${overflowShapes.length} ${overflowShapes.length === 1 ? 'shape' : 'shapes'}`
+                    }}
+                </span>
+            </button>
+            <div
+                v-else
+                class="px-3 sm:px-3.5 py-1.5 text-faint"
+            >
+                <template v-if="overflowQueries > 0">
+                    +{{ overflowQueries }} more {{ overflowQueries === 1 ? 'query' : 'queries' }} not recorded<template
+                        v-if="overflowQueryMs > 0"
+                    >
+                        · {{ ms(overflowQueryMs) }}</template
+                    >
+                </template>
+                <template v-if="extraOverflow.length">
+                    <template v-if="overflowQueries > 0"> · </template>{{ extraOverflow.join(' · ') }} not recorded
+                </template>
+            </div>
+            <div
+                v-if="overflowOpen && overflowShapes.length"
+                class="max-h-36 overflow-auto border-t border-(--lens-divider) divide-y divide-(--lens-divider)"
+            >
+                <div
+                    v-for="(shape, i) in overflowShapes"
+                    :key="i"
+                    class="flex items-center gap-2 px-3 sm:px-3.5 py-1 font-mono text-ld-xs"
+                    :title="shape.sql"
+                >
+                    <span class="shrink-0 text-(--lens-warn)">{{ shape.count }}×</span>
+                    <span class="min-w-0 flex-1 truncate text-(--lens-strong)">{{ shortSql(shape.sql) }}</span>
+                    <span class="shrink-0 tabular-nums text-muted">{{ ms(shape.ms) }}</span>
+                </div>
+            </div>
         </div>
 
         <div
