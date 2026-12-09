@@ -5,7 +5,7 @@
 
 type Yaml = Record<string, any>;
 
-export const YAML_VERSION = 3;
+export const YAML_VERSION = 4;
 
 export const APP_OBSERVER_DEFAULTS: Yaml = {
     dump: false,
@@ -13,7 +13,7 @@ export const APP_OBSERVER_DEFAULTS: Yaml = {
     jobs: false,
     mail: false,
     queries: false,
-    brain: false,
+    brain: true,
     http: false,
     logs: { enabled: true },
     profiler: { enabled: false }
@@ -89,6 +89,7 @@ export const section = (doc: Yaml, path: string): Yaml =>
 
 export function migrateYaml(doc: Yaml): Yaml {
     if (!needsMigration(doc)) return doc;
+    const wasBelowV4 = isLegacyYaml(doc) || isOutdatedYaml(doc);
     const out: Yaml = structuredClone(doc);
 
     if (isLegacyYaml(doc)) {
@@ -144,6 +145,11 @@ export function migrateYaml(doc: Yaml): Yaml {
     }
 
     delete out.observers;
+
+    if (wasBelowV4) {
+        section(out, 'app.observers').brain = true;
+        section(out, 'lens.observers').livewire = true;
+    }
 
     const first = ['version', 'app', 'project', 'ui'].filter((key) => key === 'version' || key in out);
     return Object.assign(Object.fromEntries(first.map((key) => [key, undefined])), out, { version: YAML_VERSION });

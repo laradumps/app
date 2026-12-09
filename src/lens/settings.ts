@@ -64,6 +64,21 @@ export const LENS_OBSERVERS = [
 export type LensObserverKey = (typeof LENS_OBSERVERS)[number]['key'];
 export type LensObserversState = Partial<Record<LensObserverKey, boolean>>;
 
+export interface LensPluginState {
+    id: string;
+    label: string;
+    description: string;
+    official: boolean;
+    package: string | null;
+    detects: string[];
+    installed: boolean;
+    enabled: boolean;
+    active: boolean;
+    compatible: boolean;
+    config_key: string;
+    notice: string | null;
+}
+
 export type HiddenTabWithData = { id: HideableTab; label: string; count: number };
 
 export function hiddenTabsWithCounts(

@@ -21,7 +21,7 @@ import {
     type Crash
 } from './crash-report';
 import { autoUpdater } from 'electron-updater';
-import { selectProjectDirectory } from './project-setup';
+import { applyLensPlugins, listLensPlugins, selectProjectDirectory } from './project-setup';
 import { windowsChrome, windowsMaterial } from './window/chrome';
 import { windowsTaskbar } from './window/windows-taskbar';
 import { appIconPath, applyAppIcon } from './window/app-icon';
@@ -845,4 +845,12 @@ ipcMain.on('choose-file', async (event) => {
 
 ipcMain.on('main:project-setup', async (event, args) => {
     await selectProjectDirectory(mainWindow, event, args);
+});
+
+ipcMain.handle('main:lens-plugins-list', async (_event, projectPath: string) => {
+    return listLensPlugins(projectPath);
+});
+
+ipcMain.handle('main:lens-plugins-install', async (_event, payload: { projectPath: string; plugins: string[] }) => {
+    return applyLensPlugins(payload?.projectPath ?? '', Array.isArray(payload?.plugins) ? payload.plugins : []);
 });

@@ -16,6 +16,12 @@ const installFinished = ref(false);
 const installFailed = ref(false);
 const projectSetupLogs = ref('');
 const setupLogsTextarea = ref<HTMLTextAreaElement | null>(null);
+const installedProjectPath = ref('');
+const lensPlugins = ref<
+    Array<{ id: string; label: string; description: string; installed: boolean; enabled: boolean }>
+>([]);
+const selectedPlugins = ref<string[]>([]);
+const savingPlugins = ref(false);
 
 let errorDismissTimer: number | null = null;
 
@@ -62,6 +68,10 @@ const resetInstallState = () => {
     installFailed.value = false;
     projectSetupLogs.value = '';
     installErrorMessage.value = '';
+    installedProjectPath.value = '';
+    lensPlugins.value = [];
+    selectedPlugins.value = [];
+    savingPlugins.value = false;
 };
 
 const closeModal = () => {
@@ -69,9 +79,26 @@ const closeModal = () => {
     modal_navbar_listening.close();
 };
 
-const finishInstallation = () => {
+const finishInstallation = async () => {
+    if (installFinished.value && installedProjectPath.value && lensPlugins.value.length > 0 && !savingPlugins.value) {
+        savingPlugins.value = true;
+        try {
+            await window.ipcRenderer.invoke('main:lens-plugins-install', {
+                projectPath: installedProjectPath.value,
+                plugins: selectedPlugins.value
+            });
+        } catch {}
+    }
     resetInstallState();
     modal_navbar_listening.close();
+};
+
+const togglePluginSelection = (id: string) => {
+    if (selectedPlugins.value.includes(id)) {
+        selectedPlugins.value = selectedPlugins.value.filter((item) => item !== id);
+        return;
+    }
+    selectedPlugins.value = [...selectedPlugins.value, id];
 };
 
 const retry = () => {
@@ -110,6 +137,25 @@ onMounted(() => {
         if (payload.step === 'finish' && payload.done) {
             await sleep(500);
             installFinished.value = true;
+            installedProjectPath.value = typeof payload.path === 'string' ? payload.path : '';
+            if (installedProjectPath.value) {
+                try {
+                    const list = (await window.ipcRenderer.invoke(
+                        'main:lens-plugins-list',
+                        installedProjectPath.value
+                    )) as Array<{
+                        id: string;
+                        label: string;
+                        description: string;
+                        installed: boolean;
+                        enabled: boolean;
+                    }>;
+                    if (Array.isArray(list)) {
+                        lensPlugins.value = list;
+                        selectedPlugins.value = list.filter((item) => item.enabled).map((item) => item.id);
+                    }
+                } catch {}
+            }
             const { default: JSConfetti } = await import('js-confetti');
             await new JSConfetti().addConfetti();
             emit('projectAdded');
@@ -157,7 +203,13 @@ onUnmounted(() => {
                             <div class="text-center space-y-2 mb-4 w-full px-4">
                                 <h2
                                     class="text-lg font-semibold"
-                                    :class="installFailed ? 'text-error' : installFinished ? 'text-success' : 'text-base-content/70'"
+                                    :class="
+                                        installFailed
+                                            ? 'text-error'
+                                            : installFinished
+                                              ? 'text-success'
+                                              : 'text-base-content/70'
+                                    "
                                 >
                                     {{ statusText }}
                                 </h2>
@@ -192,10 +244,35 @@ onUnmounted(() => {
                                         <button
                                             class="btn btn-sm"
                                             :class="{ 'btn-primary': installFinished, 'btn-ghost': installFailed }"
+                                            :disabled="savingPlugins"
                                             @click="finishInstallation"
                                         >
                                             {{ installFinished ? t('finish') : t('settings.close') }}
                                         </button>
+                                    </div>
+                                    <div
+                                        v-if="installFinished && lensPlugins.length > 0"
+                                        class="w-full max-w-md rounded-lg bg-base-100/80 border border-base-content/10 p-3 text-left flex flex-col gap-2"
+                                    >
+                                        <span class="text-xs font-medium text-base-content/75">Lens Plugins</span>
+                                        <label
+                                            v-for="plugin in lensPlugins"
+                                            :key="plugin.id"
+                                            class="flex items-center justify-between gap-3 text-xs cursor-pointer"
+                                        >
+                                            <span class="min-w-0">
+                                                <span class="font-medium text-base-content">{{ plugin.label }}</span>
+                                                <span class="block text-[11px] text-base-content/55 truncate">{{
+                                                    plugin.description
+                                                }}</span>
+                                            </span>
+                                            <input
+                                                type="checkbox"
+                                                class="toggle toggle-xs toggle-warning"
+                                                :checked="selectedPlugins.includes(plugin.id)"
+                                                @change="togglePluginSelection(plugin.id)"
+                                            />
+                                        </label>
                                     </div>
                                 </div>
                             </div>

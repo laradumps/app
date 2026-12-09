@@ -59,6 +59,7 @@ import {
     type HideableTab,
     type LensObserverKey,
     type LensObserversState,
+    type LensPluginState,
     type ThemeMode
 } from './settings';
 import { queryStatsOf } from './query-stats';
@@ -194,7 +195,12 @@ const savedState = readStoredState();
 
 const settings = ref(readSettings());
 watch(settings, writeSettings);
-const livewireOn = ref(false);
+const plugins = ref<LensPluginState[]>([]);
+const legacyLivewireOn = ref(false);
+const livewireOn = computed(() => {
+    const plugin = plugins.value.find((entry) => entry.id === 'livewire');
+    return plugin ? plugin.active : legacyLivewireOn.value;
+});
 type ConfigDiff = { missing: string[]; removed: string[]; legacy: boolean };
 const configDiff = ref<ConfigDiff | null>(null);
 const configFixing = ref(false);
@@ -230,12 +236,14 @@ const observers = ref<LensObserversState>({});
 const observerBusy = ref<string | null>(null);
 const observerNotice = ref<string | null>(null);
 const observerError = ref<string | null>(null);
-const toggleYamlObserver = async (key: LensObserverKey) => {
+const toggleYamlObserver = async (key: string) => {
     if (observerBusy.value) return;
     observerBusy.value = key;
     observerNotice.value = null;
     observerError.value = null;
-    const nextEnabled = !observers.value[key];
+    const plugin = plugins.value.find((entry) => entry.id === key);
+    const current = plugin ? plugin.enabled : Boolean(observers.value[key as LensObserverKey]);
+    const nextEnabled = !current;
     try {
         const response = await fetch(api.url('/observers'), {
             method: 'POST',
@@ -246,7 +254,8 @@ const toggleYamlObserver = async (key: LensObserverKey) => {
         const res = await response.json().catch(() => null);
         if (response.ok && res?.ok && res.observers && typeof res.observers === 'object') {
             observers.value = res.observers as LensObserversState;
-            if (typeof res.livewire === 'boolean') livewireOn.value = res.livewire;
+            if (Array.isArray(res.plugins)) plugins.value = res.plugins as LensPluginState[];
+            if (typeof res.livewire === 'boolean') legacyLivewireOn.value = res.livewire;
             observerNotice.value =
                 key === 'livewire' && nextEnabled
                     ? 'Saved to laradumps.yaml — reload the page to activate Livewire tracking.'
@@ -1345,10 +1354,13 @@ const fetchRecords = async (sinceId: string | null = null): Promise<boolean> => 
             const newRequests: RequestRecord[] = data.requests;
             if (data.project && typeof data.project === 'object') project.value = data.project;
             if (typeof data.laravel === 'string') laravel.value = data.laravel;
-            if (typeof data.livewire === 'boolean') {
-                livewireOn.value = data.livewire;
-                if (!data.livewire && activeTab.value === 'livewire') activeTab.value = 'home';
+            if (Array.isArray(data.plugins)) {
+                plugins.value = data.plugins as LensPluginState[];
             }
+            if (typeof data.livewire === 'boolean') {
+                legacyLivewireOn.value = data.livewire;
+            }
+            if (!livewireOn.value && activeTab.value === 'livewire') activeTab.value = 'home';
             if (data.observers && typeof data.observers === 'object') {
                 observers.value = data.observers as LensObserversState;
             }
@@ -2282,6 +2294,7 @@ onUnmounted(() => {
                         @toggle-tab="toggleHiddenTab"
                         @toggle-observer="toggleYamlObserver"
                         :pinned="pinned"
+                        :plugins="plugins"
                         :observers="observers"
                         :observer-busy="observerBusy"
                         :observer-notice="observerNotice"

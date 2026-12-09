@@ -1,21 +1,22 @@
 <script setup lang="ts">
+import { computed } from 'vue';
 import {
     HIDEABLE_TAB_LABELS,
     HIDEABLE_TABS,
     LENS_OBSERVERS,
     THEME_MODES,
     type HideableTab,
-    type LensObserverKey,
     type LensObserversState,
-    type LensSettings,
+    type LensPluginState,
     type ThemeMode
 } from '../settings';
 
-defineProps<{
+const props = defineProps<{
     settings: LensSettings;
     themeMode: ThemeMode;
     resolvedTheme: 'light' | 'dark';
     pinned: boolean;
+    plugins?: LensPluginState[];
     observers?: LensObserversState;
     observerBusy?: string | null;
     observerNotice?: string | null;
@@ -23,13 +24,19 @@ defineProps<{
 }>();
 const emit = defineEmits<{
     (e: 'toggle-tab', tab: HideableTab): void;
-    (e: 'toggle-observer', observer: LensObserverKey): void;
+    (e: 'toggle-observer', observer: string): void;
     (e: 'theme', mode: ThemeMode): void;
     (e: 'pin-tab', tab: string | null): void;
     (e: 'pin'): void;
     (e: 'tab-alert'): void;
     (e: 'tab-icons'): void;
 }>();
+
+const shownObservers = computed(() =>
+    props.plugins?.length
+        ? LENS_OBSERVERS.filter((obs) => !props.plugins?.some((p) => p.id === obs.key))
+        : LENS_OBSERVERS
+);
 
 const THEME_LABELS: Record<ThemeMode, string> = {
     system: 'Auto',
@@ -284,58 +291,122 @@ const PINNABLE_TABS: string[] = ['timeline', ...HIDEABLE_TABS];
                 </section>
             </div>
 
-            <section class="min-w-0 @2xl:col-span-2 @5xl:col-span-1">
-                <div class="flex items-baseline justify-between gap-2 mb-2">
-                    <h3 class="text-xs font-medium text-muted">Observers</h3>
-                    <code class="text-ld-xs font-mono text-faint">laradumps.yaml</code>
-                </div>
-                <p
-                    v-if="observerError"
-                    class="mb-2 px-2.5 py-1.5 rounded-md border border-(--lens-error-ring) bg-(--lens-error-soft) text-xs text-(--lens-error)"
-                >
-                    {{ observerError }}
-                </p>
-                <p
-                    v-else-if="observerNotice"
-                    class="mb-2 px-2.5 py-1.5 rounded-md border border-(--lens-accent-ring) bg-(--lens-accent-soft) text-xs text-(--lens-strong)"
-                >
-                    {{ observerNotice }}
-                </p>
-                <div
-                    class="rounded-lg border border-line bg-(--lens-inset) divide-y divide-(--lens-divider) overflow-hidden"
-                >
-                    <label
-                        v-for="obs in LENS_OBSERVERS"
-                        :key="obs.key"
-                        class="flex items-center justify-between gap-3 px-3 py-2 cursor-pointer select-none hover:bg-(--lens-raised)/50"
-                        :class="observerBusy === obs.key ? 'opacity-60 pointer-events-none' : ''"
+            <section class="min-w-0 @2xl:col-span-2 @5xl:col-span-1 space-y-5">
+                <div v-if="plugins?.length">
+                    <div class="flex items-baseline justify-between gap-2 mb-2">
+                        <h3 class="text-xs font-medium text-muted">Plugins</h3>
+                        <code class="text-ld-xs font-mono text-faint">php artisan lens:install</code>
+                    </div>
+                    <div
+                        class="rounded-lg border border-line bg-(--lens-inset) divide-y divide-(--lens-divider) overflow-hidden"
                     >
-                        <span class="min-w-0">
-                            <span
-                                class="block text-xs font-medium leading-tight"
-                                :class="observers?.[obs.key] ? 'text-(--lens-strong)' : 'text-muted'"
-                                >{{ obs.label }}</span
-                            >
-                            <span class="block text-ld-xs text-faint mt-0.5 leading-snug">{{ obs.description }}</span>
-                        </span>
-                        <input
-                            type="checkbox"
-                            class="sr-only"
-                            :checked="Boolean(observers?.[obs.key])"
-                            :disabled="observerBusy === obs.key"
-                            @change="emit('toggle-observer', obs.key)"
-                        />
-                        <span
-                            aria-hidden="true"
-                            class="relative inline-flex h-4.5 w-8 shrink-0 items-center rounded-full transition-colors p-0.5"
-                            :class="observers?.[obs.key] ? 'bg-(--lens-accent)' : 'bg-(--lens-line-strong)'"
+                        <label
+                            v-for="plugin in plugins"
+                            :key="plugin.id"
+                            class="flex items-center justify-between gap-3 px-3 py-2 select-none"
+                            :class="[
+                                plugin.compatible ? 'cursor-pointer hover:bg-(--lens-raised)/50' : 'opacity-65',
+                                observerBusy === plugin.id ? 'opacity-60 pointer-events-none' : ''
+                            ]"
                         >
+                            <span class="min-w-0">
+                                <span class="flex items-center gap-1.5">
+                                    <span
+                                        class="text-xs font-medium leading-tight"
+                                        :class="plugin.enabled ? 'text-(--lens-strong)' : 'text-muted'"
+                                        >{{ plugin.label }}</span
+                                    >
+                                    <span
+                                        v-if="!plugin.compatible && plugin.notice"
+                                        class="rounded px-1 py-0.5 font-mono text-[10px] leading-none bg-(--lens-error-soft) text-(--lens-error)"
+                                        >{{ plugin.notice }}</span
+                                    >
+                                    <span
+                                        v-else-if="!plugin.installed"
+                                        class="rounded px-1 py-0.5 font-mono text-[10px] leading-none bg-(--lens-raised) text-faint"
+                                        >not installed</span
+                                    >
+                                </span>
+                                <span class="block text-ld-xs text-faint mt-0.5 leading-snug">{{
+                                    plugin.description
+                                }}</span>
+                            </span>
+                            <input
+                                type="checkbox"
+                                class="sr-only"
+                                :checked="plugin.enabled"
+                                :disabled="!plugin.compatible || observerBusy === plugin.id"
+                                @change="emit('toggle-observer', plugin.id)"
+                            />
                             <span
-                                class="inline-block size-3.5 rounded-full bg-white shadow-xs transition-transform"
-                                :class="observers?.[obs.key] ? 'translate-x-3.5' : 'translate-x-0'"
-                            ></span>
-                        </span>
-                    </label>
+                                aria-hidden="true"
+                                class="relative inline-flex h-4.5 w-8 shrink-0 items-center rounded-full transition-colors p-0.5"
+                                :class="plugin.enabled ? 'bg-(--lens-accent)' : 'bg-(--lens-line-strong)'"
+                            >
+                                <span
+                                    class="inline-block size-3.5 rounded-full bg-white shadow-xs transition-transform"
+                                    :class="plugin.enabled ? 'translate-x-3.5' : 'translate-x-0'"
+                                ></span>
+                            </span>
+                        </label>
+                    </div>
+                </div>
+
+                <div>
+                    <div class="flex items-baseline justify-between gap-2 mb-2">
+                        <h3 class="text-xs font-medium text-muted">Observers</h3>
+                        <code class="text-ld-xs font-mono text-faint">laradumps.yaml</code>
+                    </div>
+                    <p
+                        v-if="observerError"
+                        class="mb-2 px-2.5 py-1.5 rounded-md border border-(--lens-error-ring) bg-(--lens-error-soft) text-xs text-(--lens-error)"
+                    >
+                        {{ observerError }}
+                    </p>
+                    <p
+                        v-else-if="observerNotice"
+                        class="mb-2 px-2.5 py-1.5 rounded-md border border-(--lens-accent-ring) bg-(--lens-accent-soft) text-xs text-(--lens-strong)"
+                    >
+                        {{ observerNotice }}
+                    </p>
+                    <div
+                        class="rounded-lg border border-line bg-(--lens-inset) divide-y divide-(--lens-divider) overflow-hidden"
+                    >
+                        <label
+                            v-for="obs in shownObservers"
+                            :key="obs.key"
+                            class="flex items-center justify-between gap-3 px-3 py-2 cursor-pointer select-none hover:bg-(--lens-raised)/50"
+                            :class="observerBusy === obs.key ? 'opacity-60 pointer-events-none' : ''"
+                        >
+                            <span class="min-w-0">
+                                <span
+                                    class="block text-xs font-medium leading-tight"
+                                    :class="observers?.[obs.key] ? 'text-(--lens-strong)' : 'text-muted'"
+                                    >{{ obs.label }}</span
+                                >
+                                <span class="block text-ld-xs text-faint mt-0.5 leading-snug">{{
+                                    obs.description
+                                }}</span>
+                            </span>
+                            <input
+                                type="checkbox"
+                                class="sr-only"
+                                :checked="Boolean(observers?.[obs.key])"
+                                :disabled="observerBusy === obs.key"
+                                @change="emit('toggle-observer', obs.key)"
+                            />
+                            <span
+                                aria-hidden="true"
+                                class="relative inline-flex h-4.5 w-8 shrink-0 items-center rounded-full transition-colors p-0.5"
+                                :class="observers?.[obs.key] ? 'bg-(--lens-accent)' : 'bg-(--lens-line-strong)'"
+                            >
+                                <span
+                                    class="inline-block size-3.5 rounded-full bg-white shadow-xs transition-transform"
+                                    :class="observers?.[obs.key] ? 'translate-x-3.5' : 'translate-x-0'"
+                                ></span>
+                            </span>
+                        </label>
+                    </div>
                 </div>
             </section>
         </div>

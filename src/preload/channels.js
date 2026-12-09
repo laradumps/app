@@ -84,7 +84,9 @@ export const INVOKE = [
     'menu:popup',
     'storage.validate-project',
     'storage.yaml-backups-count',
-    'storage.restore-yaml-backups'
+    'storage.restore-yaml-backups',
+    'main:lens-plugins-list',
+    'main:lens-plugins-install'
 ];
 
 export const RECEIVE = [

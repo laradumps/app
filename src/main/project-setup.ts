@@ -383,4 +383,47 @@ const selectProjectDirectory = async (
     }
 };
 
-export { selectProjectDirectory, composerAutoInstall };
+const runArtisan = async (projectPath: string, args: string): Promise<string> => {
+    const artisanPath = path.join(projectPath, 'artisan');
+    if (!fs.existsSync(artisanPath)) {
+        throw new Error('artisan not found');
+    }
+
+    if (await isDdevRunning(projectPath)) {
+        return runCommand(`ddev artisan ${args}`, projectPath);
+    }
+
+    const sailPath = path.join(projectPath, 'vendor', 'bin', isWindows ? 'sail.bat' : 'sail');
+    if (fs.existsSync(sailPath)) {
+        return runCommand(`${sailPath} artisan ${args}`, projectPath);
+    }
+
+    return runCommand(`php artisan ${args}`, projectPath);
+};
+
+const listLensPlugins = async (projectPath: string): Promise<unknown[]> => {
+    if (!projectPath || !fs.existsSync(projectPath)) return [];
+
+    try {
+        const output = await runArtisan(projectPath, 'lens:install --list --json --no-interaction');
+        const parsed = JSON.parse(output);
+        return Array.isArray(parsed?.plugins) ? parsed.plugins : [];
+    } catch {
+        return [];
+    }
+};
+
+const applyLensPlugins = async (projectPath: string, plugins: string[]): Promise<boolean> => {
+    if (!projectPath || !fs.existsSync(projectPath)) return false;
+
+    const clean = plugins.map((id) => String(id).trim().toLowerCase()).filter((id) => /^[a-z0-9_-]+$/.test(id));
+
+    try {
+        await runArtisan(projectPath, `lens:install --plugins=${clean.join(',')} --no-interaction`);
+        return true;
+    } catch {
+        return false;
+    }
+};
+
+export { selectProjectDirectory, composerAutoInstall, listLensPlugins, applyLensPlugins };
