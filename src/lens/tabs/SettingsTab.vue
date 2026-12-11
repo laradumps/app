@@ -7,6 +7,8 @@ import {
     THEME_MODES,
     type HideableTab,
     type LensObserversState,
+    type LensStoreState,
+    STORE_LIMITS_MB,
     type LensPluginState,
     type ThemeMode
 } from '../settings';
@@ -21,6 +23,8 @@ const props = defineProps<{
     observerBusy?: string | null;
     observerNotice?: string | null;
     observerError?: string | null;
+    store?: LensStoreState | null;
+    storeError?: string | null;
 }>();
 const emit = defineEmits<{
     (e: 'toggle-tab', tab: HideableTab): void;
@@ -30,7 +34,10 @@ const emit = defineEmits<{
     (e: 'pin'): void;
     (e: 'tab-alert'): void;
     (e: 'tab-icons'): void;
+    (e: 'pill-summary'): void;
+    (e: 'query-colors'): void;
     (e: 'glass', level: number): void;
+    (e: 'store-limit', limitMb: number): void;
 }>();
 
 const shownObservers = computed(() =>
@@ -56,6 +63,13 @@ const THEME_SWATCHES: Record<ThemeMode, string> = {
     warm: 'linear-gradient(135deg, #f8f7f4 65%, #c2410c 65%)',
     sixteen: 'linear-gradient(135deg, #04001c 65%, #bc3480 65%)'
 };
+
+const megabytes = (bytes: number) => (bytes / 1048576).toFixed(1);
+const storeLimits = computed(() =>
+    props.store && !STORE_LIMITS_MB.includes(props.store.limit_mb)
+        ? [...STORE_LIMITS_MB, props.store.limit_mb].sort((a, b) => a - b)
+        : STORE_LIMITS_MB
+);
 
 const TAB_LABELS: Record<string, string> = { timeline: 'Timeline', ...HIDEABLE_TAB_LABELS };
 const PINNABLE_TABS: string[] = ['timeline', ...HIDEABLE_TABS];
@@ -96,9 +110,7 @@ const PINNABLE_TABS: string[] = ['timeline', ...HIDEABLE_TABS];
                             <span class="font-medium text-xs truncate">{{ THEME_LABELS[mode] }}</span>
                         </label>
                     </div>
-                    <label
-                        class="mt-2 flex items-center gap-3 px-3 py-2.5 rounded-lg border border-line bg-(--lens-inset)"
-                    >
+                    <label class="mt-2 flex items-center gap-3 px-3 py-2.5 rounded-md bg-(--lens-inset)">
                         <span class="min-w-0 flex-1">
                             <span class="block text-xs font-medium text-(--lens-strong)">Glass</span>
                             <span class="block text-ld-xs text-muted mt-0.5">See the page through the panel</span>
@@ -121,9 +133,7 @@ const PINNABLE_TABS: string[] = ['timeline', ...HIDEABLE_TABS];
 
                 <section class="min-w-0">
                     <h3 class="text-xs font-medium text-muted mb-2">Panel</h3>
-                    <div
-                        class="rounded-lg border border-line bg-(--lens-inset) divide-y divide-(--lens-divider) overflow-hidden"
-                    >
+                    <div class="rounded-md bg-(--lens-inset) divide-y divide-(--lens-divider) overflow-hidden">
                         <label
                             class="relative flex items-center justify-between gap-3 px-3 py-2.5 cursor-pointer select-none hover:bg-(--lens-raised)/50"
                         >
@@ -205,6 +215,62 @@ const PINNABLE_TABS: string[] = ['timeline', ...HIDEABLE_TABS];
                             </span>
                         </label>
 
+                        <label
+                            class="relative flex items-center justify-between gap-3 px-3 py-2.5 cursor-pointer select-none hover:bg-(--lens-raised)/50"
+                        >
+                            <span class="min-w-0">
+                                <span class="block text-xs font-medium text-(--lens-strong)"
+                                    >Show request summary on the button</span
+                                >
+                                <span class="block text-ld-xs text-muted mt-0.5"
+                                    >Query count and issues next to the closed Lens button</span
+                                >
+                            </span>
+                            <input
+                                type="checkbox"
+                                class="sr-only"
+                                :checked="settings.pillSummary"
+                                @change="emit('pill-summary')"
+                            />
+                            <span
+                                aria-hidden="true"
+                                class="relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors p-0.5"
+                                :class="settings.pillSummary ? 'bg-(--lens-accent)' : 'bg-(--lens-line-strong)'"
+                            >
+                                <span
+                                    class="inline-block size-4 rounded-full bg-white shadow-xs transition-transform"
+                                    :class="settings.pillSummary ? 'translate-x-4' : 'translate-x-0'"
+                                ></span>
+                            </span>
+                        </label>
+
+                        <label
+                            class="relative flex items-center justify-between gap-3 px-3 py-2.5 cursor-pointer select-none hover:bg-(--lens-raised)/50"
+                        >
+                            <span class="min-w-0">
+                                <span class="block text-xs font-medium text-(--lens-strong)">Query colors</span>
+                                <span class="block text-ld-xs text-muted mt-0.5"
+                                    >Highlight SQL keywords, strings and numbers</span
+                                >
+                            </span>
+                            <input
+                                type="checkbox"
+                                class="sr-only"
+                                :checked="settings.queryColors"
+                                @change="emit('query-colors')"
+                            />
+                            <span
+                                aria-hidden="true"
+                                class="relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors p-0.5"
+                                :class="settings.queryColors ? 'bg-(--lens-accent)' : 'bg-(--lens-line-strong)'"
+                            >
+                                <span
+                                    class="inline-block size-4 rounded-full bg-white shadow-xs transition-transform"
+                                    :class="settings.queryColors ? 'translate-x-4' : 'translate-x-0'"
+                                ></span>
+                            </span>
+                        </label>
+
                         <div class="flex items-center justify-between gap-3 px-3 py-2.5">
                             <label
                                 for="lens-default-tab"
@@ -238,11 +304,56 @@ const PINNABLE_TABS: string[] = ['timeline', ...HIDEABLE_TABS];
                     </div>
                 </section>
 
+                <section
+                    v-if="store"
+                    class="min-w-0"
+                >
+                    <h3 class="text-xs font-medium text-muted mb-2">Storage</h3>
+                    <div class="rounded-md bg-(--lens-inset) divide-y divide-(--lens-divider)">
+                        <div class="flex items-center justify-between gap-3 px-3 py-2.5">
+                            <label
+                                for="lens-store-limit"
+                                class="min-w-0"
+                            >
+                                <span class="block text-xs font-medium text-(--lens-strong)">Request store</span>
+                                <span class="block text-ld-xs text-muted mt-0.5 tabular-nums">
+                                    {{ megabytes(store.used_bytes) }} of {{ store.limit_mb }} MB used, oldest pages go
+                                    first
+                                </span>
+                            </label>
+                            <select
+                                id="lens-store-limit"
+                                class="h-7 px-2 rounded-md border border-(--lens-line-strong) bg-base-100 text-xs text-(--lens-strong) outline-none focus:border-(--lens-accent)"
+                                :value="store.limit_mb"
+                                @change="emit('store-limit', Number(($event.target as HTMLSelectElement).value))"
+                            >
+                                <option
+                                    v-for="limit in storeLimits"
+                                    :key="limit"
+                                    :value="limit"
+                                >
+                                    {{ limit }} MB
+                                </option>
+                            </select>
+                        </div>
+                        <div class="flex items-center justify-between gap-3 px-3 py-2 text-xs">
+                            <span class="text-muted">History</span>
+                            <span class="text-(--lens-strong) tabular-nums"
+                                >{{ megabytes(store.history_bytes) }} MB</span
+                            >
+                        </div>
+                    </div>
+                    <p
+                        v-if="storeError"
+                        class="mt-2 text-ld-xs text-(--lens-error)"
+                    >
+                        {{ storeError }}
+                    </p>
+                </section>
+
                 <section class="min-w-0">
                     <h3 class="text-xs font-medium text-muted mb-2">Shortcuts</h3>
-                    <div
-                        class="rounded-lg border border-line bg-(--lens-inset) divide-y divide-(--lens-divider) text-xs"
-                    >
+                    <div class="rounded-md bg-(--lens-inset) divide-y divide-(--lens-divider) text-xs">
                         <div class="flex items-center justify-between gap-2 px-3 py-2">
                             <span class="text-muted">Toggle drawer</span>
                             <kbd
@@ -271,9 +382,7 @@ const PINNABLE_TABS: string[] = ['timeline', ...HIDEABLE_TABS];
             <div class="space-y-5 min-w-0">
                 <section class="min-w-0">
                     <h3 class="text-xs font-medium text-muted mb-2">Visible tabs</h3>
-                    <div
-                        class="rounded-lg border border-line bg-(--lens-inset) divide-y divide-(--lens-divider) overflow-hidden"
-                    >
+                    <div class="rounded-md bg-(--lens-inset) divide-y divide-(--lens-divider) overflow-hidden">
                         <label
                             v-for="tab in HIDEABLE_TABS"
                             :key="tab"
@@ -319,9 +428,7 @@ const PINNABLE_TABS: string[] = ['timeline', ...HIDEABLE_TABS];
                         <h3 class="text-xs font-medium text-muted">Plugins</h3>
                         <code class="text-ld-xs font-mono text-faint">php artisan lens:install</code>
                     </div>
-                    <div
-                        class="rounded-lg border border-line bg-(--lens-inset) divide-y divide-(--lens-divider) overflow-hidden"
-                    >
+                    <div class="rounded-md bg-(--lens-inset) divide-y divide-(--lens-divider) overflow-hidden">
                         <label
                             v-for="plugin in plugins"
                             :key="plugin.id"
@@ -391,9 +498,7 @@ const PINNABLE_TABS: string[] = ['timeline', ...HIDEABLE_TABS];
                     >
                         {{ observerNotice }}
                     </p>
-                    <div
-                        class="rounded-lg border border-line bg-(--lens-inset) divide-y divide-(--lens-divider) overflow-hidden"
-                    >
+                    <div class="rounded-md bg-(--lens-inset) divide-y divide-(--lens-divider) overflow-hidden">
                         <label
                             v-for="obs in shownObservers"
                             :key="obs.key"

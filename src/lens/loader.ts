@@ -40,6 +40,7 @@ declare global {
             open(boot: LensBoot): void;
             close?(): void;
             update(boot: LensBoot): void;
+            rerender?(): void;
             isMounted?: boolean;
             isOpen?: boolean;
             onRequest?(fn: (id: string) => void): () => void;
@@ -211,6 +212,11 @@ declare global {
         .lens-muted { color: var(--muted); }
         .lens-dot { position: absolute; top: 5px; right: 5px; width: 6px; height: 6px; border-radius: 999px; background: var(--warn); box-shadow: 0 0 0 1.5px var(--bg); pointer-events: none; }
         .lens-dot-err { background: var(--err); }
+        .lens-pill-btn.lens-pill-summary { gap: 8px; padding: 0 12px 0 6px; font-variant-numeric: tabular-nums; }
+        .lens-pill-summary .lens-brand { width: 24px; height: 24px; }
+        .lens-issue { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); }
+        .lens-issue::before { content: ''; width: 6px; height: 6px; border-radius: 999px; background: var(--warn); }
+        .lens-issue-err::before { background: var(--err); }
         .lens-pill-btn.lens-breaking {
             pointer-events: none;
             opacity: 0;
@@ -347,6 +353,14 @@ declare global {
         }
     }
 
+    const pillSummary = () => {
+        try {
+            return JSON.parse(localStorage.getItem('laradumps.lens.settings') || '{}').pillSummary === true;
+        } catch {
+            return false;
+        }
+    };
+
     function renderPill(currBoot: LensBoot) {
         const s = totalOf(currBoot.summary);
 
@@ -388,10 +402,20 @@ declare global {
             .filter(Boolean)
             .join(', ');
 
+        const issueCount = (s.failed ?? 0) + (s.n_plus_one ?? 0) + s.duplicates;
+        const summary = pillSummary()
+            ? (s.dumps > 0 ? `<span>${s.dumps} ${s.dumps === 1 ? 'dump' : 'dumps'}</span>` : '') +
+              (s.off?.includes('queries')
+                  ? ''
+                  : `<span${s.dumps > 0 ? ' class="lens-muted"' : ''}>${s.queries} ${s.queries === 1 ? 'query' : 'queries'}</span>`) +
+              (issueCount > 0
+                  ? `<span class="lens-issue${(s.failed ?? 0) > 0 ? ' lens-issue-err' : ''}" aria-hidden="true">${issueCount}</span>`
+                  : '')
+            : '';
         pillContainer.innerHTML = `
-            <button type="button" class="lens-pill-btn lens-pill-icon" aria-label="${sentence}" title="${sentence}${issues ? ` (${issues})` : ''} · Double-click to hide">
+            <button type="button" class="lens-pill-btn ${summary ? 'lens-pill-summary' : 'lens-pill-icon'}" aria-label="${sentence}" title="${sentence}${issues ? ` (${issues})` : ''} · Double-click to hide">
                 <span class="lens-brand">${LENS_SVG}</span>
-                ${dot}
+                ${summary || dot}
             </button>
         `;
 
@@ -485,6 +509,7 @@ declare global {
     // Register initial global controller interface
     window.__laradumpsLens = {
         open: openLens,
+        rerender: () => renderPill(currentBoot),
         documentRequest: boot.request,
         update: (newBoot: LensBoot) => {
             if (newBoot.page !== currentBoot.page) {

@@ -26,7 +26,7 @@ export const SCOPES: { key: RequestScope; label: string; title: string }[] = [
 ];
 export const methodOf = (r: RequestRecord) => (r.kind === 'job' ? 'JOB' : r.method);
 export const pathOf = (r: RequestRecord) => (r.kind === 'job' ? r.path.split('\\').pop() || r.path : r.path);
-export const methodColor = (method: string) => (method === 'GET' ? 'text-(--lens-get)' : 'text-(--lens-post)');
+export const methodColor = (method: string) => (method === 'GET' ? 'text-muted' : 'text-(--lens-strong)');
 </script>
 
 <script setup lang="ts">
@@ -163,7 +163,7 @@ const onKey = (e: KeyboardEvent) => {
             <button
                 v-if="unread?.size"
                 type="button"
-                class="shrink-0 px-1.5 py-0.5 rounded text-ld-xs font-medium text-(--lens-accent-text) hover:bg-(--lens-raised) cursor-pointer whitespace-nowrap"
+                class="shrink-0 px-1.5 py-0.5 rounded text-ld-xs font-medium text-muted hover:text-(--lens-strong) hover:bg-(--lens-raised) cursor-pointer whitespace-nowrap"
                 @click="emit('read-all')"
             >
                 Mark {{ unread.size }} read
@@ -173,7 +173,7 @@ const onKey = (e: KeyboardEvent) => {
                 class="shrink-0 inline-flex items-center gap-1 px-1.5 py-0.5 rounded border text-ld-xs font-medium cursor-pointer transition-colors"
                 :class="
                     sortBy === 'peak'
-                        ? 'bg-(--lens-selected) text-(--lens-strong) border-(--lens-line-strong)'
+                        ? 'bg-(--lens-accent-soft) text-(--lens-accent-text) border-transparent'
                         : 'border-transparent text-muted hover:text-(--lens-strong) hover:border-line'
                 "
                 :aria-pressed="sortBy === 'peak'"
@@ -211,7 +211,7 @@ const onKey = (e: KeyboardEvent) => {
                 class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded border text-ld-xs font-medium cursor-pointer transition-colors whitespace-nowrap"
                 :class="
                     scope === s.key
-                        ? 'bg-(--lens-selected) text-(--lens-strong) border-(--lens-line-strong)'
+                        ? 'bg-(--lens-accent-soft) text-(--lens-accent-text) border-transparent'
                         : 'border-transparent text-muted hover:text-(--lens-strong) hover:border-line'
                 "
                 :aria-selected="scope === s.key"
@@ -255,7 +255,7 @@ const onKey = (e: KeyboardEvent) => {
                 class="flex items-center gap-2 w-full px-3 sm:px-3.5 py-2.5 sm:py-2 min-h-10 sm:min-h-0 border-b border-(--lens-divider) text-left font-mono text-xs cursor-pointer transition-colors"
                 :class="
                     highlighted(i, r.id)
-                        ? 'bg-(--lens-row-current) text-(--lens-row-current-text) shadow-[inset_2px_0_0_var(--lens-accent)]'
+                        ? 'bg-(--lens-selected) text-(--lens-strong) shadow-[inset_2px_0_0_var(--lens-accent)]'
                         : 'hover:bg-(--lens-inset)'
                 "
                 :aria-selected="r.id === selectedId"
@@ -278,18 +278,20 @@ const onKey = (e: KeyboardEvent) => {
                 >
                 <span
                     v-if="!isRedirect && KINDS[r.kind]"
-                    class="shrink-0 text-ld-xs text-(--lens-kind)"
+                    class="shrink-0 text-ld-xs text-faint"
                     data-lens-part="kind"
                     >{{ KINDS[r.kind] }}</span
                 >
                 <span
                     class="flex-1 min-w-0 truncate"
                     :class="[
-                        r.status >= 400
+                        r.status >= 500
                             ? 'text-error'
-                            : unread?.has(r.id) || r.id === selectedId
-                              ? 'text-(--lens-strong)'
-                              : 'text-muted',
+                            : r.status >= 400
+                              ? 'text-(--lens-warn)'
+                              : unread?.has(r.id) || r.id === selectedId
+                                ? 'text-(--lens-strong)'
+                                : 'text-muted',
                         unread?.has(r.id) ? 'font-semibold' : ''
                     ]"
                     >{{ pathOf(r) }}</span
@@ -300,10 +302,10 @@ const onKey = (e: KeyboardEvent) => {
                     aria-label="N+1"
                 ></span>
                 <span
-                    class="shrink-0 text-ld-xs tabular-nums"
+                    class="shrink-0 w-6 text-right text-ld-xs tabular-nums"
                     data-lens-part="request-status"
-                    :class="r.status >= 400 ? 'text-error' : isRedirect ? 'text-(--lens-warn)' : 'text-muted'"
-                    >{{ r.kind === 'job' ? '' : r.status || '' }}</span
+                    :class="r.status >= 500 ? 'text-error' : r.status >= 400 ? 'text-(--lens-warn)' : 'text-muted'"
+                    >{{ r.kind === 'job' || (r.status >= 200 && r.status < 300) ? '' : r.status || '' }}</span
                 >
                 <span class="shrink-0 w-12 sm:w-13 text-right text-ld-xs text-muted tabular-nums">{{
                     formatDuration(r.duration_ms)

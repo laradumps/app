@@ -20,7 +20,7 @@ defineProps<{ rows: ArtisanRow[] }>();
     <div class="h-full overflow-auto p-3 sm:p-4 text-ld-md">
         <div
             v-if="rows.length"
-            class="rounded-lg border border-line bg-(--lens-inset) divide-y divide-(--lens-divider) overflow-hidden"
+            class="rounded-md bg-(--lens-inset) divide-y divide-(--lens-divider) overflow-hidden"
         >
             <details
                 v-for="r in rows"
@@ -31,10 +31,9 @@ defineProps<{ rows: ArtisanRow[] }>();
                 <summary
                     class="flex flex-wrap sm:flex-nowrap items-center gap-2 px-3 py-2 cursor-pointer list-none hover:bg-(--lens-raised)"
                 >
-                    <span
-                        class="shrink-0 px-1.5 py-px rounded-md ring-1 ring-inset ring-line font-mono text-ld-2xs font-medium text-muted"
-                        >{{ r.kind }}</span
-                    >
+                    <span class="shrink-0 px-1.5 py-px rounded-md font-mono text-ld-2xs font-medium text-muted">{{
+                        r.kind
+                    }}</span>
                     <span
                         class="font-mono font-medium text-(--lens-strong) truncate flex-1 min-w-0"
                         :title="r.command"
@@ -47,11 +46,11 @@ defineProps<{ rows: ArtisanRow[] }>();
                     >
                     <span
                         v-if="r.exitCode !== null"
-                        class="ml-auto shrink-0 px-1.5 py-px rounded-md ring-1 ring-inset font-mono text-ld-2xs font-medium"
+                        class="ml-auto shrink-0 px-1.5 py-px rounded-md font-mono text-ld-2xs font-medium"
                         :class="
                             r.exitCode === 0
-                                ? 'bg-(--lens-post-soft) text-(--lens-post) ring-(--lens-post-ring)'
-                                : 'bg-(--lens-error-soft) text-(--lens-error) ring-(--lens-error-ring)'
+                                ? 'bg-(--lens-post-soft) text-(--lens-post)'
+                                : 'bg-(--lens-error-soft) text-(--lens-error)'
                         "
                         >exit {{ r.exitCode }}</span
                     >
@@ -83,7 +82,7 @@ defineProps<{ rows: ArtisanRow[] }>();
         </div>
         <p
             v-else
-            class="px-3 py-4 rounded-lg border border-line bg-(--lens-inset) text-xs text-muted"
+            class="px-3 py-4 rounded-md bg-(--lens-inset) text-xs text-muted"
         >
             No Artisan command or scheduled task ran. Enable <code class="font-mono">lens.observers.commands</code> or
             <code class="font-mono">lens.observers.scheduled_commands</code> in laradumps.yaml.

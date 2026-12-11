@@ -55,6 +55,34 @@ test('tab icons are on unless the user turned them off', () => {
     assert.equal(readSettings().tabIcons, false);
 });
 
+test('pill summary is off unless the user turned it on', () => {
+    const stored = new Map<string, string>();
+    Object.assign(globalThis, {
+        document: { cookie: '' },
+        localStorage: { getItem: (key: string) => stored.get(key) ?? null }
+    });
+
+    assert.equal(readSettings().pillSummary, false);
+    stored.set('laradumps.lens.settings', JSON.stringify({ pillSummary: 'yes' }));
+    assert.equal(readSettings().pillSummary, false);
+    stored.set('laradumps.lens.settings', JSON.stringify({ pillSummary: true }));
+    assert.equal(readSettings().pillSummary, true);
+});
+
+test('query colors are on unless the user turned them off', () => {
+    const stored = new Map<string, string>();
+    Object.assign(globalThis, {
+        document: { cookie: '' },
+        localStorage: { getItem: (key: string) => stored.get(key) ?? null }
+    });
+
+    assert.equal(readSettings().queryColors, true);
+    stored.set('laradumps.lens.settings', JSON.stringify({ queryColors: 'no' }));
+    assert.equal(readSettings().queryColors, true);
+    stored.set('laradumps.lens.settings', JSON.stringify({ queryColors: false }));
+    assert.equal(readSettings().queryColors, false);
+});
+
 test('glass is off by default and clamped to 0-100', () => {
     const stored = new Map<string, string>();
     Object.assign(globalThis, {

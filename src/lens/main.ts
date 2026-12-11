@@ -180,6 +180,7 @@ function closeDrawer() {
     // Undo the pinned drawer's push; the app puts it back on reopen.
     if (document.body) document.body.style.paddingBottom = '';
 
+    loader?.rerender?.();
     const pill = shadow.querySelector('.lens-pill-btn') as HTMLElement | null;
     if (pill) {
         pill.style.display = 'inline-flex';

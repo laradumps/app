@@ -84,7 +84,7 @@ const labelFor = (key: string) => props.block.columns.find((c) => c.key === key)
 
 <template>
     <section
-        class="rounded-lg border border-line bg-(--lens-inset) overflow-hidden"
+        class="rounded-md bg-(--lens-inset) overflow-hidden"
         data-lens-part="live-block"
     >
         <div class="flex items-center gap-2 px-3 py-1.5 border-b border-line text-xs font-medium text-muted">

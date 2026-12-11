@@ -175,7 +175,7 @@ const reloadPage = () => window.location.reload();
 
                 <div
                     v-if="gates.length"
-                    class="rounded-lg border border-line bg-(--lens-inset) divide-y divide-(--lens-divider) overflow-hidden"
+                    class="rounded-md bg-(--lens-inset) divide-y divide-(--lens-divider) overflow-hidden"
                 >
                     <div
                         v-for="g in gates"
@@ -184,11 +184,11 @@ const reloadPage = () => window.location.reload();
                         :class="g.result === 'denied' ? 'bg-(--lens-error-soft)/35' : ''"
                     >
                         <span
-                            class="shrink-0 px-1.5 py-px rounded-md ring-1 ring-inset font-mono text-ld-2xs font-medium"
+                            class="shrink-0 px-1.5 py-px rounded-md font-mono text-ld-2xs font-medium"
                             :class="
                                 g.result === 'allowed'
-                                    ? 'bg-(--lens-post-soft) text-(--lens-post) ring-(--lens-post-ring)'
-                                    : 'bg-(--lens-error-soft) text-(--lens-error) ring-(--lens-error-ring)'
+                                    ? 'bg-(--lens-post-soft) text-(--lens-post)'
+                                    : 'bg-(--lens-error-soft) text-(--lens-error)'
                             "
                         >
                             {{ g.result === 'allowed' ? 'allow' : 'deny' }}
@@ -209,7 +209,7 @@ const reloadPage = () => window.location.reload();
                 </div>
                 <p
                     v-else
-                    class="px-3 py-4 rounded-lg border border-line bg-(--lens-inset) text-xs text-muted"
+                    class="px-3 py-4 rounded-md bg-(--lens-inset) text-xs text-muted"
                 >
                     No Gate or Policy checks ran on this request.
                 </p>
@@ -259,7 +259,7 @@ const reloadPage = () => window.location.reload();
 
                 <div
                     v-if="mergedFlags.length"
-                    class="rounded-lg border border-line bg-(--lens-inset) divide-y divide-(--lens-divider) overflow-hidden"
+                    class="rounded-md bg-(--lens-inset) divide-y divide-(--lens-divider) overflow-hidden"
                 >
                     <div
                         v-for="f in mergedFlags"
@@ -292,7 +292,7 @@ const reloadPage = () => window.location.reload();
                         </label>
                         <span
                             v-if="f.override !== 'default'"
-                            class="px-1.5 py-px rounded-md bg-(--lens-accent-soft) text-(--lens-accent-text) ring-1 ring-inset ring-(--lens-accent-ring) text-ld-2xs font-medium shrink-0"
+                            class="px-1.5 py-px rounded-md bg-(--lens-accent-soft) text-(--lens-accent-text) text-ld-2xs font-medium shrink-0"
                             >sim {{ f.override }}</span
                         >
                         <button
@@ -308,7 +308,7 @@ const reloadPage = () => window.location.reload();
                 </div>
                 <p
                     v-else
-                    class="px-3 py-4 rounded-lg border border-line bg-(--lens-inset) text-xs text-muted leading-relaxed"
+                    class="px-3 py-4 rounded-md bg-(--lens-inset) text-xs text-muted leading-relaxed"
                 >
                     {{
                         loadingCatalog

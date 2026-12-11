@@ -63,6 +63,7 @@ import {
     type HideableTab,
     type LensObserverKey,
     type LensObserversState,
+    type LensStoreState,
     type LensPluginState,
     observerSavedNotice,
     type ThemeMode
@@ -109,6 +110,12 @@ const emit = defineEmits<{
 const inTab = props.host === 'tab';
 const documentRequest = window.__laradumpsLens?.documentRequest ?? props.boot.request;
 const away = () => !inTab && document.hidden;
+const closed = () => !inTab && !window.__laradumpsLens?.isOpen;
+const parked: Array<() => void> = [];
+const park = (run: () => void) => {
+    parked.push(run);
+    if (parked.length > 400) parked.shift();
+};
 
 const payloadStore = usePayloadStore();
 const queriesStore = useQueriesPayloadStore();
@@ -248,6 +255,24 @@ const observers = ref<LensObserversState>({});
 const observerBusy = ref<string | null>(null);
 const observerNotice = ref<string | null>(null);
 const observerError = ref<string | null>(null);
+const store = ref<LensStoreState | null>(null);
+const storeError = ref<string | null>(null);
+const setStoreLimit = async (limitMb: number) => {
+    storeError.value = null;
+    try {
+        const response = await fetch(api.url('/store'), {
+            method: 'POST',
+            headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+            cache: 'no-store',
+            body: JSON.stringify({ limit_mb: limitMb })
+        });
+        const res = await response.json().catch(() => null);
+        if (response.ok && res?.store) store.value = res.store as LensStoreState;
+        else storeError.value = res?.error ?? `Could not update laradumps.yaml (HTTP ${response.status}).`;
+    } catch {
+        storeError.value = 'Could not update laradumps.yaml.';
+    }
+};
 const toggleYamlObserver = async (key: string) => {
     if (observerBusy.value) return;
     observerBusy.value = key;
@@ -946,7 +971,8 @@ const pageQueryTimes = computed(() =>
             ms: Number(q.queries?.query?.time) || 0,
             sql: String(q.queries?.query?.sql ?? ''),
             failed: Boolean(q.queries?.failed),
-            requestId: q.request_id ?? ''
+            requestId: q.request_id ?? '',
+            id: String(q.id ?? '')
         }))
 );
 const pageDumpsCount = computed(
@@ -958,6 +984,14 @@ const openAllRequests = (tab: (typeof TABS)[number]) => {
 };
 const drillIntoRequest = (id: string) => {
     selectRequest(id, () => openTab('queries'));
+};
+const focusedQuery = ref<string | null>(null);
+const drillIntoQuery = (requestId: string, id: string) => {
+    selectRequest(requestId, () => {
+        queriesSubTab.value = 'sql';
+        focusedQuery.value = id;
+        openTab('queries');
+    });
 };
 const shownMails = computed(() => forRequest(mails.value));
 const shownHttpPayloads = computed(() => forRequest(httpPayloads.value));
@@ -1427,6 +1461,7 @@ const fetchRecords = async (sinceId: string | null = null): Promise<boolean> => 
             if (data.observers && typeof data.observers === 'object') {
                 observers.value = data.observers as LensObserversState;
             }
+            if (data.store && typeof data.store === 'object') store.value = data.store as LensStoreState;
             if (data.slow_query_ms !== undefined) setSlowQueryMs(data.slow_query_ms);
             if (data.config_diff && typeof data.config_diff === 'object') {
                 configDiff.value = data.config_diff as ConfigDiff;
@@ -1643,6 +1678,7 @@ const onVisible = () => {
 
 // Focus refresh
 const onWindowFocus = () => {
+    if (closed()) return;
     pollSoon();
     if (cursor.value) {
         fetchRecords(cursor.value);
@@ -1676,8 +1712,8 @@ onMounted(() => {
     let tries = 0;
     const fetchWaiting = async () => {
         ajaxTimer = null;
-        if (away()) {
-            missedWhileHidden = true;
+        if (away() || closed()) {
+            missedWhileHidden = away();
             waiting.clear();
             tries = 0;
             return;
@@ -1692,15 +1728,23 @@ onMounted(() => {
         ajaxTimer = setTimeout(fetchWaiting, 800);
     };
     onLivewire = (entry: LivewireEntry) => {
-        if (!entry.request || !cleared.has(entry.request)) livewireStore.live(entry);
+        const run = () => {
+            if (!entry.request || !cleared.has(entry.request)) livewireStore.live(entry);
+        };
+        if (closed()) park(run);
+        else run();
     };
     if (!inTab) for (const entry of window.__laradumpsLensLivewire ?? []) onLivewire(entry);
     onInertia = (entry: InertiaEntry) => {
-        if (!entry.request || !cleared.has(entry.request)) inertiaStore.live(entry);
+        const run = () => {
+            if (!entry.request || !cleared.has(entry.request)) inertiaStore.live(entry);
+        };
+        if (closed()) park(run);
+        else run();
     };
     if (!inTab) for (const entry of window.__laradumpsLensInertia ?? []) onInertia(entry);
     onAjax = (requestId: string) => {
-        if (pageFull.value) return;
+        if (pageFull.value || closed()) return;
         if (away()) {
             missedWhileHidden = true;
             return;
@@ -1715,6 +1759,7 @@ onMounted(() => {
 defineExpose({
     refresh: () => {
         // main.ts clears the page padding on close.
+        for (const run of parked.splice(0)) run();
         pushPage();
         fetchRecords(cursor.value);
         pollSoon();
@@ -1746,6 +1791,7 @@ onUnmounted(() => {
         ]"
         data-lens-skin="clean"
         :data-lens-palette="resolvedPalette"
+        :data-lens-sql="settings.queryColors ? undefined : 'plain'"
         :data-lens-loading="ready ? undefined : ''"
         :data-lens-glass="settings.glass && !inTab ? '' : undefined"
         :style="[
@@ -1805,7 +1851,7 @@ onUnmounted(() => {
                     data-lens-part="tab"
                     :class="
                         activeTab === tab
-                            ? 'text-(--lens-strong) after:absolute after:inset-x-2 after:bottom-0 after:h-0.5 after:bg-(--lens-accent)'
+                            ? 'text-(--lens-accent-text) after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:bg-(--lens-accent)'
                             : 'text-muted hover:text-(--lens-strong) hover:bg-(--lens-inset)'
                     "
                     @click="selectTab(tab)"
@@ -1840,14 +1886,14 @@ onUnmounted(() => {
                     >
                     <span
                         v-if="tab === 'queries' && queryStats.nPlusOne > 0"
-                        class="px-1.5 py-px rounded-md bg-(--lens-warn-soft) text-(--lens-warn) ring-1 ring-inset ring-(--lens-warn-ring) text-[10px] font-medium tabular-nums"
+                        class="text-(--lens-warn) text-[10.5px] font-medium tabular-nums"
                         title="Call sites running the same query with different bindings"
                         data-lens-part="tab-warn"
                         >{{ queryStats.nPlusOne }} N+1</span
                     >
                     <span
                         v-if="tab === 'queries' && queryStats.failed > 0"
-                        class="px-1.5 py-px rounded-md bg-(--lens-error-soft) text-(--lens-error) ring-1 ring-inset ring-(--lens-error-ring) text-[10px] font-medium tabular-nums"
+                        class="text-(--lens-error) text-[10.5px] font-medium tabular-nums"
                         title="Failed queries"
                         data-lens-part="tab-warn"
                         >{{ queryStats.failed }} err</span
@@ -1951,7 +1997,7 @@ onUnmounted(() => {
                     <button
                         v-if="configDiffCount > 0"
                         type="button"
-                        class="h-6 px-2 mr-0.5 inline-flex items-center gap-1 rounded-md text-ld-xs font-medium bg-(--lens-warn-soft) text-(--lens-warn) ring-1 ring-inset ring-(--lens-warn-ring) hover:brightness-95 cursor-pointer whitespace-nowrap"
+                        class="h-6 px-2 mr-0.5 inline-flex items-center gap-1 rounded-md text-ld-xs font-medium text-(--lens-warn) hover:bg-(--lens-warn-soft) cursor-pointer whitespace-nowrap"
                         :disabled="configFixing"
                         :title="`${configDiffTitle} — Click to update laradumps.yaml`"
                         @click="syncConfig"
@@ -1960,14 +2006,14 @@ onUnmounted(() => {
                     </button>
                     <span
                         v-else-if="configFixed"
-                        class="hidden sm:inline px-1.5 mr-0.5 text-ld-xs font-medium text-(--lens-post)"
+                        class="hidden sm:inline px-1.5 mr-0.5 text-ld-xs font-medium text-muted"
                     >
                         yaml synced
                     </span>
                     <button
                         v-if="isRecordingTab(activeTab) && mutedTabs.has(activeTab)"
                         type="button"
-                        class="h-6 px-1.5 inline-flex items-center gap-1 rounded-md bg-(--lens-warn-soft) text-(--lens-warn) ring-1 ring-inset ring-(--lens-warn-ring) text-ld-xs font-medium cursor-pointer"
+                        class="h-6 px-1.5 inline-flex items-center gap-1 rounded-md bg-(--lens-warn-soft) text-(--lens-warn) text-ld-xs font-medium cursor-pointer"
                         :title="`Resume ${TAB_LABELS[activeTab]}`"
                         :aria-label="`Resume ${TAB_LABELS[activeTab]}`"
                         aria-pressed="true"
@@ -1998,7 +2044,7 @@ onUnmounted(() => {
                     <button
                         v-if="lensPaused"
                         type="button"
-                        class="h-6 px-1.5 inline-flex items-center gap-1 rounded-md bg-(--lens-warn-soft) text-(--lens-warn) ring-1 ring-inset ring-(--lens-warn-ring) text-ld-xs font-medium cursor-pointer"
+                        class="h-6 px-1.5 inline-flex items-center gap-1 rounded-md bg-(--lens-warn-soft) text-(--lens-warn) text-ld-xs font-medium cursor-pointer"
                         title="Resume Lens in this browser"
                         aria-label="Resume Lens in this browser"
                         aria-pressed="true"
@@ -2356,6 +2402,7 @@ onUnmounted(() => {
                         :lens-ms="selectedRecord?.lens_ms"
                         @open="openAllRequests"
                         @select="drillIntoRequest"
+                        @select-query="drillIntoQuery"
                     />
 
                     <TimelineTab
@@ -2389,9 +2436,14 @@ onUnmounted(() => {
                         :observer-busy="observerBusy"
                         :observer-notice="observerNotice"
                         :observer-error="observerError"
+                        :store="store"
+                        :store-error="storeError"
+                        @store-limit="setStoreLimit"
                         @pin="pinned = !pinned"
                         @tab-alert="settings = { ...settings, tabAlert: !settings.tabAlert }"
                         @tab-icons="settings = { ...settings, tabIcons: !settings.tabIcons }"
+                        @pill-summary="settings = { ...settings, pillSummary: !settings.pillSummary }"
+                        @query-colors="settings = { ...settings, queryColors: !settings.queryColors }"
                         @glass="settings = { ...settings, glass: $event }"
                     />
 
@@ -2428,7 +2480,7 @@ onUnmounted(() => {
                                 class="shrink-0 inline-flex items-center gap-1.5 h-6 px-2.5 rounded-md text-ld-xs font-medium cursor-pointer transition-colors"
                                 :class="
                                     activeQueriesSubTab === sub.id
-                                        ? 'bg-base-200 text-(--lens-strong) ring-1 ring-(--lens-line-strong)'
+                                        ? 'bg-(--lens-accent-soft) text-(--lens-accent-text)'
                                         : 'text-muted hover:text-(--lens-strong) hover:bg-(--lens-raised)'
                                 "
                                 @click="queriesSubTab = sub.id"
@@ -2447,6 +2499,8 @@ onUnmounted(() => {
                             :items="selectedQueries"
                             :overflow="queryOverflow"
                             :explain-url="explainUrl"
+                            :focus-id="focusedQuery"
+                            @focused="focusedQuery = null"
                         >
                             <section
                                 v-if="jobQueryGroups.length"
@@ -2594,7 +2648,7 @@ onUnmounted(() => {
                                 class="shrink-0 inline-flex items-center gap-1.5 h-6 px-2.5 rounded-md text-ld-xs font-medium cursor-pointer transition-colors"
                                 :class="
                                     activeMailSubTab === sub.id
-                                        ? 'bg-base-200 text-(--lens-strong) ring-1 ring-(--lens-line-strong)'
+                                        ? 'bg-(--lens-accent-soft) text-(--lens-accent-text)'
                                         : 'text-muted hover:text-(--lens-strong) hover:bg-(--lens-raised)'
                                 "
                                 @click="mailSubTab = sub.id"
@@ -2635,7 +2689,7 @@ onUnmounted(() => {
                                 class="shrink-0 inline-flex items-center gap-1.5 h-6 px-2.5 rounded-md text-ld-xs font-medium cursor-pointer transition-colors"
                                 :class="
                                     activeInspectSubTab === sub.id
-                                        ? 'bg-base-200 text-(--lens-strong) ring-1 ring-(--lens-line-strong)'
+                                        ? 'bg-(--lens-accent-soft) text-(--lens-accent-text)'
                                         : 'text-muted hover:text-(--lens-strong) hover:bg-(--lens-raised)'
                                 "
                                 @click="inspectSubTab = sub.id"

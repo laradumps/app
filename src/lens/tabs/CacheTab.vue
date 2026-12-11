@@ -15,10 +15,10 @@ export type CacheRow = {
 const props = defineProps<{ rows: CacheRow[] }>();
 
 const OP_CLASS: Record<string, string> = {
-    hit: 'bg-(--lens-post-soft) text-(--lens-post) ring-(--lens-post-ring)',
-    missed: 'bg-(--lens-warn-soft) text-(--lens-warn) ring-(--lens-warn-ring)',
-    set: 'bg-(--lens-get-soft) text-(--lens-get) ring-(--lens-get-ring)',
-    forget: 'bg-(--lens-error-soft) text-(--lens-error) ring-(--lens-error-ring)'
+    hit: 'bg-(--lens-post-soft) text-(--lens-post)',
+    missed: 'bg-(--lens-warn-soft) text-(--lens-warn)',
+    set: 'bg-(--lens-get-soft) text-(--lens-get)',
+    forget: 'bg-(--lens-error-soft) text-(--lens-error)'
 };
 
 const totals = computed(() => {
@@ -51,7 +51,7 @@ const hitRate = computed(() => {
         </div>
         <div
             v-if="rows.length"
-            class="rounded-lg border border-line bg-(--lens-inset) divide-y divide-(--lens-divider) overflow-hidden"
+            class="rounded-md bg-(--lens-inset) divide-y divide-(--lens-divider) overflow-hidden"
         >
             <details
                 v-for="r in rows"
@@ -62,8 +62,8 @@ const hitRate = computed(() => {
                     class="flex flex-wrap sm:flex-nowrap items-center gap-2 px-3 py-2 cursor-pointer list-none hover:bg-(--lens-raised)"
                 >
                     <span
-                        class="shrink-0 w-13 text-center px-1.5 py-px rounded-md ring-1 ring-inset font-mono text-ld-2xs font-medium"
-                        :class="OP_CLASS[r.op] ?? 'text-muted ring-line'"
+                        class="shrink-0 w-13 text-center px-1.5 py-px rounded-md font-mono text-ld-2xs font-medium"
+                        :class="OP_CLASS[r.op] ?? 'text-muted'"
                         >{{ r.op }}</span
                     >
                     <span
@@ -103,7 +103,7 @@ const hitRate = computed(() => {
         </div>
         <p
             v-else
-            class="px-3 py-4 rounded-lg border border-line bg-(--lens-inset) text-xs text-muted"
+            class="px-3 py-4 rounded-md bg-(--lens-inset) text-xs text-muted"
         >
             No cache operations recorded. Enable <code class="font-mono">lens.observers.cache</code> in laradumps.yaml.
         </p>

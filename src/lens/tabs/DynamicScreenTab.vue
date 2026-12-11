@@ -78,14 +78,14 @@ const toggleDetail = (key: string) => {
 
 const badgeClass = (badge: string | null) =>
     badge === 'error'
-        ? 'bg-(--lens-error-soft) text-(--lens-error) ring-(--lens-error-ring)'
+        ? 'bg-(--lens-error-soft) text-(--lens-error)'
         : badge === 'warning'
-          ? 'bg-(--lens-warn-soft) text-(--lens-warn) ring-(--lens-warn-ring)'
+          ? 'bg-(--lens-warn-soft) text-(--lens-warn)'
           : badge === 'success'
-            ? 'bg-(--lens-post-soft) text-(--lens-post) ring-(--lens-post-ring)'
+            ? 'bg-(--lens-post-soft) text-(--lens-post)'
             : badge === 'info'
-              ? 'bg-(--lens-get-soft) text-(--lens-get) ring-(--lens-get-ring)'
-              : 'bg-(--lens-raised) text-muted ring-line';
+              ? 'bg-(--lens-get-soft) text-(--lens-get)'
+              : 'bg-(--lens-raised) text-muted';
 
 const msLabel = (ms: number | null) =>
     ms === null ? '' : ms >= 1000 ? `${(ms / 1000).toFixed(2)}s` : `${ms < 10 ? ms.toFixed(2) : Math.round(ms)}ms`;
@@ -148,7 +148,7 @@ const hasSearchable = computed(() =>
                     class="px-2.5 py-0.5 rounded-xs text-ld-xs font-medium cursor-pointer transition-colors"
                     :class="
                         viewScope === 'app'
-                            ? 'bg-base-200 text-(--lens-strong) ring-1 ring-(--lens-line-strong)'
+                            ? 'bg-(--lens-accent-soft) text-(--lens-accent-text)'
                             : 'text-muted hover:text-(--lens-strong)'
                     "
                     @click="setViewScope('app')"
@@ -160,7 +160,7 @@ const hasSearchable = computed(() =>
                     class="px-2.5 py-0.5 rounded-xs text-ld-xs font-medium cursor-pointer transition-colors"
                     :class="
                         viewScope === 'vendor'
-                            ? 'bg-base-200 text-(--lens-strong) ring-1 ring-(--lens-line-strong)'
+                            ? 'bg-(--lens-accent-soft) text-(--lens-accent-text)'
                             : 'text-muted hover:text-(--lens-strong)'
                     "
                     @click="setViewScope('vendor')"
@@ -188,7 +188,7 @@ const hasSearchable = computed(() =>
 
                 <section
                     v-else-if="block.kind === 'kv'"
-                    class="rounded-lg border border-line bg-(--lens-inset) overflow-hidden"
+                    class="rounded-md bg-(--lens-inset) overflow-hidden"
                 >
                     <div
                         v-if="block.title"
@@ -236,7 +236,7 @@ const hasSearchable = computed(() =>
 
                 <section
                     v-else-if="block.kind === 'table'"
-                    class="rounded-lg border border-line bg-(--lens-inset) overflow-hidden"
+                    class="rounded-md bg-(--lens-inset) overflow-hidden"
                 >
                     <div
                         v-if="block.title"
@@ -278,7 +278,7 @@ const hasSearchable = computed(() =>
                                         >
                                             <span
                                                 v-if="cIndex === 0 && row.badge"
-                                                class="inline-flex items-center px-1.5 py-px rounded-md ring-1 ring-inset font-sans text-ld-2xs font-medium mr-1.5"
+                                                class="inline-flex items-center px-1.5 py-px rounded-md font-sans text-ld-2xs font-medium mr-1.5"
                                                 :class="badgeClass(row.badge)"
                                                 >{{ row.badge }}</span
                                             >
@@ -311,7 +311,7 @@ const hasSearchable = computed(() =>
 
                 <section
                     v-else-if="block.kind === 'timeline'"
-                    class="rounded-lg border border-line bg-(--lens-inset) overflow-hidden"
+                    class="rounded-md bg-(--lens-inset) overflow-hidden"
                 >
                     <div
                         v-if="block.title"
@@ -332,13 +332,13 @@ const hasSearchable = computed(() =>
                             >
                                 <span
                                     v-if="entry.badge"
-                                    class="inline-flex items-center px-1.5 py-px rounded-md ring-1 ring-inset text-ld-2xs font-medium shrink-0"
+                                    class="inline-flex items-center px-1.5 py-px rounded-md text-ld-2xs font-medium shrink-0"
                                     :class="badgeClass(entry.badge)"
                                     >{{ entry.tag || entry.badge }}</span
                                 >
                                 <span
                                     v-else-if="entry.tag"
-                                    class="inline-flex items-center px-1.5 py-px rounded-md ring-1 ring-inset ring-line bg-(--lens-raised) text-muted text-ld-2xs font-medium shrink-0"
+                                    class="inline-flex items-center px-1.5 py-px rounded-md bg-(--lens-raised) text-muted text-ld-2xs font-medium shrink-0"
                                     >{{ entry.tag }}</span
                                 >
                                 <span class="min-w-0 flex-1 font-mono text-(--lens-strong) truncate">{{
@@ -362,7 +362,7 @@ const hasSearchable = computed(() =>
 
                 <section
                     v-else-if="block.kind === 'tree'"
-                    class="rounded-lg border border-line bg-(--lens-inset) overflow-hidden"
+                    class="rounded-md bg-(--lens-inset) overflow-hidden"
                 >
                     <div
                         v-if="block.title"

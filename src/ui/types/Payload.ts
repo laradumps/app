@@ -4,6 +4,7 @@ import { IdeHandle } from '@ui/types/IdeHandle';
 export interface QueryPayload {
     sql: string;
     pattern?: string;
+    site?: string;
     bindings: string[];
     time: number | null;
     connection?: any;

@@ -1,7 +1,16 @@
 import type { Payload } from '@ui/types/Payload';
 import type { RequestRecord } from './request-tree';
+import { callSiteOf } from './query-stats.ts';
 
-export type Shape = { sql: string; count: number; ms: number; n_plus_one: boolean; file: string | null; line: number | null; payload?: string };
+export type Shape = {
+    sql: string;
+    count: number;
+    ms: number;
+    n_plus_one: boolean;
+    file: string | null;
+    line: number | null;
+    payload?: string;
+};
 export type Phase = { label: string; start: number; ms: number };
 export type Git = { branch: string | null; commit: string | null } | null;
 
@@ -47,7 +56,8 @@ export type Comparison = {
 export const keyOf = (r: Pick<RequestRecord, 'kind' | 'method' | 'route_uri'> | null | undefined) =>
     r && r.kind !== 'job' && r.route_uri ? `${r.method.toUpperCase()} /${r.route_uri.replace(/^\/+/, '')}` : null;
 
-export const timeMoved = (before: number, after: number) => Math.abs(after - before) >= 10 && Math.abs(after - before) >= before * 0.2;
+export const timeMoved = (before: number, after: number) =>
+    Math.abs(after - before) >= 10 && Math.abs(after - before) >= before * 0.2;
 
 export const normalizeSql = (sql: string) =>
     sql
@@ -64,7 +74,12 @@ const merge = (shapes: Shape[]) => {
         merged.set(
             sql,
             prev
-                ? { ...prev, count: prev.count + shape.count, ms: Math.round((prev.ms + shape.ms) * 100) / 100, n_plus_one: prev.n_plus_one || shape.n_plus_one }
+                ? {
+                      ...prev,
+                      count: prev.count + shape.count,
+                      ms: Math.round((prev.ms + shape.ms) * 100) / 100,
+                      n_plus_one: prev.n_plus_one || shape.n_plus_one
+                  }
                 : { ...shape, sql }
         );
     }
@@ -72,7 +87,7 @@ const merge = (shapes: Shape[]) => {
 };
 
 export function shapesOf(items: Payload[]): Shape[] {
-    const shapes = new Map<string, Shape & { values: Set<string> }>();
+    const shapes = new Map<string, Shape & { values: Map<string, Set<string>> }>();
     for (const item of items) {
         const queries = item.queries;
         const raw: string | undefined = queries?.query?.pattern;
@@ -86,14 +101,18 @@ export function shapesOf(items: Payload[]): Shape[] {
             file: item.ide_handle?.real_path ?? null,
             line: Number(item.ide_handle?.line) || null,
             payload: item.id,
-            values: new Set<string>()
+            values: new Map<string, Set<string>>()
         };
         shape.count++;
         shape.ms = Math.round((shape.ms + (Number(queries.query.time) || 0)) * 100) / 100;
-        shape.values.add(String(queries.query.sql ?? ''));
+        const site = callSiteOf(item);
+        shape.values.set(site, (shape.values.get(site) ?? new Set<string>()).add(String(queries.query.sql ?? '')));
         shapes.set(pattern, shape);
     }
-    return [...shapes.values()].map(({ values, ...shape }) => ({ ...shape, n_plus_one: values.size > 1 }));
+    return [...shapes.values()].map(({ values, ...shape }) => ({
+        ...shape,
+        n_plus_one: [...values.values()].some((sqls) => sqls.size > 1)
+    }));
 }
 
 export function runOf(record: RequestRecord, items: Payload[]): Run {
@@ -113,7 +132,10 @@ export function runOf(record: RequestRecord, items: Payload[]): Run {
         query_ms: Math.round(((summary.query_ms ?? 0) + (summary.overflow_query_ms ?? 0)) * 100) / 100,
         memory: record.memory ?? 0,
         timeline: record.timeline ?? [],
-        shapes: merge([...shapesOf(items), ...(summary.overflow_shapes ?? []).map((s) => ({ ...s, n_plus_one: false, file: null, line: null }))])
+        shapes: merge([
+            ...shapesOf(items),
+            ...(summary.overflow_shapes ?? []).map((s) => ({ ...s, n_plus_one: false, file: null, line: null }))
+        ])
     };
 }
 
@@ -145,13 +167,33 @@ export function compare(baseline: Baseline, run: Run): Comparison {
     const shapes = diffShapes(baseline.shapes, run.shapes, !cold);
     const queries = run.queries - baseline.queries;
     const nPlusOne = run.n_plus_one - baseline.n_plus_one;
-    const newNPlusOne = shapes.filter((d) => d.after?.n_plus_one && !d.before?.n_plus_one && d.after.count > (d.before?.count ?? 0));
+    const newNPlusOne = shapes.filter(
+        (d) => d.after?.n_plus_one && !d.before?.n_plus_one && d.after.count > (d.before?.count ?? 0)
+    );
     const slower = shapes.filter((d) => d.kind === 'slower');
-    const worse = queries > 0 || nPlusOne > 0 || newNPlusOne.length > 0 || (run.status >= 400 && baseline.status < 400) || (showTime && run.duration_ms > baseline.duration_ms);
+    const worse =
+        queries > 0 ||
+        nPlusOne > 0 ||
+        newNPlusOne.length > 0 ||
+        (run.status >= 400 && baseline.status < 400) ||
+        (showTime && run.duration_ms > baseline.duration_ms);
     const better = queries < 0 || nPlusOne < 0 || (showTime && run.duration_ms < baseline.duration_ms);
-    return { baseline, run, showTime, cold, verdict: worse ? 'worse' : better ? 'better' : 'same', queries, nPlusOne, newNPlusOne, slower, shapes };
+    return {
+        baseline,
+        run,
+        showTime,
+        cold,
+        verdict: worse ? 'worse' : better ? 'better' : 'same',
+        queries,
+        nPlusOne,
+        newNPlusOne,
+        slower,
+        shapes
+    };
 }
 
-export const signed = (n: number, unit = '') => `${n > 0 ? '+' : n < 0 ? '−' : ''}${Math.abs(Math.round(n * 100) / 100)}${unit}`;
+export const signed = (n: number, unit = '') =>
+    `${n > 0 ? '+' : n < 0 ? '−' : ''}${Math.abs(Math.round(n * 100) / 100)}${unit}`;
 export const shortSha = (git: Git) => git?.commit?.slice(0, 7) ?? '';
-export const gitLabel = (git: Git) => (git ? `${git.branch ?? 'detached'}${git.commit ? ` @ ${shortSha(git)}` : ''}` : 'no git');
+export const gitLabel = (git: Git) =>
+    git ? `${git.branch ?? 'detached'}${git.commit ? ` @ ${shortSha(git)}` : ''}` : 'no git';

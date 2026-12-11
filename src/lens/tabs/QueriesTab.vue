@@ -1,16 +1,18 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, nextTick, onUnmounted, ref, watch } from 'vue';
 import type { Payload } from '@ui/types/Payload';
 import type { IdeHandle } from '@ui/types/IdeHandle';
 import { generateLink } from '@ui/utils/ideHandler';
-import { slowQueryMs, suggestRelation } from '../query-stats';
+import { callSiteOf, longSqlLabel, slowQueryMs, suggestRelation } from '../query-stats';
 import CopyForAi from '../components/CopyForAi.vue';
 
 const props = defineProps<{
     items: Payload[];
     overflow?: { count: number; ms: number };
     explainUrl?: (requestId: string, payloadId: string) => string;
+    focusId?: string | null;
 }>();
+const emit = defineEmits<{ (e: 'focused'): void }>();
 
 type Token = { t: string; c: string };
 type ExplainNode = { table_name?: string; access_type?: string; key?: string; rows_examined_per_scan?: number };
@@ -75,7 +77,7 @@ const rows = computed(() => {
     const identicalKey = (item: Payload) =>
         `${item.request_id ?? ''}\0${item.queries.query.connectionName ?? ''}\0${item.queries.query.sql ?? ''}`;
     const shapeKey = (item: Payload) =>
-        `${item.queries.query.connectionName ?? ''}\0${item.queries.query.pattern}\0${item.ide_handle?.real_path ?? ''}:${item.ide_handle?.line ?? ''}`;
+        `${item.request_id ?? ''}\0${item.queries.query.connectionName ?? ''}\0${item.queries.query.pattern}\0${callSiteOf(item)}`;
     for (const item of props.items) {
         identical.set(identicalKey(item), (identical.get(identicalKey(item)) ?? 0) + 1);
         if (!item.queries.query.pattern) continue;
@@ -160,6 +162,39 @@ const nPlusOneGroups = computed(
 const failed = computed(() => rows.value.filter((r) => r.failed).length);
 
 const openId = ref<string | null>(null);
+const highlightId = ref<string | null>(null);
+const fullId = ref<string | null>(null);
+const sqlOverflows = ref(false);
+let openSql: HTMLElement | null = null;
+watch(
+    openId,
+    async () => {
+        fullId.value = null;
+        await nextTick();
+        sqlOverflows.value = openSql !== null && openSql.scrollHeight > openSql.clientHeight + 1;
+    },
+    { flush: 'post' }
+);
+const list = ref<HTMLElement | null>(null);
+let highlightTimer: ReturnType<typeof setTimeout> | null = null;
+watch(
+    () => props.focusId,
+    async (id) => {
+        if (!id || !props.items.some((item) => item.id === id)) return;
+        emit('focused');
+        filter.value = '';
+        openId.value = id;
+        highlightId.value = id;
+        await nextTick();
+        list.value?.querySelector(`[data-query-id="${CSS.escape(id)}"]`)?.scrollIntoView({ block: 'start' });
+        if (highlightTimer) clearTimeout(highlightTimer);
+        highlightTimer = setTimeout(() => (highlightId.value = null), 2400);
+    },
+    { immediate: true }
+);
+onUnmounted(() => {
+    if (highlightTimer) clearTimeout(highlightTimer);
+});
 
 const copied = ref<string | null>(null);
 const copy = async (text: string, key: string) => {
@@ -196,14 +231,14 @@ const copyAll = () => copy(shown.value.map((r) => `${r.sql};`).join('\n\n'), 'al
                 >
                 <span
                     v-if="firstNPlusOne"
-                    class="inline-flex items-center gap-1 px-1.5 py-px rounded-md bg-(--lens-warn-soft) text-(--lens-warn) ring-1 ring-inset ring-(--lens-warn-ring) font-medium"
+                    class="inline-flex items-center gap-1 px-1.5 py-px rounded-md bg-(--lens-warn-soft) text-(--lens-warn) font-medium"
                     >N+1 · {{ firstNPlusOne.nPlusOne }} calls<template v-if="nPlusOneGroups > 1">
                         · +{{ nPlusOneGroups - 1 }}</template
                     ></span
                 >
                 <span
                     v-if="failed"
-                    class="inline-flex items-center px-1.5 py-px rounded-md bg-(--lens-error-soft) text-(--lens-error) ring-1 ring-inset ring-(--lens-error-ring) font-medium"
+                    class="inline-flex items-center px-1.5 py-px rounded-md bg-(--lens-error-soft) text-(--lens-error) font-medium"
                     >{{ failed }} failed</span
                 >
             </div>
@@ -257,12 +292,19 @@ const copyAll = () => copy(shown.value.map((r) => `${r.sql};`).join('\n\n'), 'al
             </div>
         </div>
 
-        <div class="flex-1 min-h-0 overflow-auto flex flex-col">
+        <div
+            ref="list"
+            class="flex-1 min-h-0 overflow-auto flex flex-col"
+        >
             <div
                 v-for="q in shown"
                 :key="q.id"
-                class="border-b border-(--lens-divider)"
-                :class="q.failed ? 'bg-(--lens-error-soft)/35' : q.nPlusOne ? 'bg-(--lens-warn-soft)/25' : ''"
+                class="border-b border-(--lens-divider) transition-shadow duration-500"
+                :class="[
+                    q.failed ? 'bg-(--lens-error-soft)/35' : q.nPlusOne ? 'bg-(--lens-warn-soft)/25' : '',
+                    highlightId === q.id ? 'bg-(--lens-accent-soft) shadow-[inset_2px_0_0_var(--lens-accent)]' : ''
+                ]"
+                :data-query-id="q.id"
                 data-lens-part="query"
             >
                 <button
@@ -274,8 +316,17 @@ const copyAll = () => copy(shown.value.map((r) => `${r.sql};`).join('\n\n'), 'al
                 >
                     <span class="min-w-0">
                         <span
-                            class="block font-mono text-ld-md leading-[1.55] text-base-content"
-                            :class="openId === q.id ? 'whitespace-pre-wrap break-words' : 'truncate'"
+                            :ref="
+                                (el) => {
+                                    if (openId === q.id) openSql = el as HTMLElement | null;
+                                }
+                            "
+                            class="font-mono text-ld-md leading-[1.55] text-base-content"
+                            :class="
+                                openId === q.id
+                                    ? ['whitespace-pre-wrap break-words', fullId === q.id ? 'block' : 'line-clamp-10']
+                                    : 'block truncate'
+                            "
                             ><span
                                 v-for="(p, i) in q.parts"
                                 :key="i"
@@ -298,24 +349,30 @@ const copyAll = () => copy(shown.value.map((r) => `${r.sql};`).join('\n\n'), 'al
                     <span class="flex flex-wrap justify-end items-center gap-1 whitespace-nowrap">
                         <span
                             v-if="q.failed"
-                            class="px-1.5 py-px rounded-md bg-(--lens-error-soft) text-(--lens-error) ring-1 ring-inset ring-(--lens-error-ring) font-mono font-medium text-ld-2xs"
+                            class="px-1.5 py-px rounded-md bg-(--lens-error-soft) text-(--lens-error) font-mono font-medium text-ld-2xs"
                             >failed</span
                         >
                         <span
                             v-if="q.nPlusOne"
-                            class="px-1.5 py-px rounded-md bg-(--lens-warn-soft) text-(--lens-warn) ring-1 ring-inset ring-(--lens-warn-ring) font-mono font-medium text-ld-2xs"
+                            class="px-1.5 py-px rounded-md bg-(--lens-warn-soft) text-(--lens-warn) font-mono font-medium text-ld-2xs"
                             title="Same query shape with different bindings from the same line"
                             >N+1 ×{{ q.nPlusOne }}</span
                         >
                         <span
                             v-else-if="q.duplicate"
-                            class="px-1.5 py-px rounded-md bg-(--lens-warn-soft) text-(--lens-warn) ring-1 ring-inset ring-(--lens-warn-ring) font-mono font-medium text-ld-2xs"
+                            class="px-1.5 py-px rounded-md bg-(--lens-raised) text-muted font-mono font-medium text-ld-2xs"
                             title="Identical query and bindings repeated"
                             >dup ×{{ q.duplicate }}</span
                         >
                         <span
+                            v-if="longSqlLabel(q.sql)"
+                            class="px-1.5 py-px rounded-md bg-(--lens-raised) text-muted font-mono font-medium text-ld-2xs"
+                            :title="`${q.sql.length.toLocaleString()} characters`"
+                            >{{ longSqlLabel(q.sql) }}</span
+                        >
+                        <span
                             v-if="q.slow && !slowFolded(q)"
-                            class="px-1.5 py-px rounded-md bg-(--lens-error-soft) text-(--lens-error) ring-1 ring-inset ring-(--lens-error-ring) font-mono font-medium text-ld-2xs"
+                            class="px-1.5 py-px rounded-md bg-(--lens-error-soft) text-(--lens-error) font-mono font-medium text-ld-2xs"
                             :title="`Slower than ${slowQueryMs} ms`"
                             >slow</span
                         >
@@ -325,6 +382,15 @@ const copyAll = () => copy(shown.value.map((r) => `${r.sql};`).join('\n\n'), 'al
                     v-if="openId === q.id"
                     class="flex flex-col gap-2.5 px-3 sm:px-4 pb-3.5"
                 >
+                    <button
+                        v-if="sqlOverflows || fullId === q.id"
+                        type="button"
+                        class="self-start -mt-1 text-xs font-medium text-(--lens-accent-text) cursor-pointer hover:underline"
+                        :aria-expanded="fullId === q.id"
+                        @click="fullId = fullId === q.id ? null : q.id"
+                    >
+                        {{ fullId === q.id ? 'Show less' : 'Show more' }}
+                    </button>
                     <div
                         v-if="q.nPlusOneHint || (q.nPlusOne && q.duplicate) || slowFolded(q)"
                         class="flex flex-wrap items-center gap-2 px-3 py-2 rounded-lg border border-(--lens-warn-ring) bg-(--lens-warn-soft) text-xs text-(--lens-warn)"
@@ -342,7 +408,7 @@ const copyAll = () => copy(shown.value.map((r) => `${r.sql};`).join('\n\n'), 'al
                         </button>
                     </div>
                     <div class="grid grid-cols-1 @2xl:grid-cols-2 gap-3">
-                        <div class="min-w-0 px-3 py-2.5 rounded-lg border border-line bg-(--lens-inset)">
+                        <div class="min-w-0 px-3 py-2.5 rounded-md bg-(--lens-inset)">
                             <div class="mb-1.5 text-xs font-medium text-muted">Trace</div>
                             <div
                                 v-for="(frame, i) in q.trace"
@@ -364,7 +430,7 @@ const copyAll = () => copy(shown.value.map((r) => `${r.sql};`).join('\n\n'), 'al
                                 No trace recorded.
                             </p>
                         </div>
-                        <div class="min-w-0 px-3 py-2.5 rounded-lg border border-line bg-(--lens-inset)">
+                        <div class="min-w-0 px-3 py-2.5 rounded-md bg-(--lens-inset)">
                             <div class="mb-1.5 text-xs font-medium text-muted">
                                 {{ explainUrl || q.explain.length ? 'Explain' : 'SQL' }}
                             </div>

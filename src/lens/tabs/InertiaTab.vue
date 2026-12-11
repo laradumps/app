@@ -87,9 +87,7 @@ const shown = computed(() => {
                     v-if="node.page"
                     class="shrink-0 ml-1 px-1 py-px rounded-md font-sans text-ld-2xs font-medium"
                     :class="
-                        failed
-                            ? 'bg-(--lens-error-soft) text-(--lens-error) ring-1 ring-inset ring-(--lens-error-ring)'
-                            : 'bg-(--lens-get-soft) text-(--lens-get) ring-1 ring-inset ring-(--lens-get-ring)'
+                        failed ? 'bg-(--lens-error-soft) text-(--lens-error)' : 'bg-(--lens-get-soft) text-(--lens-get)'
                     "
                     >page · {{ all.length }} {{ all.length === 1 ? 'visit' : 'visits' }}</span
                 >

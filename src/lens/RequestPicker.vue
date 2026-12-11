@@ -103,7 +103,7 @@ onUnmounted(() => window.removeEventListener('pointerdown', onOutside, true));
                 >
                 <span
                     v-if="newCount"
-                    class="shrink-0 px-1.5 py-px rounded-md bg-(--lens-accent-soft) text-(--lens-accent-text) ring-1 ring-inset ring-(--lens-accent-ring) text-[10px] font-semibold tabular-nums"
+                    class="shrink-0 px-1.5 py-px rounded-md bg-(--lens-accent-soft) text-(--lens-accent-text) text-[10px] font-semibold tabular-nums"
                     >+{{ newCount }}</span
                 >
             </template>

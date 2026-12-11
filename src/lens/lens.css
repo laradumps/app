@@ -60,8 +60,6 @@
     --lens-popover: #18181b;
     --lens-raised: #27272a;
     --lens-selected: rgb(245 158 11 / 0.11);
-    --lens-row-current: #3f3f46;
-    --lens-row-current-text: #fafafa;
     --lens-badge: #27272a;
     --lens-accent: #f59e0b;
     --lens-accent-text: #f59e0b;
@@ -109,8 +107,6 @@
     --lens-popover: #1e293b;
     --lens-raised: #293548;
     --lens-selected: rgb(129 140 248 / 0.14);
-    --lens-row-current: #334155;
-    --lens-row-current-text: #f8fafc;
     --lens-badge: #293548;
     --lens-accent: #818cf8;
     --lens-accent-text: #a5b4fc;
@@ -145,9 +141,6 @@
     --lens-popover: #101030;
     --lens-raised: #181c48;
     --lens-selected: #30589c;
-    --lens-row-current: #30589c;
-    --lens-row-current-error: #ffb4b9;
-    --lens-row-current-text: #ffffff;
     --lens-badge: #402c88;
     --lens-accent: #bc3480;
     --lens-accent-text: #f4d070;
@@ -289,8 +282,6 @@
     --lens-popover: #ffffff;
     --lens-raised: #f4f4f5;
     --lens-selected: rgb(217 119 6 / 0.08);
-    --lens-row-current: #27272a;
-    --lens-row-current-text: #fafafa;
     --lens-badge: #f4f4f5;
     --lens-accent: #d97706;
     --lens-accent-text: #b45309;
@@ -338,8 +329,6 @@
     --lens-popover: #ffffff;
     --lens-raised: #efece4;
     --lens-selected: rgb(194 65 12 / 0.08);
-    --lens-row-current: #292524;
-    --lens-row-current-text: #fafaf9;
     --lens-badge: #efece4;
     --lens-accent: #c2410c;
     --lens-accent-text: #c2410c;
@@ -347,14 +336,6 @@
     --lens-accent-soft: rgb(194 65 12 / 0.1);
     --lens-accent-ring: rgb(194 65 12 / 0.24);
     --ld-accent: #c2410c;
-}
-
-[data-lens-part='request-row'][data-current='true'] * {
-    color: inherit;
-}
-
-[data-lens-part='request-row'][data-current='true'] [data-lens-part='request-status'].text-error {
-    color: var(--lens-row-current-error, #fca5a5);
 }
 
 [data-theme='light'] > [data-lens-skin] .text-warning {
@@ -418,4 +399,16 @@
     --color-base-100: transparent;
     --color-base-200: color-mix(in srgb, var(--lens-glass-base-200) var(--lens-glass-surface), transparent);
     --lens-inset: color-mix(in srgb, var(--lens-glass-inset) var(--lens-glass-surface), transparent);
+}
+
+:is([data-theme]) > [data-lens-skin='clean'][data-lens-sql='plain'] {
+    --lens-sql-kw: #a1a1aa;
+    --lens-sql-str: #fafafa;
+    --lens-sql-num: #fafafa;
+}
+
+[data-theme='light'] > [data-lens-skin='clean'][data-lens-sql='plain'] {
+    --lens-sql-kw: #71717a;
+    --lens-sql-str: #09090b;
+    --lens-sql-num: #09090b;
 }

@@ -296,7 +296,7 @@ const copyMarkdown = async () => {
                         class="px-2 py-0.5 rounded-md font-medium cursor-pointer transition-colors"
                         :class="
                             filter === f.id
-                                ? 'bg-base-100 ring-1 ring-(--lens-line-strong) text-(--lens-strong)'
+                                ? 'bg-(--lens-accent-soft) text-(--lens-accent-text)'
                                 : 'hover:text-(--lens-strong)'
                         "
                         :aria-pressed="filter === f.id"

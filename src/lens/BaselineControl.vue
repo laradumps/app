@@ -117,7 +117,7 @@ onUnmounted(() => window.removeEventListener('pointerdown', onOutside, true));
             >
             <span
                 v-if="chip.newNPlusOne"
-                class="px-1 rounded bg-(--lens-error-soft) text-(--lens-error) ring-1 ring-inset ring-(--lens-error-ring) text-ld-2xs font-semibold"
+                class="px-1 rounded bg-(--lens-error-soft) text-(--lens-error) text-ld-2xs font-semibold"
                 >N+1</span
             >
         </button>

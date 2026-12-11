@@ -248,3 +248,62 @@ export function filterSpans(spans: readonly Span[], kinds: ReadonlySet<SpanKind>
         return `${span.label} ${span.source} ${span.group}`.toLowerCase().includes(needle);
     });
 }
+
+const repeatKey = (span: Span) => `${span.kind}\0${span.kind === 'query' ? span.group : span.label}`;
+
+export function collapseRepeats(
+    spans: Span[],
+    small: number,
+    window: number,
+    expanded: Set<number> = new Set()
+): Array<Span | Span[]> {
+    const items: Span[][] = [];
+    const open = new Map<string, Span[]>();
+    const opened = new Set<string>();
+    for (const span of spans) {
+        const key = repeatKey(span);
+        if (expanded.has(span.id)) opened.add(key);
+        const list = open.get(key);
+        const last = list?.[list.length - 1];
+        if (opened.has(key)) {
+            items.push([span]);
+            continue;
+        }
+        if (list && last && span.d <= small && last.d <= small && span.t - (last.t + last.d) <= window) {
+            list.push(span);
+            continue;
+        }
+        const fresh = [span];
+        open.set(key, fresh);
+        items.push(fresh);
+    }
+    return items.map((list) => (list.length > 1 ? list : list[0]));
+}
+
+const middle = (text: string, max: number) => {
+    if (text.length <= max) return text;
+    const tail = /[^:./\\]+$/.exec(text)?.[0] ?? '';
+    const keep = tail.length > 0 && tail.length <= max - 8 ? tail.length + 1 : Math.floor(max / 2);
+    return `${text.slice(0, max - keep - 1)}…${text.slice(-keep)}`;
+};
+
+export function spanName(span: Span): { verb: string; name: string } {
+    if (span.kind === 'query') {
+        const [verb, ...rest] = span.label
+            .split(' where ')[0]
+            .replace(/ \+\d+ join$/, '')
+            .split(' ');
+        return { verb, name: rest.join(' ') };
+    }
+    if (span.kind === 'cache') {
+        const key = String(span.detail.key ?? span.group);
+        return { verb: String(span.detail.op ?? ''), name: middle(key, 22) };
+    }
+    if (span.kind === 'event') return { verb: '', name: span.label.split('\\').pop() || span.label };
+    if (span.kind === 'http')
+        return {
+            verb: String(span.detail.method ?? ''),
+            name: String(span.detail.url ?? span.label).replace(/^https?:\/\//, '')
+        };
+    return { verb: '', name: span.label };
+}

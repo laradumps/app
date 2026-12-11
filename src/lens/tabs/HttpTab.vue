@@ -190,18 +190,17 @@ const setInspectorTab = (tab: 'response' | 'request' | 'timing') => {
 };
 
 const methodClass = (method: string) => {
-    if (method === 'GET') return 'bg-(--lens-get-soft) text-(--lens-get) ring-1 ring-inset ring-(--lens-get-ring)';
-    if (method === 'POST') return 'bg-(--lens-post-soft) text-(--lens-post) ring-1 ring-inset ring-(--lens-post-ring)';
-    if (method === 'PUT' || method === 'PATCH')
-        return 'bg-(--lens-warn-soft) text-(--lens-warn) ring-1 ring-inset ring-(--lens-warn-ring)';
-    return 'bg-(--lens-error-soft) text-(--lens-error) ring-1 ring-inset ring-(--lens-error-ring)';
+    if (method === 'GET') return 'bg-(--lens-get-soft) text-(--lens-get)';
+    if (method === 'POST') return 'bg-(--lens-post-soft) text-(--lens-post)';
+    if (method === 'PUT' || method === 'PATCH') return 'bg-(--lens-warn-soft) text-(--lens-warn)';
+    return 'bg-(--lens-error-soft) text-(--lens-error)';
 };
 
 const statusClass = (status: number | null) => {
-    if (status === null) return 'bg-(--lens-inset) text-muted ring-1 ring-inset ring-line';
-    if (status >= 400) return 'bg-(--lens-error-soft) text-(--lens-error) ring-1 ring-inset ring-(--lens-error-ring)';
-    if (status >= 300) return 'bg-(--lens-warn-soft) text-(--lens-warn) ring-1 ring-inset ring-(--lens-warn-ring)';
-    return 'bg-(--lens-post-soft) text-(--lens-post) ring-1 ring-inset ring-(--lens-post-ring)';
+    if (status === null) return 'bg-(--lens-inset) text-muted';
+    if (status >= 400) return 'bg-(--lens-error-soft) text-(--lens-error)';
+    if (status >= 300) return 'bg-(--lens-warn-soft) text-(--lens-warn)';
+    return 'bg-(--lens-post-soft) text-(--lens-post)';
 };
 
 const speedClass = (ms: number | null) => {
@@ -330,7 +329,7 @@ const filterChips = computed(() => {
                         class="px-2 py-0.5 rounded-xs cursor-pointer"
                         :class="
                             layoutMode === 'split'
-                                ? 'bg-base-200 text-(--lens-strong) font-medium ring-1 ring-(--lens-line-strong)'
+                                ? 'bg-(--lens-accent-soft) text-(--lens-accent-text) font-medium'
                                 : 'text-muted'
                         "
                         @click="layoutMode = 'split'"
@@ -342,7 +341,7 @@ const filterChips = computed(() => {
                         class="px-2 py-0.5 rounded-xs cursor-pointer"
                         :class="
                             layoutMode === 'expand'
-                                ? 'bg-base-200 text-(--lens-strong) font-medium ring-1 ring-(--lens-line-strong)'
+                                ? 'bg-(--lens-accent-soft) text-(--lens-accent-text) font-medium'
                                 : 'text-muted'
                         "
                         @click="layoutMode = 'expand'"
@@ -530,7 +529,7 @@ const filterChips = computed(() => {
 
                     <div
                         v-if="selectedCall.webhook && props.replayHandler"
-                        class="rounded-lg border border-line bg-(--lens-inset) px-2.5 py-2 space-y-1.5 text-xs"
+                        class="rounded-md bg-(--lens-inset) px-2.5 py-2 space-y-1.5 text-xs"
                     >
                         <div class="flex flex-wrap items-center gap-2">
                             <span class="font-medium text-(--lens-strong) shrink-0">Local tunnel replay</span>
@@ -559,7 +558,7 @@ const filterChips = computed(() => {
                                 :class="
                                     activeReplay.ok
                                         ? statusClass(activeReplay.status)
-                                        : 'bg-(--lens-error-soft) text-(--lens-error) ring-1 ring-inset ring-(--lens-error-ring)'
+                                        : 'bg-(--lens-error-soft) text-(--lens-error)'
                                 "
                             >
                                 {{ activeReplay.status ?? 'ERR' }} {{ activeReplay.statusText }}
@@ -587,7 +586,7 @@ const filterChips = computed(() => {
                             class="px-2.5 py-1 rounded-md font-medium cursor-pointer transition-colors"
                             :class="
                                 inspectorTab === 'response'
-                                    ? 'bg-(--lens-selected) text-(--lens-strong) ring-1 ring-(--lens-line-strong)'
+                                    ? 'bg-(--lens-accent-soft) text-(--lens-accent-text)'
                                     : 'text-muted hover:text-(--lens-strong)'
                             "
                             @click="setInspectorTab('response')"
@@ -599,7 +598,7 @@ const filterChips = computed(() => {
                             class="px-2.5 py-1 rounded-md font-medium cursor-pointer transition-colors"
                             :class="
                                 inspectorTab === 'request'
-                                    ? 'bg-(--lens-selected) text-(--lens-strong) ring-1 ring-(--lens-line-strong)'
+                                    ? 'bg-(--lens-accent-soft) text-(--lens-accent-text)'
                                     : 'text-muted hover:text-(--lens-strong)'
                             "
                             @click="setInspectorTab('request')"
@@ -611,7 +610,7 @@ const filterChips = computed(() => {
                             class="px-2.5 py-1 rounded-md font-medium cursor-pointer transition-colors"
                             :class="
                                 inspectorTab === 'timing'
-                                    ? 'bg-(--lens-selected) text-(--lens-strong) ring-1 ring-(--lens-line-strong)'
+                                    ? 'bg-(--lens-accent-soft) text-(--lens-accent-text)'
                                     : 'text-muted hover:text-(--lens-strong)'
                             "
                             @click="setInspectorTab('timing')"
@@ -660,9 +659,7 @@ const filterChips = computed(() => {
                             </button>
                         </div>
 
-                        <div
-                            class="rounded-lg border border-line bg-(--lens-inset) p-2.5 text-xs font-mono overflow-x-auto"
-                        >
+                        <div class="rounded-md bg-(--lens-inset) p-2.5 text-xs font-mono overflow-x-auto">
                             <template v-if="subTab === 'body'">
                                 <div
                                     v-if="activeReplay?.error"
@@ -739,9 +736,7 @@ const filterChips = computed(() => {
                             </button>
                         </div>
 
-                        <div
-                            class="rounded-lg border border-line bg-(--lens-inset) p-2.5 text-xs font-mono overflow-x-auto space-y-2"
-                        >
+                        <div class="rounded-md bg-(--lens-inset) p-2.5 text-xs font-mono overflow-x-auto space-y-2">
                             <template v-if="subTab === 'headers'">
                                 <DumpValue
                                     v-if="hasHttpValue(selectedCall.requestHeaders)"
@@ -773,7 +768,7 @@ const filterChips = computed(() => {
 
                     <template v-else>
                         <div class="space-y-2.5 text-xs">
-                            <div class="rounded-lg border border-line bg-(--lens-inset) p-3 space-y-2">
+                            <div class="rounded-md bg-(--lens-inset) p-3 space-y-2">
                                 <div class="flex items-center justify-between">
                                     <span class="text-muted">Duration breakdown</span>
                                     <span class="font-mono font-semibold text-(--lens-strong) tabular-nums">{{
@@ -811,9 +806,7 @@ const filterChips = computed(() => {
                                 </div>
                             </div>
 
-                            <div
-                                class="rounded-lg border border-line bg-(--lens-inset) divide-y divide-(--lens-divider) overflow-hidden"
-                            >
+                            <div class="rounded-md bg-(--lens-inset) divide-y divide-(--lens-divider) overflow-hidden">
                                 <div
                                     class="grid grid-cols-1 sm:grid-cols-[7.5rem_minmax(0,1fr)] gap-0.5 sm:gap-3 px-3 py-1.5"
                                 >

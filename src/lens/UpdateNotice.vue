@@ -106,7 +106,7 @@ const close = () => {
     >
         <button
             type="button"
-            class="flex items-center gap-1 px-2 py-0.5 rounded-md ring-1 ring-inset ring-(--lens-accent-ring) bg-(--lens-accent-soft) text-(--lens-accent-text) text-ld-xs font-medium cursor-pointer whitespace-nowrap hover:brightness-95"
+            class="flex items-center gap-1 px-2 py-0.5 rounded-md text-(--lens-accent-text) text-ld-xs font-medium cursor-pointer whitespace-nowrap hover:bg-(--lens-accent-soft)"
             :title="`New LaraDumps version available. ${report?.command ?? ''}`"
             :aria-expanded="open"
             @click="toggle"

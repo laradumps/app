@@ -1,6 +1,15 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { buildSpans, filterSpans, relatedOf, shortSql, type SpanRecord } from './spans.ts';
+import {
+    buildSpans,
+    collapseRepeats,
+    spanName,
+    filterSpans,
+    relatedOf,
+    shortSql,
+    type Span,
+    type SpanRecord
+} from './spans.ts';
 
 const record: SpanRecord = {
     started_at: 1000,
@@ -168,4 +177,68 @@ test('a lens_span payload becomes a custom span ending at its t', () => {
     assert.equal(spans[0].d, 30);
     assert.equal(spans[0].source, 'Import.php:4');
     assert.ok(relatedOf(spans[0], spans).every((r) => r.tab === undefined));
+});
+
+test('the same cache read repeated between other spans collapses into one row', () => {
+    const span = (id: number, kind: Span['kind'], label: string, t: number): Span => ({
+        id,
+        kind,
+        label,
+        t,
+        d: 0,
+        status: 'ok',
+        phase: null,
+        source: '',
+        group: label,
+        detail: {}
+    });
+    const spans = [
+        span(1, 'cache', 'hit permissions', 105),
+        span(2, 'event', 'order.placed', 105.2),
+        span(3, 'cache', 'hit permissions', 106),
+        span(4, 'cache', 'hit permissions', 107),
+        span(5, 'cache', 'set token', 124)
+    ];
+
+    const items = collapseRepeats(spans, 1, 6);
+    assert.deepEqual(
+        items.map((item) => (Array.isArray(item) ? item.map((s) => s.id) : item.id)),
+        [[1, 3, 4], 2, 5]
+    );
+
+    const opened = collapseRepeats(spans, 1, 6, new Set([1]));
+    assert.deepEqual(
+        opened.map((item) => (Array.isArray(item) ? item.map((s) => s.id) : item.id)),
+        [1, 2, 3, 4, 5]
+    );
+});
+
+test('timeline names keep only what tells spans apart', () => {
+    const base = { id: 0, t: 0, d: 0, status: 'ok' as const, phase: null, source: '', group: '', detail: {} };
+    assert.deepEqual(spanName({ ...base, kind: 'query', label: 'select organizations where user_id +1 join' }), {
+        verb: 'select',
+        name: 'organizations'
+    });
+    assert.deepEqual(spanName({ ...base, kind: 'event', label: 'Illuminate\\Auth\\Access\\Events\\GateEvaluated' }), {
+        verb: '',
+        name: 'GateEvaluated'
+    });
+    assert.deepEqual(
+        spanName({
+            ...base,
+            kind: 'cache',
+            label: 'hit user::1::organization-1::permissions',
+            detail: { op: 'hit', key: 'user::1::organization-1::permissions' }
+        }),
+        { verb: 'hit', name: 'user::1::…:permissions' }
+    );
+    assert.deepEqual(
+        spanName({
+            ...base,
+            kind: 'http',
+            label: 'GET https://api.test/v1',
+            detail: { method: 'GET', url: 'https://api.test/v1' }
+        }),
+        { verb: 'GET', name: 'api.test/v1' }
+    );
 });

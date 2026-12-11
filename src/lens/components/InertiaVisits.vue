@@ -39,12 +39,12 @@ const deferredList = (v: InertiaEntry) =>
 export const label = (v: InertiaEntry) => (v.status === 'ok' ? v.kind : v.status);
 const badgeClass = (v: InertiaEntry) =>
     v.status === 'error' || v.status === 'exception' || v.status === 'invalid'
-        ? 'bg-(--lens-error-soft) text-(--lens-error) ring-1 ring-inset ring-(--lens-error-ring)'
+        ? 'bg-(--lens-error-soft) text-(--lens-error)'
         : v.status === 'cancelled'
-          ? 'bg-(--lens-inset) text-muted ring-1 ring-inset ring-(--lens-line-strong)'
+          ? 'bg-(--lens-inset) text-muted'
           : v.kind === 'load'
-            ? 'bg-(--lens-post-soft) text-(--lens-post) ring-1 ring-inset ring-(--lens-post-ring)'
-            : 'bg-(--lens-get-soft) text-(--lens-get) ring-1 ring-inset ring-(--lens-get-ring)';
+            ? 'bg-(--lens-post-soft) text-(--lens-post)'
+            : 'bg-(--lens-get-soft) text-(--lens-get)';
 </script>
 
 <script setup lang="ts">
@@ -91,7 +91,7 @@ defineProps<{ visits: InertiaEntry[]; open?: boolean; plain?: boolean }>();
             >
                 <span
                     v-if="errorList(v).length"
-                    class="px-1.5 py-px rounded-md bg-(--lens-error-soft) text-(--lens-error) ring-1 ring-inset ring-(--lens-error-ring) font-medium text-ld-2xs"
+                    class="px-1.5 py-px rounded-md bg-(--lens-error-soft) text-(--lens-error) font-medium text-ld-2xs"
                     >{{ errorList(v).length }} {{ errorList(v).length === 1 ? 'error' : 'errors' }}</span
                 >
                 <span v-if="Object.keys(v.changes).length">{{ Object.keys(v.changes).length }} changed</span>
@@ -108,7 +108,7 @@ defineProps<{ visits: InertiaEntry[]; open?: boolean; plain?: boolean }>();
         <div class="grid grid-cols-1 @2xl:grid-cols-2 gap-3 px-3 sm:px-4 pb-3.5 @xl:pl-[3.125rem]">
             <div
                 class="min-w-0 flex flex-col gap-3 font-mono text-xs leading-[1.7]"
-                :class="plain ? 'py-1' : 'px-3 py-2.5 rounded-lg border border-line bg-(--lens-inset)'"
+                :class="plain ? 'py-1' : 'px-3 py-2.5 rounded-md bg-(--lens-inset)'"
             >
                 <section v-if="errorList(v).length">
                     <h4 class="mb-1 font-sans text-xs font-medium text-muted">Validation errors</h4>
@@ -177,7 +177,7 @@ defineProps<{ visits: InertiaEntry[]; open?: boolean; plain?: boolean }>();
             </div>
             <div
                 class="min-w-0 font-mono text-xs leading-[1.7]"
-                :class="plain ? 'py-1' : 'px-3 py-2.5 rounded-lg border border-line bg-(--lens-inset)'"
+                :class="plain ? 'py-1' : 'px-3 py-2.5 rounded-md bg-(--lens-inset)'"
             >
                 <h4 class="mb-1 font-sans text-xs font-medium text-muted">Page props · {{ sizeOf(v.size) }}</h4>
                 <VueJsonPretty

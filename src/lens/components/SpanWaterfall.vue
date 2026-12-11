@@ -1,9 +1,19 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
-import { filterSpans, shortSql, SPAN_KIND_LABEL, SPAN_KINDS, type Phase, type Span, type SpanKind } from '../spans';
+import {
+    collapseRepeats,
+    filterSpans,
+    shortSql,
+    spanName,
+    SPAN_KIND_LABEL,
+    SPAN_KINDS,
+    type Phase,
+    type Span,
+    type SpanKind
+} from '../spans';
 import SpanDetail from './SpanDetail.vue';
 
-type Row = { key: string; span?: Span; group?: Span[] };
+type Row = { key: string; span?: Span; group?: Span[]; repeat?: boolean };
 type Place = { left: number; top?: number; bottom?: number; maxHeight: number };
 type OverflowShape = { sql: string; count: number; ms: number };
 
@@ -32,6 +42,7 @@ const emit = defineEmits<{ (e: 'goto', tab: string): void }>();
 const ROW = 26;
 const OVERSCAN = 8;
 const GROUP_MIN = 3;
+const REPEAT_WINDOW = 0.05;
 const MIN_ROWS = 4;
 const POP_WIDTH = 416;
 
@@ -101,12 +112,17 @@ const rows = computed<Row[]>(() => {
         else for (const span of run) out.push({ key: `s${span.id}`, span });
         run = [];
     };
-    for (const span of shown.value) {
+    for (const item of collapseRepeats(shown.value, small, end.value * REPEAT_WINDOW, expanded.value)) {
+        if (Array.isArray(item)) {
+            flush();
+            out.push({ key: `r${item[0].id}`, group: item, repeat: true });
+            continue;
+        }
         const prev = run[run.length - 1];
         const joins =
-            prev && prev.kind === span.kind && span.d <= small && prev.d <= small && span.t - (prev.t + prev.d) <= gap;
+            prev && prev.kind === item.kind && item.d <= small && prev.d <= small && item.t - (prev.t + prev.d) <= gap;
         if (!joins) flush();
-        run.push(span);
+        run.push(item);
     }
     flush();
     return out;
@@ -137,14 +153,15 @@ const ms = (value: number) =>
           ? `${Math.round(value * 1000)} μs`
           : `${value.toFixed(value < 10 ? 1 : 0)} ms`;
 const pct = (value: number) => Math.min(100, Math.max(0, (value / end.value) * 100));
-const labelStyle = (span: Span) => {
-    const from = pct(span.t);
-    const to = pct(span.t + span.d);
-    return from > 55
-        ? { right: `calc(${100 - from}% + 6px)`, maxWidth: `calc(${from}% - 8px)` }
-        : { left: `calc(${to}% + 6px)`, maxWidth: `calc(${100 - to}% - 8px)` };
+const rowTitle = (row: Row) => {
+    const span = row.span ?? row.group![0];
+    const last = row.group?.[row.group.length - 1];
+    const when = last ? `${ms(span.t)}–${ms(last.t)}` : `at ${ms(span.t)}`;
+    const times = row.group ? ` · ${row.group.length} times` : '';
+    const took = row.span && row.span.d > 0 ? ` · ${ms(row.span.d)}` : '';
+    const label = row.group && !row.repeat ? `${row.group.length} ${PLURAL[span.kind]}` : span.label;
+    return `${label} · ${when}${took}${times}${row.span?.source ? ` · ${row.span.source}` : ''}`;
 };
-const groupEnd = (group: Span[]) => pct(group[group.length - 1].t + group[group.length - 1].d);
 const groupTotal = (group: Span[]) => group.reduce((sum, span) => sum + span.d, 0);
 
 const toggle = (kind: SpanKind) => {
@@ -283,39 +300,37 @@ watch(
             />
         </div>
 
-        <div class="px-3 sm:px-3.5 pt-2 pb-1">
-            <div
-                class="relative h-5 rounded-xs overflow-hidden bg-(--lens-line-strong) text-center text-xs leading-5 text-(--lens-strong)"
-            >
-                <span class="absolute inset-y-0 left-0 w-1.5 bg-(--lens-faint)"></span>Total time {{ ms(end) }}
-            </div>
-            <div
-                v-if="phaseBars.length"
-                class="relative mt-1 h-5 rounded-xs overflow-hidden bg-(--lens-inset)"
-            >
-                <div
-                    v-for="(phase, i) in phaseBars"
-                    :key="i"
-                    class="absolute inset-y-0 overflow-hidden whitespace-nowrap text-center text-xs leading-5 text-(--lens-accent-content)"
-                    :class="phase.label === 'Middleware and controller' ? 'bg-(--lens-link)' : 'bg-(--lens-link)/45'"
-                    :style="{ left: `${pct(phase.start)}%`, width: `${Math.max(pct(phase.ms), 0.3)}%` }"
-                    :title="`${phase.label} ${ms(phase.ms)}`"
-                >
-                    {{ pct(phase.ms) > 12 ? `${PHASE_NAME[phase.label] ?? phase.label} ${ms(phase.ms)}` : '' }}
+        <div class="flex items-end px-3 sm:px-3.5 pt-2.5 pb-1.5 border-b border-(--lens-divider)">
+            <div class="w-36 sm:w-64 shrink-0"></div>
+            <div class="relative flex-1 min-w-0">
+                <div class="relative h-1.5 rounded-full overflow-hidden bg-(--lens-inset)">
+                    <div
+                        v-for="(phase, i) in phaseBars"
+                        :key="i"
+                        class="absolute inset-y-0"
+                        :class="
+                            phase.label === 'Middleware and controller'
+                                ? 'bg-(--lens-link)/45'
+                                : 'bg-(--lens-line-strong)'
+                        "
+                        :style="{ left: `${pct(phase.start)}%`, width: `${Math.max(pct(phase.ms), 0.3)}%` }"
+                        :title="`${PHASE_NAME[phase.label] ?? phase.label} ${ms(phase.ms)}`"
+                    ></div>
+                </div>
+                <div class="relative mt-1 h-3.5 text-ld-2xs text-faint font-mono">
+                    <span
+                        v-for="tick in ticks"
+                        :key="tick.f"
+                        class="absolute whitespace-nowrap"
+                        :style="{
+                            left: `${tick.f * 100}%`,
+                            transform: tick.f === 1 ? 'translateX(-100%)' : tick.f === 0 ? 'none' : 'translateX(-50%)'
+                        }"
+                        >{{ tick.f === 0 ? '0' : ms(tick.ms) }}</span
+                    >
                 </div>
             </div>
-            <div class="relative mt-1 h-3.5 text-ld-2xs text-faint font-mono">
-                <span
-                    v-for="tick in ticks"
-                    :key="tick.f"
-                    class="absolute whitespace-nowrap"
-                    :style="{
-                        left: `${tick.f * 100}%`,
-                        transform: tick.f === 1 ? 'translateX(-100%)' : tick.f === 0 ? 'none' : 'translateX(-50%)'
-                    }"
-                    >{{ ms(tick.ms) }}</span
-                >
-            </div>
+            <div class="w-14 sm:w-16 shrink-0"></div>
         </div>
 
         <div
@@ -338,13 +353,13 @@ watch(
                 <div
                     v-for="(row, i) in visible"
                     :key="row.key"
-                    class="absolute inset-x-0 cursor-pointer px-3 sm:px-3.5 text-xs"
-                    :class="[
-                        (first + i) % 2 ? '' : 'bg-(--lens-inset)/50',
-                        row.span && selectedId === row.span.id ? 'bg-(--lens-selected)!' : 'hover:bg-(--lens-raised)'
-                    ]"
+                    class="absolute inset-x-0 flex items-center cursor-pointer px-3 sm:px-3.5 text-xs"
+                    :class="
+                        row.span && selectedId === row.span.id ? 'bg-(--lens-selected)' : 'hover:bg-(--lens-raised)'
+                    "
                     :style="{ top: `${(first + i) * ROW}px`, height: `${ROW}px` }"
                     :data-span="row.span?.id ?? row.group?.[0].id"
+                    :title="rowTitle(row)"
                     role="button"
                     tabindex="-1"
                     :aria-expanded="row.group ? false : undefined"
@@ -352,53 +367,97 @@ watch(
                     @click="onRow(row, $event)"
                     @keydown.enter.space.prevent="onRow(row)"
                 >
-                    <div
-                        v-if="row.span"
-                        class="relative h-full"
-                    >
+                    <div class="flex w-36 sm:w-64 shrink-0 min-w-0 items-center gap-2 pr-2.5">
                         <span
-                            class="absolute top-1/2 h-3 min-w-[3px] -translate-y-1/2 rounded-xs"
-                            :class="[
-                                COLOR[row.span.kind],
-                                row.span.status === 'err'
-                                    ? 'ring-1 ring-(--lens-error)'
-                                    : row.span.status === 'warn' && row.span.d > 0
-                                      ? 'ring-1 ring-(--lens-warn)'
-                                      : ''
-                            ]"
-                            :style="{ left: `${pct(row.span.t)}%`, width: `${pct(row.span.d)}%` }"
+                            class="size-1.5 shrink-0 rounded-full"
+                            :class="COLOR[(row.span ?? row.group![0]).kind]"
                         ></span>
                         <span
-                            class="absolute top-1/2 flex -translate-y-1/2 items-baseline gap-1.5 overflow-hidden whitespace-nowrap"
-                            :style="labelStyle(row.span)"
+                            v-if="row.group && !row.repeat"
+                            class="truncate font-mono text-muted"
+                            >{{ row.group.length }} {{ PLURAL[row.group[0].kind] }}</span
                         >
-                            <span class="shrink-0 font-mono text-ld-2xs text-faint">{{
-                                SPAN_KIND_LABEL[row.span.kind]
-                            }}</span>
-                            <span class="truncate font-mono text-(--lens-strong)">{{ row.span.label }}</span>
-                            <span class="shrink-0 font-mono tabular-nums text-muted">{{
-                                row.span.d > 0 ? ms(row.span.d) : `+${ms(row.span.t)}`
-                            }}</span>
-                        </span>
+                        <span
+                            v-else
+                            class="truncate font-mono"
+                            :class="
+                                (row.span ?? row.group![0]).status === 'err' ? 'text-error' : 'text-(--lens-strong)'
+                            "
+                            ><span
+                                v-if="spanName(row.span ?? row.group![0]).verb"
+                                class="text-faint"
+                                >{{ `${spanName(row.span ?? row.group![0]).verb} ` }}</span
+                            >{{ spanName(row.span ?? row.group![0]).name }}</span
+                        >
+                        <span
+                            v-if="row.repeat"
+                            class="shrink-0 rounded-md bg-(--lens-raised) px-1.5 font-mono font-medium text-ld-2xs text-muted"
+                            >×{{ row.group!.length }}</span
+                        >
+                    </div>
+                    <div class="relative h-full flex-1 min-w-0">
+                        <i
+                            v-for="f in [25, 50, 75]"
+                            :key="f"
+                            class="absolute inset-y-0 w-px bg-(--lens-divider)"
+                            :style="{ left: `${f}%` }"
+                        ></i>
+                        <template v-if="row.span">
+                            <span
+                                v-if="row.span.d > 0"
+                                class="absolute top-1/2 h-2 min-w-[3px] -translate-y-1/2 rounded-xs"
+                                :class="[
+                                    COLOR[row.span.kind],
+                                    row.span.status === 'err'
+                                        ? 'ring-1 ring-(--lens-error)'
+                                        : row.span.status === 'warn'
+                                          ? 'ring-1 ring-(--lens-warn)'
+                                          : ''
+                                ]"
+                                :style="{ left: `${pct(row.span.t)}%`, width: `${pct(row.span.d)}%` }"
+                            ></span>
+                            <span
+                                v-else
+                                class="absolute top-1/2 size-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full"
+                                :class="[
+                                    COLOR[row.span.kind],
+                                    row.span.status === 'err' ? 'ring-1 ring-(--lens-error)' : ''
+                                ]"
+                                :style="{ left: `${pct(row.span.t)}%` }"
+                            ></span>
+                        </template>
+                        <template v-else-if="row.group">
+                            <span
+                                v-for="member in row.group"
+                                :key="member.id"
+                                class="absolute top-1/2 -translate-y-1/2"
+                                :class="[
+                                    COLOR[member.kind],
+                                    member.d > 0
+                                        ? 'h-2 min-w-[3px] rounded-xs'
+                                        : 'size-1.5 -translate-x-1/2 rounded-full'
+                                ]"
+                                :style="
+                                    member.d > 0
+                                        ? { left: `${pct(member.t)}%`, width: `${pct(member.d)}%` }
+                                        : { left: `${pct(member.t)}%` }
+                                "
+                            ></span>
+                        </template>
                     </div>
                     <div
-                        v-else-if="row.group"
-                        class="relative h-full"
+                        class="w-14 sm:w-16 shrink-0 text-right font-mono tabular-nums"
+                        :class="row.span?.status === 'warn' && row.span.d > 0 ? 'text-(--lens-warn)' : 'text-muted'"
                     >
-                        <span
-                            v-for="member in row.group"
-                            :key="member.id"
-                            class="absolute top-1/2 h-3 w-[3px] -translate-y-1/2 rounded-xs"
-                            :class="COLOR[member.kind]"
-                            :style="{ left: `${pct(member.t)}%` }"
-                        ></span>
-                        <span
-                            class="absolute top-1/2 -translate-y-1/2 whitespace-nowrap font-mono text-muted"
-                            :style="{ left: `calc(${groupEnd(row.group)}% + 8px)` }"
-                        >
-                            {{ row.group.length }} {{ PLURAL[row.group[0].kind]
-                            }}<template v-if="groupTotal(row.group) > 0"> · {{ ms(groupTotal(row.group)) }}</template>
-                        </span>
+                        {{
+                            row.span
+                                ? row.span.d > 0
+                                    ? ms(row.span.d)
+                                    : ''
+                                : groupTotal(row.group!) > 0
+                                  ? ms(groupTotal(row.group!))
+                                  : ''
+                        }}
                     </div>
                 </div>
             </div>

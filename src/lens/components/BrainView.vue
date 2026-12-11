@@ -255,7 +255,7 @@ const tabClass = (active: boolean) => [
                         v-if="isOpen(workflowEntry.run_workflow_id) && openActions.length"
                         class="px-3 sm:px-3.5 pt-0.5 pb-3.5 grid grid-cols-1 @3xl:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] gap-2.5"
                     >
-                        <div class="min-w-0 px-2 py-2.5 rounded-lg border border-line bg-(--lens-inset)">
+                        <div class="min-w-0 px-2 py-2.5 rounded-md bg-(--lens-inset)">
                             <div class="flex items-center justify-between gap-2 px-1 mb-1.5">
                                 <span class="text-xs font-medium text-muted"
                                     >Pipeline · {{ openActions.length }}
@@ -312,7 +312,7 @@ const tabClass = (active: boolean) => [
 
                         <div
                             v-if="selectedAction"
-                            class="min-w-0 max-h-96 overflow-auto px-3 py-2.5 rounded-lg border border-line bg-(--lens-inset)"
+                            class="min-w-0 max-h-96 overflow-auto px-3 py-2.5 rounded-md bg-(--lens-inset)"
                         >
                             <div class="flex items-start justify-between gap-2 mb-2">
                                 <div class="min-w-0">

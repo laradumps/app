@@ -7,7 +7,7 @@ import { homeMarkdown, ms } from '../home-markdown';
 type Tab = 'dumps' | 'queries' | 'livewire' | 'inertia' | 'logs' | 'jobs' | 'mail';
 type HomeJob = { name: string; status: string; exception: string };
 type HomeLog = { level: string; message: string; exception: { class: string; file: string; line: number } | null };
-type QueryTimePoint = { ms: number; sql: string; failed: boolean; requestId: string };
+type QueryTimePoint = { ms: number; sql: string; failed: boolean; requestId: string; id: string };
 type Issue = {
     level: 'error' | 'warn' | 'info';
     title: string;
@@ -15,6 +15,7 @@ type Issue = {
     source: string;
     tab: Tab | null;
     select?: string;
+    query?: { requestId: string; id: string };
     action?: { label: string; run: () => void };
 };
 
@@ -35,18 +36,13 @@ const props = defineProps<{
 const emit = defineEmits<{
     (e: 'open', tab: Tab): void;
     (e: 'select', id: string): void;
+    (e: 'select-query', requestId: string, id: string): void;
 }>();
 
 const LIST_LIMIT = 3;
 
 const statusClass = (status: number) =>
-    status >= 500
-        ? 'bg-(--lens-error-soft) text-(--lens-error) ring-(--lens-error-ring)'
-        : status >= 400
-          ? 'bg-(--lens-warn-soft) text-(--lens-warn) ring-(--lens-warn-ring)'
-          : status >= 300
-            ? 'bg-(--lens-get-soft) text-(--lens-get) ring-(--lens-get-ring)'
-            : 'bg-(--lens-post-soft) text-(--lens-post) ring-(--lens-post-ring)';
+    status >= 500 ? 'text-(--lens-error)' : status >= 400 ? 'text-(--lens-warn)' : 'text-faint';
 
 const errorLogs = computed(() => props.logs.filter(isErrorLog));
 const failedJobs = computed(() => props.jobs.filter((job) => job.status === 'Failed'));
@@ -101,6 +97,7 @@ const toolsSwitchedOff = computed(() =>
 );
 const totalDuration = computed(() => props.requests.reduce((sum, r) => sum + r.duration_ms, 0));
 
+const inRequests = (requests: number) => (requests > 1 ? ` · in ${requests} requests` : '');
 const buildIssues = (limit: number) => {
     const list: Issue[] = toolsOn.value.map((t) => ({
         level: 'error',
@@ -136,12 +133,20 @@ const buildIssues = (limit: number) => {
                 tab: null
             });
     }
+    const failed = new Map<string, { detail: string; sources: string[]; times: number }>();
     for (const q of props.stats.failedQueries) {
+        const detail = q.error || q.sql;
+        const seen = failed.get(detail) ?? { detail, sources: [], times: 0 };
+        seen.times++;
+        if (q.source && !seen.sources.includes(q.source)) seen.sources.push(q.source);
+        failed.set(detail, seen);
+    }
+    for (const q of failed.values()) {
         list.push({
             level: 'error',
-            title: 'Query failed',
-            detail: q.error || q.sql,
-            source: q.source,
+            title: q.times > 1 ? `Query failed ${q.times} times` : 'Query failed',
+            detail: q.detail,
+            source: q.sources.join(' · '),
             tab: 'queries'
         });
     }
@@ -166,9 +171,11 @@ const buildIssues = (limit: number) => {
     for (const g of props.stats.nPlusOneGroups.slice(0, limit)) {
         list.push({
             level: 'warn',
-            title: g.suggestion ? `N+1 ×${g.runs} · Try ${g.suggestion}` : `N+1, ran ${g.runs} times`,
+            title:
+                (g.suggestion ? `N+1 ×${g.runs} · Try ${g.suggestion}` : `N+1, ran ${g.runs} times`) +
+                inRequests(g.requests),
             detail: g.sql,
-            source: g.source,
+            source: g.sources.join(' · '),
             tab: 'queries'
         });
     }
@@ -179,7 +186,8 @@ const buildIssues = (limit: number) => {
             title: `Slow query, ${ms(q.time)}`,
             detail: q.sql,
             source: q.source,
-            tab: 'queries'
+            tab: 'queries',
+            query: q.requestId && q.id ? { requestId: q.requestId, id: q.id } : undefined
         });
     }
     for (const r of scope) {
@@ -195,9 +203,9 @@ const buildIssues = (limit: number) => {
     for (const g of props.stats.duplicateGroups.slice(0, limit)) {
         list.push({
             level: 'warn',
-            title: `Duplicate, ran ${g.runs} times`,
+            title: `Duplicate, ran ${g.runs} times${inRequests(g.requests)}`,
             detail: g.sql,
-            source: g.source,
+            source: g.sources.join(' · '),
             tab: 'queries'
         });
     }
@@ -321,7 +329,7 @@ const requestChart = computed(() => {
                 ? 'var(--lens-error)'
                 : dur >= SLOW_REQUEST_MS || r.status >= 400
                   ? 'var(--lens-warn)'
-                  : 'var(--lens-link)';
+                  : 'var(--lens-line-strong)';
         return {
             id: r.id,
             n: offset + i + 1,
@@ -375,12 +383,13 @@ const queryChart = computed(() => {
             ? 'var(--lens-error)'
             : q.ms >= slowQueryMs.value
               ? 'var(--lens-warn)'
-              : 'var(--lens-post)';
+              : 'var(--lens-line-strong)';
         return {
             ms: q.ms,
             sql: q.sql,
             failed: q.failed,
             requestId: q.requestId,
+            id: q.id,
             x: Number((i * step).toFixed(1)),
             y,
             w: Number(w.toFixed(1)),
@@ -436,7 +445,7 @@ const copyForAi = async () => {
             <button
                 v-if="requests.length"
                 type="button"
-                class="px-2 py-0.5 rounded-md border border-(--lens-line-strong) text-xs font-medium cursor-pointer hover:text-(--lens-strong) hover:bg-(--lens-raised)"
+                class="px-2 py-0.5 rounded-md text-xs font-medium text-(--lens-accent-text) cursor-pointer hover:bg-(--lens-accent-soft)"
                 data-lens-part="copy-for-ai"
                 title="Copy everything on this page as Markdown to paste into an AI chat"
                 @click="copyForAi"
@@ -461,7 +470,7 @@ const copyForAi = async () => {
             </p>
             <ul
                 v-else
-                class="divide-y divide-(--lens-divider) rounded-lg border border-line bg-(--lens-inset)"
+                class="divide-y divide-(--lens-divider)"
             >
                 <li
                     v-for="(issue, i) in issues"
@@ -470,9 +479,15 @@ const copyForAi = async () => {
                     <component
                         :is="issue.tab || issue.select ? 'button' : 'div'"
                         type="button"
-                        class="w-full flex flex-wrap sm:flex-nowrap items-start gap-2 px-3 py-2 text-left"
+                        class="w-full flex flex-wrap sm:flex-nowrap items-start gap-2 py-2.5 text-left"
                         :class="{ 'hover:bg-(--lens-raised) cursor-pointer': issue.tab || issue.select }"
-                        @click="issue.select ? emit('select', issue.select) : issue.tab && emit('open', issue.tab)"
+                        @click="
+                            issue.query
+                                ? emit('select-query', issue.query.requestId, issue.query.id)
+                                : issue.select
+                                  ? emit('select', issue.select)
+                                  : issue.tab && emit('open', issue.tab)
+                        "
                     >
                         <span
                             class="mt-1.5 w-2 h-2 rounded-full shrink-0"
@@ -494,7 +509,7 @@ const copyForAi = async () => {
                         <button
                             v-if="issue.action"
                             type="button"
-                            class="shrink-0 px-2 py-0.5 rounded-md border border-(--lens-line-strong) text-xs font-medium cursor-pointer hover:text-(--lens-strong) hover:bg-(--lens-raised)"
+                            class="shrink-0 px-2 py-0.5 rounded-md text-xs font-medium text-(--lens-accent-text) cursor-pointer hover:bg-(--lens-accent-soft)"
                             data-lens-part="debug-tool-off"
                             title="Turns it off on this app's pages from the next request"
                             @click="issue.action.run()"
@@ -514,30 +529,31 @@ const copyForAi = async () => {
 
         <section
             v-if="metrics.length"
-            class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2"
+            class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-x-4 gap-y-3"
         >
             <button
                 v-for="m in metrics"
                 :key="m.tab"
                 type="button"
-                class="flex flex-col gap-0.5 rounded-lg border border-line bg-(--lens-inset) px-3 py-2 text-left hover:border-(--lens-line-strong) transition-colors cursor-pointer"
+                class="group flex flex-col gap-0.5 py-1 text-left cursor-pointer"
                 @click="emit('open', m.tab)"
             >
-                <span class="text-ld-xs text-muted">{{ m.label }}</span>
+                <span class="text-ld-xs text-muted group-hover:text-(--lens-accent-text)">{{ m.label }}</span>
                 <span
-                    class="font-mono font-semibold tabular-nums text-base leading-tight"
+                    class="font-mono font-medium tabular-nums text-xl leading-tight"
+                    :class="m.value === 0 || m.value === '0' ? 'text-faint' : 'text-(--lens-strong)'"
+                    >{{ m.value }}</span
+                >
+                <span
+                    v-if="m.detail || (m.tab === 'queries' && queryNotes.length)"
+                    class="text-ld-2xs font-mono truncate"
                     :class="
                         m.alert === 'error'
                             ? 'text-(--lens-error)'
                             : m.alert === 'warn'
                               ? 'text-(--lens-warn)'
-                              : 'text-(--lens-strong)'
+                              : 'text-faint'
                     "
-                    >{{ m.value }}</span
-                >
-                <span
-                    v-if="m.detail || (m.tab === 'queries' && queryNotes.length)"
-                    class="text-ld-2xs text-faint font-mono truncate"
                 >
                     {{ [m.detail, m.tab === 'queries' ? queryNotes.join(' · ') : ''].filter(Boolean).join(' · ') }}
                 </span>
@@ -546,9 +562,9 @@ const copyForAi = async () => {
 
         <section
             v-if="requests.length > 0"
-            class="grid grid-cols-1 md:grid-cols-2 gap-3"
+            class="grid grid-cols-1 md:grid-cols-2 gap-6"
         >
-            <div class="rounded-lg border border-line bg-(--lens-inset) p-3 flex flex-col gap-2">
+            <div class="flex flex-col gap-2">
                 <div class="flex items-baseline justify-between gap-2">
                     <h3 class="text-xs font-medium text-muted">Request duration</h3>
                     <div class="flex items-baseline gap-2 font-mono text-ld-xs tabular-nums">
@@ -603,7 +619,9 @@ const copyForAi = async () => {
                             :width="bar.w"
                             :height="bar.h"
                             rx="2"
-                            :fill="bar.color"
+                            :fill="
+                                bar.isPeak && bar.color === 'var(--lens-line-strong)' ? 'var(--lens-accent)' : bar.color
+                            "
                             :opacity="hoveredRequest === idx || (hoveredRequest === null && bar.isPeak) ? 1 : 0.72"
                             class="cursor-pointer transition-opacity"
                             @mouseenter="hoveredRequest = idx"
@@ -633,7 +651,7 @@ const copyForAi = async () => {
                 </div>
             </div>
 
-            <div class="rounded-lg border border-line bg-(--lens-inset) p-3 flex flex-col gap-2">
+            <div class="flex flex-col gap-2">
                 <div class="flex items-baseline justify-between gap-2">
                     <h3 class="text-xs font-medium text-muted">Query latency</h3>
                     <div
@@ -694,11 +712,17 @@ const copyForAi = async () => {
                             :width="bar.w"
                             :height="bar.h"
                             rx="1.5"
-                            :fill="bar.color"
+                            :fill="
+                                bar.isPeak && bar.color === 'var(--lens-line-strong)' ? 'var(--lens-accent)' : bar.color
+                            "
                             :opacity="hoveredQuery === idx || (hoveredQuery === null && bar.isPeak) ? 1 : 0.72"
                             class="cursor-pointer transition-opacity"
                             @mouseenter="hoveredQuery = idx"
-                            @click="bar.requestId ? emit('select', bar.requestId) : emit('open', 'queries')"
+                            @click="
+                                bar.requestId && bar.id
+                                    ? emit('select-query', bar.requestId, bar.id)
+                                    : emit('open', 'queries')
+                            "
                         >
                             <title>{{ ms(bar.ms) }} · {{ bar.sql }}</title>
                         </rect>
@@ -729,20 +753,21 @@ const copyForAi = async () => {
 
         <section v-if="requests.length > 1">
             <h3 class="text-xs font-medium text-muted mb-1.5">Slowest requests</h3>
-            <ul class="divide-y divide-(--lens-divider) rounded-lg border border-line bg-(--lens-inset)">
+            <ul class="divide-y divide-(--lens-divider)">
                 <li
                     v-for="r in slowestRequests"
                     :key="r.id"
                 >
                     <button
                         type="button"
-                        class="w-full flex items-center gap-2 px-3 py-2 text-left hover:bg-(--lens-raised) cursor-pointer"
+                        class="w-full flex items-center gap-2 py-2 text-left hover:bg-(--lens-raised) cursor-pointer"
+                        :title="`${r.status} ${r.method} ${r.path}`"
                         @click="emit('select', r.id)"
                     >
                         <span
-                            class="px-1.5 py-px rounded-md text-ld-2xs font-medium ring-1 ring-inset font-mono shrink-0"
+                            class="w-6 text-ld-2xs font-medium font-mono shrink-0"
                             :class="statusClass(r.status)"
-                            >{{ r.status }}</span
+                            >{{ r.status >= 200 && r.status < 300 ? '' : r.status }}</span
                         >
                         <span class="font-mono font-semibold text-xs shrink-0">{{ r.method }}</span>
                         <span

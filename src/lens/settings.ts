@@ -72,6 +72,14 @@ export const LENS_OBSERVERS = [
 export type LensObserverKey = (typeof LENS_OBSERVERS)[number]['key'];
 export type LensObserversState = Partial<Record<LensObserverKey, boolean>>;
 
+export interface LensStoreState {
+    used_bytes: number;
+    limit_mb: number;
+    history_bytes: number;
+}
+
+export const STORE_LIMITS_MB = [10, 25, 50, 100, 250, 500];
+
 export interface LensPluginState {
     id: string;
     label: string;
@@ -132,6 +140,8 @@ export type LensSettings = {
     hiddenTabs: HideableTab[];
     tabAlert: boolean;
     tabIcons: boolean;
+    pillSummary: boolean;
+    queryColors: boolean;
     pinnedTab: string | null;
     glass: number;
 };
@@ -140,6 +150,8 @@ export const DEFAULT_SETTINGS: LensSettings = {
     hiddenTabs: [],
     tabAlert: true,
     tabIcons: true,
+    pillSummary: false,
+    queryColors: true,
     pinnedTab: null,
     glass: 0
 };
@@ -153,6 +165,8 @@ export function readSettings(): LensSettings {
                 : [],
             tabAlert: saved.tabAlert !== false,
             tabIcons: saved.tabIcons !== false,
+            pillSummary: saved.pillSummary === true,
+            queryColors: saved.queryColors !== false,
             pinnedTab:
                 typeof saved.pinnedTab === 'string' && /^[\w:-]{1,80}$/.test(saved.pinnedTab) ? saved.pinnedTab : null,
             glass: Number.isFinite(saved.glass) ? Math.min(100, Math.max(0, Math.round(saved.glass))) : 0

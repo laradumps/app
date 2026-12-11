@@ -667,7 +667,7 @@ const addresses = computed(() =>
                                 class="flex-1 min-h-0 overflow-auto p-4 bg-base-100"
                             >
                                 <div
-                                    class="rounded-lg border border-line bg-(--lens-inset) divide-y divide-(--lens-divider) overflow-hidden"
+                                    class="rounded-md bg-(--lens-inset) divide-y divide-(--lens-divider) overflow-hidden"
                                 >
                                     <div
                                         v-for="(hdr, idx) in parsedHeaders"
