@@ -825,7 +825,7 @@ onUnmounted(() => window.removeEventListener('resize', updateHiddenUnseen));
                         </span>
 
                         <span
-                            v-if="!nativeSkin && !showIcons && isClosable(screen.screen_name)"
+                            v-if="!nativeSkin && !showIcons && !isVertical && isClosable(screen.screen_name)"
                             role="button"
                             tabindex="-1"
                             @click.stop="closeTab(screen.screen_name)"
