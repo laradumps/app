@@ -50,7 +50,9 @@ const openCommands = (event: MouseEvent) => {
         ></span>
         <button
             type="button"
+            data-ld-action="icon"
             :aria-pressed="pauseStore.is_paused"
+            :aria-label="pauseStore.is_paused ? 'Resume dumps' : 'Pause dumps'"
             :title="pauseStore.is_paused ? 'Resume dumps (Ctrl+P)' : 'Pause dumps (Ctrl+P)'"
             @click="pauseStore.toggle()"
         >
@@ -58,11 +60,12 @@ const openCommands = (event: MouseEvent) => {
                 :name="pauseStore.is_paused ? 'play' : 'pause'"
                 class="size-4"
             />
-            <span>{{ pauseStore.is_paused ? 'Resume' : 'Pause' }}</span>
         </button>
         <button
             v-if="!isViewer"
             type="button"
+            data-ld-action="icon"
+            :aria-label="$t('clear_screen')"
             :title="`${$t('clear_screen')} (${clearShortcut})`"
             :disabled="!canClear"
             @click="clearScreen"
@@ -71,7 +74,6 @@ const openCommands = (event: MouseEvent) => {
                 name="trash"
                 class="size-4"
             />
-            <span>Clear</span>
         </button>
         <span
             class="ld-win-separator"

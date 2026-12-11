@@ -64,15 +64,15 @@ const navItems = computed<PageNavItem[]>(() =>
 const current = computed(() => navItems.value.find((item) => item.id === settingsPage.value));
 
 const sectionDescriptions: Record<string, string> = {
-    app: 'Language and startup behavior for LaraDumps.',
-    updates: 'Release checks, v5 beta program, and rollback to 4.x.',
-    appearance: 'Control navigation layout, window translucency, and typography.',
-    themes: 'Choose a built-in theme, install community skins, or customize colors.',
-    notifications: 'Configure desktop alerts and dock badge counters.',
-    shortcuts: 'Customize keyboard shortcuts for search, clearing, and navigation.',
-    capture: 'Keep memory usage predictable during heavy local debugging sessions.',
-    integrations: 'Configure your IDE handler and external editor links.',
-    mcp: 'Expose dumps and logs to AI coding agents over local MCP.'
+    app: 'Language and startup.',
+    updates: 'Release checks, the v5 beta and rollback to 4.x.',
+    appearance: 'Layout, window transparency and type.',
+    themes: 'Built-in themes, community skins and custom colors.',
+    notifications: 'Unread count and desktop alerts.',
+    shortcuts: 'Keys for search, clearing and navigation.',
+    capture: 'Keep memory predictable during heavy debugging.',
+    integrations: 'Your editor and file links.',
+    mcp: 'Share dumps and logs with AI coding agents over local MCP.'
 };
 
 const currentDescription = computed(() => (settingsPage.value ? (sectionDescriptions[settingsPage.value] ?? '') : ''));

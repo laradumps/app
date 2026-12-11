@@ -5,6 +5,7 @@ import { useMcpStore } from '@/store/mcp';
 import { useToastStore } from '@ui/stores/toast';
 import { useSettingsSave } from '@/composables/useSettingsSave';
 import McpToolsTable from './McpToolsTable.vue';
+import SettingsRow from '../SettingsRow.vue';
 
 const settingsStore = useSettingsStore();
 const mcpStore = useMcpStore();
@@ -16,21 +17,27 @@ const mcpClient = ref<'cursor' | 'claude' | 'opencode'>('cursor');
 const activeTab = ref<'setup' | 'tools'>('setup');
 
 const tools = [
-    { name: 'get_logs', description: 'Get all logs' },
-    { name: 'get_log_details', description: 'Get full details of a specific log by ID' },
-    { name: 'get_dumps', description: 'Get all dumps' },
-    { name: 'get_project_info', description: 'Get current project information' },
-    { name: 'search_dumps', description: 'Search across dumps and logs' },
-    { name: 'analyze_last_exception', description: 'Analyze the most recent exception or error log (Prompt)' },
-    { name: 'summarize_logs', description: 'Summarize the recent application logs (Prompt)' }
+    { name: 'get_logs', description: 'All logs.' },
+    { name: 'get_log_details', description: 'Full details of one log, by ID.' },
+    { name: 'get_dumps', description: 'All dumps.' },
+    { name: 'get_project_info', description: 'The current project.' },
+    { name: 'search_dumps', description: 'Search dumps and logs.' },
+    { name: 'analyze_last_exception', description: 'Prompt: analyze the latest exception or error log.' },
+    { name: 'summarize_logs', description: 'Prompt: summarize recent application logs.' }
 ];
 
 const actions = [
-    { name: 'clear_dumps', description: 'Clears all dumps' },
-    { name: 'clear_logs', description: 'Clears all logs' },
-    { name: 'confetti', description: 'Fires a confetti animation on the main application screen' },
-    { name: 'toggle_env', description: 'Enable, disable or toggle a environment/watcher for the current project.' }
+    { name: 'clear_dumps', description: 'Clear all dumps.' },
+    { name: 'clear_logs', description: 'Clear all logs.' },
+    { name: 'confetti', description: 'Fire confetti on the main window.' },
+    { name: 'toggle_env', description: 'Turn an environment or watcher on or off for the current project.' }
 ];
+
+const clients = [
+    { id: 'cursor', label: 'Cursor' },
+    { id: 'claude', label: 'Claude Code' },
+    { id: 'opencode', label: 'OpenCode' }
+] as const;
 
 onMounted(async () => {
     mcpServerPath.value = await window.ipcRenderer.invoke('get-mcp-server-path');
@@ -45,7 +52,7 @@ const saveMcpSettings = async () => {
 
 const copyMcpCommand = (command: string) => {
     navigator.clipboard.writeText(command);
-    toast.show('Command copied to clipboard', 'success');
+    toast.show('Command copied', 'success');
 };
 
 const copyMcpConfig = () => {
@@ -64,18 +71,15 @@ const copyMcpConfig = () => {
     }
 
     navigator.clipboard.writeText(typeof config === 'string' ? config : JSON.stringify(config, null, 2));
-    toast.show(
-        mcpClient.value === 'claude' ? 'CLI command copied to clipboard' : 'Configuration JSON copied to clipboard',
-        'success'
-    );
+    toast.show(mcpClient.value === 'claude' ? 'Command copied' : 'Configuration copied', 'success');
 };
 </script>
 
 <template>
-    <div class="flex flex-col gap-3">
+    <div class="flex flex-col gap-4">
         <div
             role="tablist"
-            class="tabs tabs-box bg-base-200/50 gap-1"
+            class="tabs tabs-box gap-1 self-start"
         >
             <input
                 type="radio"
@@ -95,97 +99,112 @@ const copyMcpConfig = () => {
             />
         </div>
 
-        <!-- Setup -->
-        <div
-            v-if="activeTab === 'setup'"
-            class="flex flex-col gap-2"
-        >
-            <div class="grid grid-cols-2 gap-3">
-                <fieldset class="fieldset">
-                    <legend class="fieldset-legend">Port</legend>
+        <template v-if="activeTab === 'setup'">
+            <div>
+                <SettingsRow
+                    label="Streamable HTTP"
+                    hint="Agents connect to the app over local HTTP."
+                >
+                    <input
+                        type="checkbox"
+                        class="toggle toggle-sm toggle-accent"
+                        aria-label="Streamable HTTP"
+                        v-model="settingsStore.settings.mcp_enabled"
+                        @change="saveMcpSettings"
+                    />
+                </SettingsRow>
+
+                <SettingsRow
+                    label="Port"
+                    hint="Local port the server listens on."
+                >
                     <input
                         type="number"
-                        class="input input-sm w-full"
+                        class="input input-sm w-28"
+                        aria-label="Port"
                         v-model="settingsStore.settings.mcp_port"
                         @change="saveMcpSettings"
                         placeholder="3002"
                     />
-                </fieldset>
+                </SettingsRow>
 
-                <fieldset class="fieldset">
-                    <legend class="fieldset-legend">Limit Payload objects</legend>
-                    <div
-                        class="tooltip w-full"
-                        data-tip="Max number of items returned to AI (dumps and logs)"
+                <SettingsRow
+                    label="Payload limit"
+                    hint="Most dumps and logs returned to an agent at once."
+                >
+                    <input
+                        type="number"
+                        class="input input-sm w-28"
+                        aria-label="Payload limit"
+                        v-model="settingsStore.settings.mcp_limit_payload_objects"
+                        @change="saveMcpSettings"
+                        placeholder="10"
+                    />
+                </SettingsRow>
+
+                <SettingsRow>
+                    <template #label>
+                        <span>Stdio command</span>
+                        <code class="mt-0.5 block font-mono text-ld-xs font-normal break-all text-base-content/55">{{
+                            stdioCommand()
+                        }}</code>
+                    </template>
+                    <button
+                        type="button"
+                        class="btn btn-xs"
+                        @click="copyMcpCommand(stdioCommand())"
                     >
-                        <input
-                            type="number"
-                            class="input input-sm w-full"
-                            v-model="settingsStore.settings.mcp_limit_payload_objects"
-                            @change="saveMcpSettings"
-                            placeholder="10"
-                        />
-                    </div>
-                </fieldset>
+                        Copy
+                    </button>
+                </SettingsRow>
             </div>
 
-            <div class="divider my-1">Modes</div>
-
-            <!-- Native Mode -->
-            <div class="flex flex-col gap-2 p-3 bg-base-100 border border-base-300 rounded-box relative">
-                <div class="flex justify-between items-center">
-                    <h4 class="font-bold text-sm">Native (Streamable HTTP)</h4>
-                    <input
-                        type="checkbox"
-                        class="toggle toggle-primary"
-                        v-model="settingsStore.settings.mcp_enabled"
-                        @change="saveMcpSettings"
-                    />
-                </div>
-
-                <div
-                    v-if="settingsStore.settings.mcp_enabled"
-                    class="mt-2 space-y-3"
-                >
-                    <div class="tabs tabs-box bg-base-200/50 gap-1">
+            <section
+                v-if="settingsStore.settings.mcp_enabled"
+                class="flex flex-col gap-2"
+            >
+                <div class="flex items-center justify-between gap-3">
+                    <div
+                        role="tablist"
+                        class="tabs tabs-box tabs-sm gap-1"
+                    >
                         <input
+                            v-for="client in clients"
+                            :key="client.id"
                             type="radio"
                             name="mcp_conf_tabs"
-                            class="tab tab-sm"
-                            aria-label="Cursor"
-                            :checked="mcpClient === 'cursor'"
-                            @click="mcpClient = 'cursor'"
-                        />
-                        <input
-                            type="radio"
-                            name="mcp_conf_tabs"
-                            class="tab tab-sm"
-                            aria-label="Claude Code (CLI)"
-                            :checked="mcpClient === 'claude'"
-                            @click="mcpClient = 'claude'"
-                        />
-                        <input
-                            type="radio"
-                            name="mcp_conf_tabs"
-                            class="tab tab-sm"
-                            aria-label="OpenCode"
-                            :checked="mcpClient === 'opencode'"
-                            @click="mcpClient = 'opencode'"
+                            class="tab"
+                            :aria-label="client.label"
+                            :checked="mcpClient === client.id"
+                            @click="mcpClient = client.id"
                         />
                     </div>
-
-                    <div class="mockup-code w-full shadow-sm bg-base-300 text-ld-xs">
-                        <pre v-if="mcpClient === 'cursor'"><code>{
+                    <button
+                        type="button"
+                        class="btn btn-xs"
+                        @click="copyMcpConfig"
+                    >
+                        Copy
+                    </button>
+                </div>
+                <pre
+                    v-if="mcpClient === 'cursor'"
+                    class="ld-mcp-code"
+                ><code>{
   "mcpServers": {
     "LaraDumps": {
        "url": "http://127.0.0.1:{{ settingsStore.settings.mcp_port }}/mcp"
     }
   }
 }</code></pre>
-                        <pre
-                            v-if="mcpClient === 'claude'"
-                        ><code>claude mcp add laradumps http://127.0.0.1:{{ settingsStore.settings.mcp_port }}/mcp --transport http</code></pre>
-                        <pre v-if="mcpClient === 'opencode'"><code>{
+                <pre
+                    v-if="mcpClient === 'claude'"
+                    class="ld-mcp-code"
+                ><code>claude mcp add laradumps http://127.0.0.1:{{ settingsStore.settings.mcp_port }}/mcp --transport http</code></pre>
+                <pre
+                    v-if="mcpClient === 'opencode'"
+                    class="ld-mcp-code"
+                ><code>{
   "$schema": "https://opencode.ai/config.json",
   "mcp": {
     "LaraDumps": {
@@ -194,81 +213,61 @@ const copyMcpConfig = () => {
     }
   }
 }</code></pre>
-                        <button
-                            class="btn btn-xs btn-ghost absolute top-2 right-2"
-                            @click="copyMcpConfig"
-                        >
-                            {{ mcpClient === 'claude' ? 'Copy Command' : 'Copy JSON' }}
-                        </button>
-                    </div>
-                </div>
-            </div>
+            </section>
 
-            <!-- Stdio Mode -->
-            <div class="flex flex-col gap-2 p-3 bg-base-100 border border-base-300 rounded-box">
-                <h4 class="font-bold text-sm">Stdio Command</h4>
-                <div class="join w-full mt-1">
-                    <input
-                        type="text"
-                        class="input input-sm join-item w-full font-mono bg-base-200 text-ld-xs"
-                        :value="stdioCommand()"
-                        readonly
-                    />
-                    <button
-                        class="btn btn-sm btn-neutral join-item"
-                        @click="copyMcpCommand(stdioCommand())"
-                    >
-                        Copy
-                    </button>
-                </div>
-            </div>
-
-            <!-- Server Logs -->
-            <div class="flex flex-col gap-2 mt-2">
-                <div class="flex justify-between items-center px-1">
-                    <h4 class="font-bold text-sm">Server Logs</h4>
+            <section class="flex flex-col gap-2">
+                <div class="flex items-baseline justify-between gap-3">
+                    <h3 class="text-ld-md font-medium text-base-content">Server log</h3>
                     <span
                         v-if="mcpStore.logs.length > 0"
-                        class="text-ld-2xs opacity-50"
-                        >Showing last {{ mcpStore.logs.length }} logs (newest first)</span
+                        class="text-ld-xs text-base-content/55"
+                        >Last {{ mcpStore.logs.length }}, newest first</span
                     >
                 </div>
-                <div
-                    class="mockup-code bg-base-300 w-full text-ld-xs shadow-sm max-h-60 overflow-y-auto overflow-x-hidden"
-                >
-                    <pre
+                <div class="ld-mcp-code max-h-60 overflow-y-auto">
+                    <p
                         v-for="(log, index) in [...mcpStore.logs].reverse()"
                         :key="index"
                         :class="{
                             'text-error': log.includes('[error]'),
-                            'text-success': log.includes('[success]'),
-                            'text-info': log.includes('[info]')
+                            'text-success': log.includes('[success]')
                         }"
                         class="whitespace-pre-wrap break-all"
-                    ><code>{{ log }}</code></pre>
-                    <pre
+                        v-text="log"
+                    ></p>
+                    <p
                         v-if="mcpStore.logs.length === 0"
-                        class="opacity-50"
-                    ><code>Waiting for logs...</code></pre>
+                        class="text-base-content/55"
+                        v-text="'Waiting for logs…'"
+                    ></p>
                 </div>
-            </div>
-        </div>
+            </section>
+        </template>
 
-        <!-- Tools -->
-        <div
-            v-if="activeTab === 'tools'"
-            class="flex flex-col gap-3"
-        >
+        <template v-if="activeTab === 'tools'">
             <McpToolsTable
-                title="Data Retrieval & Analysis"
-                name-header="Tool Name"
+                title="Data and analysis"
                 :rows="tools"
             />
             <McpToolsTable
                 title="Actions"
-                name-header="Action Name"
                 :rows="actions"
             />
-        </div>
+        </template>
     </div>
 </template>
+
+<style scoped>
+.ld-mcp-code {
+    margin: 0;
+    padding: 0.625rem 0.75rem;
+    border: 1px solid color-mix(in oklab, var(--color-base-content) 10%, transparent);
+    border-radius: var(--radius-box);
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    line-height: 1.55;
+    color: color-mix(in oklab, var(--color-base-content) 80%, transparent);
+    white-space: pre-wrap;
+    word-break: break-all;
+}
+</style>

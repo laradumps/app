@@ -874,6 +874,12 @@ html[data-fluent]:is(.glass-enabled, [data-theme='aurora']) [data-ld-part='windo
 html[data-fluent]:is(.glass-enabled, [data-theme='aurora']) [data-ld-part='window'] main .bg-base-200 {
     background-color: var(--win-layer) !important;
 }
+html[data-fluent] [data-ld-part='window'] {
+    --win-layer: var(--color-base-100);
+}
+html[data-fluent]:is(.glass-enabled, [data-theme='aurora']) [data-ld-part='window'] {
+    --win-layer: color-mix(in oklab, var(--color-base-100) var(--glass-pct, 85%), transparent);
+}
 html[data-fluent] [data-ld-part='window'] main {
     background-color: var(--win-layer);
 }
@@ -1270,16 +1276,6 @@ html[data-fluent] .ld-page-nav [aria-current='page'] {
     background-color: color-mix(in oklab, var(--color-base-content) 7%, transparent) !important;
     color: var(--color-base-content) !important;
 }
-html[data-fluent] .ld-page-nav [aria-current='page']::before {
-    content: '';
-    position: absolute;
-    left: 0;
-    top: 6px;
-    bottom: 6px;
-    width: 3px;
-    border-radius: 99px;
-    background-color: var(--ld-accent, var(--color-primary));
-}
 
 html:is([data-mac-native], [data-fluent]) [data-ld-part='window'][data-theme='dark'] {
     --color-base-100: #161615;
@@ -1346,7 +1342,7 @@ html[data-mac-native] [data-ld-part='sidebar'] .ld-tab.is-vertical.is-active [da
     color: var(--color-base-content) !important;
 }
 
-/* Native Windows 11 Fluent Left Sidebar (NavigationView): 4px corners + 3px vertical accent indicator pill. */
+/* Native Windows 11 Fluent Left Sidebar: 4px corners, gray selected pill, no accent bar. */
 html[data-fluent] [data-ld-part='sidebar'] .ld-tab.is-vertical {
     position: relative;
     border-radius: 4px;
@@ -1355,16 +1351,6 @@ html[data-fluent] [data-ld-part='sidebar'] .ld-tab.is-vertical.is-active {
     background-color: color-mix(in oklab, var(--color-base-content) 7%, transparent) !important;
     color: var(--color-base-content) !important;
     box-shadow: none !important;
-}
-html[data-fluent] [data-ld-part='sidebar'] .ld-tab.is-vertical.is-active::before {
-    content: '';
-    position: absolute;
-    left: 0;
-    top: 7px;
-    bottom: 7px;
-    width: 3px;
-    border-radius: 99px;
-    background-color: var(--ld-accent, var(--color-primary));
 }
 
 /* Lens-aligned Home dump rows on native skins (compatible with all built-in and store non-terminal themes). */
@@ -1805,4 +1791,115 @@ html[data-fluent] .ld-win-statusbar[data-ld-native-bar] {
 }
 .ld-sql-code .hljs-comment {
     color: color-mix(in oklab, var(--color-base-content) 45%, transparent) !important;
+}
+
+html[data-fluent] :is(.welcome-drift, .welcome-grid) {
+    display: none;
+}
+html[data-fluent] [data-ld-part='empty-hero'] img {
+    opacity: 1;
+    filter: none;
+}
+html[data-fluent] [data-ld-part='empty-hero'] [data-ld-token='plain'] {
+    color: var(--color-base-content);
+}
+html[data-fluent] [data-ld-part='empty-hero'] [data-ld-token='paren'] {
+    color: #fdbe16;
+}
+html[data-fluent] [data-ld-part='empty-hero'] [data-ld-token='string'] {
+    color: color-mix(in oklab, var(--color-success) 70%, var(--color-base-content));
+}
+html[data-fluent] [data-ld-part='hero-wordmark'] {
+    color: color-mix(in oklab, var(--color-base-content) 70%, transparent);
+}
+html[data-fluent] [data-ld-part='empty-hero'] h1 {
+    font-size: var(--win-text-title);
+    color: var(--color-base-content);
+}
+html[data-fluent] [data-ld-part='empty-hero'] p {
+    font-size: var(--win-text-body);
+    color: color-mix(in oklab, var(--color-base-content) 70%, transparent);
+}
+
+html[data-fluent] .ld-sidebar-heading {
+    text-transform: none;
+    letter-spacing: normal;
+    font-size: var(--win-text-caption);
+    font-weight: 500;
+    color: color-mix(in oklab, var(--color-base-content) 55%, transparent);
+}
+html[data-fluent] [data-ld-part='sidebar'] :is(.ld-tab, button) {
+    font-size: var(--win-text-control);
+    font-weight: 400;
+}
+html[data-fluent] [data-ld-part='sidebar'] .ld-sidebar-value {
+    font-family: inherit;
+    font-size: var(--win-text-caption);
+    font-weight: 400;
+}
+
+html[data-fluent] .ld-settings-row {
+    padding-inline: 0;
+    background: transparent;
+    border-radius: 0 !important;
+}
+html[data-fluent] [data-ld-part='update-status'] {
+    padding: 0 0 1rem;
+    border-width: 0 0 1px;
+    border-radius: 0;
+    background: transparent !important;
+}
+html[data-fluent] [data-ld-part='update-status-icon'] {
+    width: auto;
+    background: none;
+    border: 0;
+}
+html[data-fluent] [data-ld-part='update-confirm'] {
+    margin-top: 0;
+    padding: 0.75rem 0 0;
+    border-width: 1px 0 0;
+    border-radius: 0;
+    background: transparent !important;
+}
+html[data-fluent] .ld-page .btn {
+    font-size: var(--win-text-control);
+    font-weight: 400;
+    box-shadow: none;
+}
+html[data-fluent] .ld-page .btn:not(.btn-primary, .btn-warning, .btn-error, .btn-ghost, .btn-link) {
+    --btn-bg: color-mix(in oklab, var(--color-base-content) 4%, var(--color-base-100));
+    --btn-border: color-mix(in oklab, var(--color-base-content) 12%, transparent);
+    --btn-fg: var(--color-base-content);
+}
+html[data-fluent] .ld-page .btn-primary {
+    --btn-color: var(--ld-accent, var(--color-primary));
+    --btn-fg: var(--ld-accent-content, #fff);
+}
+html[data-fluent] .ld-page :is(.input, .select) {
+    border-color: color-mix(in oklab, var(--color-base-content) 12%, transparent);
+    box-shadow: none;
+    font-size: var(--win-text-control);
+}
+html[data-fluent] .ld-page .tabs-box {
+    padding: 2px;
+    gap: 2px;
+    border-radius: 6px;
+    background-color: color-mix(in oklab, var(--color-base-content) 6%, transparent);
+    box-shadow: none;
+}
+html[data-fluent] .ld-page .tabs-box .tab {
+    border-radius: 4px;
+    font-size: var(--win-text-control);
+}
+html[data-fluent] .toggle:checked {
+    --input-color: var(--ld-accent, var(--color-primary));
+    border-color: var(--input-color);
+    background-color: var(--input-color);
+}
+html[data-fluent] .toggle:checked::before {
+    background-color: var(--ld-accent-content, #fff);
+}
+html[data-fluent] .ld-win-project .text-error {
+    font-weight: 500;
+    color: color-mix(in oklab, var(--color-base-content) 70%, transparent);
 }

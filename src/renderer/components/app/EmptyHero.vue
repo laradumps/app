@@ -15,7 +15,7 @@ import { useI18n } from 'vue-i18n';
 import AmbientBackdrop from '@/components/app/AmbientBackdrop.vue';
 import { emptyHeroTopOffset } from '@/utils/emptyHeroOffset';
 import { emptyExample, emptyMacTitle, exampleTokens } from '@ui/empty-examples';
-import { useNativeSkin } from '@ui/composables/useWindowsNative';
+import { useNativeSkin, useWindowsNative } from '@ui/composables/useWindowsNative';
 import logo from '../../../img/icon.png';
 
 const props = defineProps<{ screen: string }>();
@@ -39,6 +39,7 @@ const dropBackdrop = () => {
 
 const { t } = useI18n();
 const nativeSkin = useNativeSkin();
+const windowsNative = useWindowsNative();
 
 const heroRef = ref<HTMLElement | null>(null);
 const innerRef = ref<HTMLElement | null>(null);
@@ -69,7 +70,11 @@ const TOKEN_CLASSES: Record<CodeToken['kind'], string> = {
     plain: 'text-base-content/50'
 };
 const tokenClass = (kind: CodeToken['kind'] = 'plain') => TOKEN_CLASSES[kind];
-const title = computed(() => (nativeSkin.value ? emptyMacTitle(props.screen) : t('empty')));
+const title = computed(() => {
+    if (!nativeSkin.value) return t('empty');
+    const native = emptyMacTitle(props.screen);
+    return windowsNative.value ? native.replace(/ ([A-Z])(?=[a-z])/g, (_, c: string) => ` ${c.toLowerCase()}`) : native;
+});
 
 let observer: ResizeObserver | null = null;
 
@@ -164,7 +169,10 @@ watch(
                             class="relative size-8 opacity-70 saturate-75"
                         />
                     </div>
-                    <div class="text-ld-xs font-semibold uppercase tracking-[0.25em] text-base-content/50">
+                    <div
+                        data-ld-part="hero-wordmark"
+                        class="text-ld-xs font-semibold uppercase tracking-[0.25em] text-base-content/50"
+                    >
                         LaraDumps
                     </div>
                 </template>
@@ -178,10 +186,14 @@ watch(
                     ><span
                         v-for="(token, index) in tokens"
                         :key="index"
+                        :data-ld-token="token.kind"
                         :class="tokenClass(token.kind)"
                         >{{ token.text }}</span
                     ><span class="whitespace-nowrap"
-                        ><span :class="tokenClass(lastToken?.kind)">{{ example.slice(-1) }}</span
+                        ><span
+                            :data-ld-token="lastToken?.kind"
+                            :class="tokenClass(lastToken?.kind)"
+                            >{{ example.slice(-1) }}</span
                         ><span
                             v-if="screen === 'home'"
                             aria-hidden="true"

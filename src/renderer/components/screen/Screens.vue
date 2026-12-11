@@ -720,7 +720,7 @@ onUnmounted(() => window.removeEventListener('resize', updateHiddenUnseen));
             ></div>
             <div
                 v-if="isVertical"
-                class="px-2 pb-1.5 pt-0.5 text-ld-2xs font-semibold uppercase tracking-wider text-base-content/45 select-none"
+                class="ld-sidebar-heading px-2 pb-1.5 pt-0.5 text-ld-2xs font-semibold uppercase tracking-wider text-base-content/45 select-none"
             >
                 Screens
             </div>
@@ -911,9 +911,9 @@ onUnmounted(() => window.removeEventListener('resize', updateHiddenUnseen));
 
         <div
             v-if="isVertical"
-            class="mt-3 pt-3 border-t border-base-content/8 space-y-0.5 text-[0.76rem] select-none"
+            class="mt-3 pt-3 border-t border-base-content/8 space-y-0.5 text-[0.78rem] select-none"
         >
-            <div class="px-2 pb-1 text-ld-2xs font-semibold uppercase tracking-wider text-base-content/45">Environments</div>
+            <div class="ld-sidebar-heading px-2 pb-1 text-ld-2xs font-semibold uppercase tracking-wider text-base-content/45">Environments</div>
             <button
                 type="button"
                 class="w-full h-7 px-2 rounded-md flex items-center justify-between text-base-content/65 hover:text-base-content hover:bg-base-content/6 cursor-pointer transition-colors"
@@ -921,7 +921,7 @@ onUnmounted(() => window.removeEventListener('resize', updateHiddenUnseen));
             >
                 <span>Xdebug</span>
                 <span
-                    class="font-mono text-ld-2xs"
+                    class="ld-sidebar-value font-mono text-ld-2xs"
                     :class="xDebugStore.active ? 'text-success font-medium' : 'text-base-content/45'"
                     >{{ xDebugStore.active ? 'on' : 'off' }}</span
                 >
@@ -933,7 +933,7 @@ onUnmounted(() => window.removeEventListener('resize', updateHiddenUnseen));
             >
                 <span>MCP Server</span>
                 <span
-                    class="font-mono text-ld-2xs"
+                    class="ld-sidebar-value font-mono text-ld-2xs"
                     :class="settingsStore.settings.mcp_enabled ? 'text-success font-medium' : 'text-base-content/45'"
                     >{{ settingsStore.settings.mcp_enabled ? `:${settingsStore.settings.mcp_port || 3002}` : 'off' }}</span
                 >
@@ -946,7 +946,7 @@ onUnmounted(() => window.removeEventListener('resize', updateHiddenUnseen));
             >
                 <span>Lens</span>
                 <span
-                    class="font-mono text-ld-2xs"
+                    class="ld-sidebar-value font-mono text-ld-2xs"
                     :class="lensOn ? 'text-success font-medium' : 'text-base-content/45'"
                     >{{ lensOn ? 'on' : 'off' }}</span
                 >

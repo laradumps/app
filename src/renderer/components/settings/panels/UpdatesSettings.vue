@@ -152,12 +152,14 @@ const onNotesClick = (event: MouseEvent) => {
 <template>
     <div class="flex flex-col gap-4">
         <div
+            data-ld-part="update-status"
             class="rounded-[0.625rem] bg-base-200 px-4 py-3.5 border flex flex-col gap-3"
             :class="status === 'error' ? 'border-error/30' : 'border-base-content/8'"
         >
             <div class="flex flex-wrap items-start justify-between gap-3">
                 <div class="flex items-start gap-3 min-w-0 flex-1">
                     <div
+                        data-ld-part="update-status-icon"
                         class="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg bg-base-100/70 border border-base-content/8"
                     >
                         <ExclamationTriangleIcon
@@ -196,7 +198,6 @@ const onNotesClick = (event: MouseEvent) => {
                             >
                                 {{ channelLabel }}
                             </span>
-                            <BetaBadge variant="inline" />
                         </div>
 
                         <p class="mt-1 text-ld-md font-semibold text-base-content">
@@ -215,7 +216,7 @@ const onNotesClick = (event: MouseEvent) => {
                     <button
                         v-if="status === 'error'"
                         type="button"
-                        class="btn btn-xs btn-ghost border border-base-content/12"
+                        class="btn btn-xs"
                         @click="openReleases()"
                     >
                         {{ $t('settings.updates.open_releases') }}
@@ -347,7 +348,7 @@ const onNotesClick = (event: MouseEvent) => {
                 <div class="flex items-center gap-2.5">
                     <button
                         type="button"
-                        class="btn btn-xs btn-ghost border border-base-content/12"
+                        class="btn btn-xs"
                         @click="copyDiagnostics()"
                     >
                         {{ $t('settings.updates.copy_build_info') }}
@@ -369,7 +370,7 @@ const onNotesClick = (event: MouseEvent) => {
             >
                 <button
                     type="button"
-                    class="btn btn-xs btn-outline"
+                    class="btn btn-xs"
                     :disabled="isBusy"
                     data-testid="restore-v4-button"
                     @click="restoreConfirmOpen = !restoreConfirmOpen"
@@ -380,6 +381,7 @@ const onNotesClick = (event: MouseEvent) => {
 
             <div
                 v-if="restoreConfirmOpen || yamlBackupCount > 0"
+                data-ld-part="update-confirm"
                 class="mt-2 rounded-[0.625rem] bg-base-200 px-4 py-3 border border-base-content/8 flex flex-col gap-3 text-ld-xs"
             >
                 <div
@@ -392,7 +394,7 @@ const onNotesClick = (event: MouseEvent) => {
                     <div class="flex items-center gap-2">
                         <button
                             type="button"
-                            class="btn btn-xs btn-ghost"
+                            class="btn btn-xs"
                             @click="restoreConfirmOpen = false"
                         >
                             {{ $t('settings.cancel') }}
@@ -418,7 +420,7 @@ const onNotesClick = (event: MouseEvent) => {
                     </span>
                     <button
                         type="button"
-                        class="btn btn-xs btn-ghost border border-base-content/15"
+                        class="btn btn-xs"
                         @click="restoreYamlBackups()"
                     >
                         {{ $t('settings.restore_v4.restore_backups', { count: yamlBackupCount }) }}

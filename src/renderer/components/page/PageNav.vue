@@ -50,7 +50,7 @@ defineEmits<{
                 ></div>
                 <p
                     v-if="item.parent && items[index - 1]?.parent !== item.parent"
-                    class="hidden sm:block px-2 pt-1 pb-0.5 text-ld-2xs font-semibold uppercase tracking-wider text-base-content/45"
+                    class="ld-sidebar-heading hidden sm:block px-2 pt-1 pb-0.5 text-ld-2xs font-semibold uppercase tracking-wider text-base-content/45"
                 >
                     {{ item.parent }}
                 </p>
