@@ -312,6 +312,11 @@ html:is(.glass-enabled, [data-theme='aurora']) {
         color-mix(in oklab, var(--color-base-content) 14%, transparent)
     );
 }
+html:is(.glass-enabled, [data-theme='aurora']) [data-ld-part='window'] {
+    --glass-base-100: color-mix(in oklab, var(--color-base-100) var(--glass-pct, 65%), transparent);
+    --glass-base-200: color-mix(in oklab, var(--color-base-200) var(--glass-pct, 65%), transparent);
+    --glass-base-300: color-mix(in oklab, var(--color-base-300) var(--glass-pct, 65%), transparent);
+}
 
 /* Neutralize DaisyUI's [data-theme] background rule (same mechanism, different selector) */
 html:is(.glass-enabled, [data-theme='aurora']) [data-theme] {
@@ -975,7 +980,9 @@ html[data-fluent] .ld-win-search {
     border: 0;
     background-color: color-mix(in oklab, currentColor 6%, transparent);
     font-size: var(--win-text-control);
-    transition: flex-basis 160ms ease, background-color 140ms ease;
+    transition:
+        flex-basis 160ms ease,
+        background-color 140ms ease;
     -webkit-app-region: no-drag;
 }
 html[data-fluent] .ld-win-search:hover:not(:focus-within) {
@@ -1264,20 +1271,23 @@ html[data-mac-native] [data-theme] {
 html[data-mac-native] .ld-page-nav nav > button {
     padding-block: 0.25rem;
 }
-html[data-mac-native] .ld-page-nav [aria-current='page'] {
-    background-color: color-mix(in oklab, var(--color-base-content) 12%, transparent) !important;
-    color: var(--color-base-content) !important;
-    box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--color-base-content) 8%, transparent) !important;
-}
-html[data-mac-native] .ld-page-nav [aria-current='page'] > svg:first-child {
-    opacity: 1 !important;
-}
-html[data-fluent] .ld-page-nav [aria-current='page'] {
+html:is([data-mac-native], [data-fluent], [data-platform='linux']:not(:has([data-ld-terminal])))
+    .ld-page-nav
+    [aria-current='page'] {
     background-color: color-mix(in oklab, var(--color-base-content) 7%, transparent) !important;
     color: var(--color-base-content) !important;
+    box-shadow: none !important;
+}
+html:is([data-mac-native], [data-fluent], [data-platform='linux']:not(:has([data-ld-terminal])))
+    .ld-page-nav
+    [aria-current='page']
+    > svg:first-child {
+    opacity: 1 !important;
 }
 
-html:is([data-mac-native], [data-fluent]) [data-ld-part='window'][data-theme='dark'] {
+/* Lens-aligned warm-neutral + amber palette for default light/dark themes across native/desktop skins. */
+html:is([data-mac-native], [data-fluent], [data-platform='linux'])
+    [data-ld-part='window']:not([data-ld-terminal])[data-theme='dark'] {
     --color-base-100: #161615;
     --color-base-200: #111110;
     --color-base-300: #222220;
@@ -1289,7 +1299,8 @@ html:is([data-mac-native], [data-fluent]) [data-ld-part='window'][data-theme='da
     --color-warning: #fbbf24;
     --color-error: #f87171;
 }
-html:is([data-mac-native], [data-fluent]) [data-ld-part='window'][data-theme='light'] {
+html:is([data-mac-native], [data-fluent], [data-platform='linux'])
+    [data-ld-part='window']:not([data-ld-terminal])[data-theme='light'] {
     --color-base-100: #ffffff;
     --color-base-200: #fafafb;
     --color-base-300: #e8e8ec;
@@ -1327,19 +1338,28 @@ html[data-mac-native] [data-ld-part='window'][data-ld-sidebar] [data-ld-part='si
     background-color: var(--glass-base-200, var(--color-base-200));
 }
 
-/* Native macOS Left Sidebar (Screens): crisp pill selection with left accent indicator. */
 html[data-mac-native] [data-ld-part='sidebar'] .ld-tab.is-vertical {
     position: relative;
     border-radius: 6px;
 }
 html[data-mac-native] [data-ld-part='sidebar'] .ld-tab.is-vertical.is-active {
-    background-color: color-mix(in oklab, var(--color-base-content) 8%, transparent) !important;
+    background-color: color-mix(in oklab, var(--color-base-content) 7%, transparent) !important;
     color: var(--color-base-content) !important;
-    box-shadow: inset 2px 0 0 var(--ld-accent, var(--color-primary)) !important;
+    box-shadow: none !important;
 }
 html[data-mac-native] [data-ld-part='sidebar'] .ld-tab.is-vertical.is-active [data-ld-part='tab-count'] {
     background-color: color-mix(in oklab, var(--color-base-content) 14%, transparent);
     color: var(--color-base-content) !important;
+}
+
+html[data-platform='linux']:not(:has([data-ld-terminal])) [data-ld-part='sidebar'] .ld-tab.is-vertical {
+    position: relative;
+    border-radius: 6px;
+}
+html[data-platform='linux']:not(:has([data-ld-terminal])) [data-ld-part='sidebar'] .ld-tab.is-vertical.is-active {
+    background-color: color-mix(in oklab, var(--color-base-content) 7%, transparent) !important;
+    color: var(--color-base-content) !important;
+    box-shadow: none !important;
 }
 
 /* Native Windows 11 Fluent Left Sidebar: 4px corners, gray selected pill, no accent bar. */
@@ -1358,10 +1378,12 @@ html:is([data-mac-native], [data-fluent]) [data-ld-part='dump'][data-ld-clean] {
     border-bottom: 1px solid color-mix(in oklab, var(--color-base-content) 8%, transparent);
     transition: background-color 0.1s ease;
 }
-html:is([data-mac-native], [data-fluent]) [data-ld-part='dump'][data-ld-clean]:is([data-ld-burst='first'], [data-ld-burst='middle']) {
+html:is([data-mac-native], [data-fluent])
+    [data-ld-part='dump'][data-ld-clean]:is([data-ld-burst='first'], [data-ld-burst='middle']) {
     border-bottom-color: transparent;
 }
-html:is([data-mac-native], [data-fluent]) [data-ld-part='dump'][data-ld-clean]:is([data-ld-burst='first'], [data-ld-burst='middle'])::after {
+html:is([data-mac-native], [data-fluent])
+    [data-ld-part='dump'][data-ld-clean]:is([data-ld-burst='first'], [data-ld-burst='middle'])::after {
     content: '';
     position: absolute;
     left: 2.25rem;
@@ -1396,20 +1418,9 @@ html:is([data-mac-native], [data-fluent]) [data-ld-part='dump'][data-ld-clean] p
     font-size: 12.5px !important;
     line-height: 1.6 !important;
 }
-/* Grouped panes as in System Settings: 10px corners, a hairline edge, inset separators. */
 html[data-mac-native] .ld-settings-row {
     min-height: 2.6rem;
     padding-block: 0.5rem;
-    box-shadow:
-        inset 1px 0 color-mix(in oklab, var(--color-base-content) 7%, transparent),
-        inset -1px 0 color-mix(in oklab, var(--color-base-content) 7%, transparent);
-}
-html[data-mac-native] .ld-settings-row:first-child,
-html[data-mac-native] :not(.ld-settings-row) + .ld-settings-row {
-    border-top: 1px solid color-mix(in oklab, var(--color-base-content) 7%, transparent);
-}
-html[data-mac-native] .ld-settings-row:not(:has(+ .ld-settings-row)) {
-    border-bottom: 1px solid color-mix(in oklab, var(--color-base-content) 7%, transparent);
 }
 /* Tabs as a segmented control. */
 html[data-mac-native] .tabs-box {
@@ -1548,7 +1559,9 @@ html[data-mac-native] .ld-mac-search {
     border: 0;
     background-color: color-mix(in oklab, currentColor 6%, transparent);
     font-size: var(--mac-text-control);
-    transition: flex-basis 160ms ease, background-color 140ms ease;
+    transition:
+        flex-basis 160ms ease,
+        background-color 140ms ease;
     -webkit-app-region: no-drag;
 }
 html[data-mac-native] .ld-mac-search:hover:not(:focus-within) {
@@ -1793,111 +1806,178 @@ html[data-fluent] .ld-win-statusbar[data-ld-native-bar] {
     color: color-mix(in oklab, var(--color-base-content) 45%, transparent) !important;
 }
 
-html[data-fluent] :is(.welcome-drift, .welcome-grid) {
+html:is([data-mac-native], [data-fluent], [data-platform='linux']:not(:has([data-ld-terminal])))
+    :is(.welcome-drift, .welcome-grid, .ld-logo-glow) {
     display: none;
 }
-html[data-fluent] [data-ld-part='empty-hero'] img {
+html:is([data-mac-native], [data-fluent], [data-platform='linux']:not(:has([data-ld-terminal])))
+    [data-ld-part='empty-hero']
+    img {
     opacity: 1;
     filter: none;
 }
-html[data-fluent] [data-ld-part='empty-hero'] [data-ld-token='plain'] {
+html:is([data-mac-native], [data-fluent], [data-platform='linux']:not(:has([data-ld-terminal])))
+    [data-ld-part='empty-hero']
+    [data-ld-token='plain'] {
     color: var(--color-base-content);
 }
-html[data-fluent] [data-ld-part='empty-hero'] [data-ld-token='paren'] {
+html:is([data-mac-native], [data-fluent], [data-platform='linux']:not(:has([data-ld-terminal])))
+    [data-ld-part='empty-hero']
+    [data-ld-token='paren'] {
     color: #fdbe16;
 }
-html[data-fluent] [data-ld-part='empty-hero'] [data-ld-token='string'] {
+html:is([data-mac-native], [data-fluent], [data-platform='linux']:not(:has([data-ld-terminal])))
+    [data-ld-part='empty-hero']
+    [data-ld-token='string'] {
     color: color-mix(in oklab, var(--color-success) 70%, var(--color-base-content));
 }
-html[data-fluent] [data-ld-part='hero-wordmark'] {
+html:is([data-mac-native], [data-fluent], [data-platform='linux']:not(:has([data-ld-terminal])))
+    [data-ld-part='hero-wordmark'] {
     color: color-mix(in oklab, var(--color-base-content) 70%, transparent);
+}
+html:is([data-mac-native], [data-fluent], [data-platform='linux']:not(:has([data-ld-terminal])))
+    [data-ld-part='empty-hero']
+    h1 {
+    color: var(--color-base-content);
 }
 html[data-fluent] [data-ld-part='empty-hero'] h1 {
     font-size: var(--win-text-title);
-    color: var(--color-base-content);
+}
+html:is([data-mac-native], [data-fluent], [data-platform='linux']:not(:has([data-ld-terminal])))
+    [data-ld-part='empty-hero']
+    p {
+    color: color-mix(in oklab, var(--color-base-content) 70%, transparent);
 }
 html[data-fluent] [data-ld-part='empty-hero'] p {
     font-size: var(--win-text-body);
-    color: color-mix(in oklab, var(--color-base-content) 70%, transparent);
 }
 
-html[data-fluent] .ld-sidebar-heading {
+html:is([data-mac-native], [data-fluent], [data-platform='linux']:not(:has([data-ld-terminal]))) .ld-sidebar-heading {
     text-transform: none;
     letter-spacing: normal;
-    font-size: var(--win-text-caption);
     font-weight: 500;
     color: color-mix(in oklab, var(--color-base-content) 55%, transparent);
 }
+html[data-fluent] .ld-sidebar-heading {
+    font-size: var(--win-text-caption);
+}
+html[data-mac-native] .ld-sidebar-heading {
+    font-size: var(--mac-text-secondary);
+}
+html:is([data-mac-native], [data-fluent], [data-platform='linux']:not(:has([data-ld-terminal])))
+    [data-ld-part='sidebar']
+    :is(.ld-tab, button) {
+    font-weight: 400;
+}
 html[data-fluent] [data-ld-part='sidebar'] :is(.ld-tab, button) {
     font-size: var(--win-text-control);
+}
+html[data-mac-native] [data-ld-part='sidebar'] :is(.ld-tab, button) {
+    font-size: var(--mac-text-control);
+}
+html:is([data-mac-native], [data-fluent], [data-platform='linux']:not(:has([data-ld-terminal])))
+    [data-ld-part='sidebar']
+    .ld-sidebar-value {
+    font-family: inherit;
     font-weight: 400;
 }
 html[data-fluent] [data-ld-part='sidebar'] .ld-sidebar-value {
-    font-family: inherit;
     font-size: var(--win-text-caption);
-    font-weight: 400;
+}
+html[data-mac-native] [data-ld-part='sidebar'] .ld-sidebar-value {
+    font-size: var(--mac-text-secondary);
 }
 
-html[data-fluent] .ld-settings-row {
+html:is([data-mac-native], [data-fluent], [data-platform='linux']:not(:has([data-ld-terminal]))) .ld-settings-row {
     padding-inline: 0;
     background: transparent;
     border-radius: 0 !important;
 }
-html[data-fluent] [data-ld-part='update-status'] {
+html:is([data-mac-native], [data-fluent], [data-platform='linux']:not(:has([data-ld-terminal])))
+    [data-ld-part='update-status'] {
     padding: 0 0 1rem;
     border-width: 0 0 1px;
     border-radius: 0;
     background: transparent !important;
 }
-html[data-fluent] [data-ld-part='update-status-icon'] {
+html:is([data-mac-native], [data-fluent], [data-platform='linux']:not(:has([data-ld-terminal])))
+    [data-ld-part='update-status-icon'] {
     width: auto;
     background: none;
     border: 0;
 }
-html[data-fluent] [data-ld-part='update-confirm'] {
+html:is([data-mac-native], [data-fluent], [data-platform='linux']:not(:has([data-ld-terminal])))
+    [data-ld-part='update-confirm'] {
     margin-top: 0;
     padding: 0.75rem 0 0;
     border-width: 1px 0 0;
     border-radius: 0;
     background: transparent !important;
 }
-html[data-fluent] .ld-page .btn {
-    font-size: var(--win-text-control);
+html:is([data-mac-native], [data-fluent], [data-platform='linux']:not(:has([data-ld-terminal]))) .ld-page .btn {
     font-weight: 400;
     box-shadow: none;
 }
-html[data-fluent] .ld-page .btn:not(.btn-primary, .btn-warning, .btn-error, .btn-ghost, .btn-link) {
+html[data-fluent] .ld-page .btn {
+    font-size: var(--win-text-control);
+}
+html[data-mac-native] .ld-page .btn {
+    font-size: var(--mac-text-control);
+}
+html:is([data-mac-native], [data-fluent], [data-platform='linux']:not(:has([data-ld-terminal])))
+    .ld-page
+    .btn:not(.btn-primary, .btn-warning, .btn-error, .btn-ghost, .btn-link) {
     --btn-bg: color-mix(in oklab, var(--color-base-content) 4%, var(--color-base-100));
     --btn-border: color-mix(in oklab, var(--color-base-content) 12%, transparent);
     --btn-fg: var(--color-base-content);
 }
-html[data-fluent] .ld-page .btn-primary {
+html:is([data-mac-native], [data-fluent], [data-platform='linux']:not(:has([data-ld-terminal]))) .ld-page .btn-primary {
     --btn-color: var(--ld-accent, var(--color-primary));
-    --btn-fg: var(--ld-accent-content, #fff);
+    --btn-fg: var(--ld-accent-content, var(--color-primary-content));
 }
-html[data-fluent] .ld-page :is(.input, .select) {
+html:is([data-mac-native], [data-fluent], [data-platform='linux']:not(:has([data-ld-terminal])))
+    .ld-page
+    :is(.input, .select) {
     border-color: color-mix(in oklab, var(--color-base-content) 12%, transparent);
     box-shadow: none;
+}
+html[data-fluent] .ld-page :is(.input, .select) {
     font-size: var(--win-text-control);
 }
-html[data-fluent] .ld-page .tabs-box {
+html[data-mac-native] .ld-page :is(.input, .select) {
+    font-size: var(--mac-text-control);
+}
+html:is([data-mac-native], [data-fluent], [data-platform='linux']:not(:has([data-ld-terminal]))) .ld-page .tabs-box {
     padding: 2px;
     gap: 2px;
     border-radius: 6px;
     background-color: color-mix(in oklab, var(--color-base-content) 6%, transparent);
     box-shadow: none;
 }
-html[data-fluent] .ld-page .tabs-box .tab {
+html:is([data-mac-native], [data-fluent], [data-platform='linux']:not(:has([data-ld-terminal])))
+    .ld-page
+    .tabs-box
+    .tab {
     border-radius: 4px;
+}
+html[data-fluent] .ld-page .tabs-box .tab {
     font-size: var(--win-text-control);
 }
-html[data-fluent] .toggle:checked {
+html[data-mac-native] .ld-page .tabs-box .tab {
+    font-size: var(--mac-text-control);
+}
+html[data-platform='linux']:not(:has([data-ld-terminal])) .ld-page .tabs-box :is(.tab-active, .tab:is(input:checked)) {
+    background-color: var(--color-base-100);
+    box-shadow: 0 0.5px 1.5px rgb(0 0 0 / 0.2);
+}
+html:is([data-mac-native], [data-fluent], [data-platform='linux']:not(:has([data-ld-terminal]))) .toggle:checked {
     --input-color: var(--ld-accent, var(--color-primary));
     border-color: var(--input-color);
     background-color: var(--input-color);
 }
-html[data-fluent] .toggle:checked::before {
-    background-color: var(--ld-accent-content, #fff);
+html:is([data-mac-native], [data-fluent], [data-platform='linux']:not(:has([data-ld-terminal])))
+    .toggle:checked::before {
+    background-color: var(--ld-accent-content, var(--color-primary-content));
 }
 html[data-fluent] .ld-win-project .text-error {
     font-weight: 500;

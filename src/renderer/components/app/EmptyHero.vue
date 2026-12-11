@@ -15,7 +15,7 @@ import { useI18n } from 'vue-i18n';
 import AmbientBackdrop from '@/components/app/AmbientBackdrop.vue';
 import { emptyHeroTopOffset } from '@/utils/emptyHeroOffset';
 import { emptyExample, emptyMacTitle, exampleTokens } from '@ui/empty-examples';
-import { useNativeSkin, useWindowsNative } from '@ui/composables/useWindowsNative';
+import { useThemeLayout } from '@ui/composables/useThemeLayout';
 import logo from '../../../img/icon.png';
 
 const props = defineProps<{ screen: string }>();
@@ -38,8 +38,7 @@ const dropBackdrop = () => {
 };
 
 const { t } = useI18n();
-const nativeSkin = useNativeSkin();
-const windowsNative = useWindowsNative();
+const { isTerminal } = useThemeLayout();
 
 const heroRef = ref<HTMLElement | null>(null);
 const innerRef = ref<HTMLElement | null>(null);
@@ -70,11 +69,11 @@ const TOKEN_CLASSES: Record<CodeToken['kind'], string> = {
     plain: 'text-base-content/50'
 };
 const tokenClass = (kind: CodeToken['kind'] = 'plain') => TOKEN_CLASSES[kind];
-const title = computed(() => {
-    if (!nativeSkin.value) return t('empty');
-    const native = emptyMacTitle(props.screen);
-    return windowsNative.value ? native.replace(/ ([A-Z])(?=[a-z])/g, (_, c: string) => ` ${c.toLowerCase()}`) : native;
-});
+const title = computed(() =>
+    isTerminal.value
+        ? t('empty')
+        : emptyMacTitle(props.screen).replace(/ ([A-Z])(?=[a-z])/g, (_, c: string) => ` ${c.toLowerCase()}`)
+);
 
 let observer: ResizeObserver | null = null;
 
