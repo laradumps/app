@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
     hiddenTabsWithCounts,
+    observerSavedNotice,
     LENS_OBSERVERS,
     readSettings,
     readThemeMode,
@@ -36,7 +37,8 @@ test('exposes all eleven yaml lens.observers keys in Settings order', () => {
             'events',
             'views',
             'notifications',
-            'request'
+            'request',
+            'history'
         ]
     );
 });
@@ -88,4 +90,32 @@ test('theme mode maps the old terminal skin to dark and resolves Auto from the O
     assert.equal(resolveColorScheme('warm'), 'light');
     assert.equal(resolveColorScheme('slate'), 'dark');
     assert.equal(resolveColorScheme('sixteen'), 'dark');
+});
+
+test('the saved notice tells to reload the page when a plugin is turned on', () => {
+    const plugins = [
+        { id: 'livewire', label: 'Livewire' },
+        { id: 'permissions', label: 'Permissions' }
+    ];
+
+    assert.equal(
+        observerSavedNotice('permissions', true, plugins),
+        'Saved to laradumps.yaml — reload the page to see the Permissions tab.'
+    );
+    assert.equal(
+        observerSavedNotice('livewire', true, plugins),
+        'Saved to laradumps.yaml — reload the page to activate Livewire tracking.'
+    );
+    assert.equal(
+        observerSavedNotice('inertia', true, plugins),
+        'Saved to laradumps.yaml — reload the page to activate Inertia tracking.'
+    );
+    assert.equal(
+        observerSavedNotice('permissions', false, plugins),
+        'Saved to laradumps.yaml — takes effect on the next request.'
+    );
+    assert.equal(
+        observerSavedNotice('cache', true, plugins),
+        'Saved to laradumps.yaml — takes effect on the next request.'
+    );
 });

@@ -57,7 +57,16 @@ export const actionClass = (c: LivewireComponent) =>
 </script>
 
 <script setup lang="ts">
+import CopyForAi from './CopyForAi.vue';
+
 defineProps<{ groups: LivewireGroup[]; open?: boolean; plain?: boolean }>();
+
+const aiItem = (row: LivewireRow) => ({
+    id: `livewire-${row.component.id}`,
+    kind: 'livewire',
+    title: row.component.name,
+    livewire: { component: row.component.id, name: row.component.name, state: row.component.state }
+});
 </script>
 
 <template>
@@ -110,6 +119,11 @@ defineProps<{ groups: LivewireGroup[]; open?: boolean; plain?: boolean }>();
                 >
                 <span v-if="earlier.length">{{ earlier.length + 1 }} reqs</span>
                 <span class="font-mono tabular-nums text-faint">{{ time(row.at) }}</span>
+                <CopyForAi
+                    class="px-2 py-0.5 rounded-md border border-line bg-(--lens-inset) text-ld-xs text-muted hover:text-(--lens-strong) cursor-pointer"
+                    :request-id="row.request_id"
+                    :item="aiItem(row)"
+                />
             </span>
         </summary>
         <div class="grid grid-cols-1 @2xl:grid-cols-2 gap-3 px-3 sm:px-4 pb-3.5 @xl:pl-[3.125rem]">

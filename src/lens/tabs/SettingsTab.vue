@@ -125,7 +125,7 @@ const PINNABLE_TABS: string[] = ['timeline', ...HIDEABLE_TABS];
                         class="rounded-lg border border-line bg-(--lens-inset) divide-y divide-(--lens-divider) overflow-hidden"
                     >
                         <label
-                            class="flex items-center justify-between gap-3 px-3 py-2.5 cursor-pointer select-none hover:bg-(--lens-raised)/50"
+                            class="relative flex items-center justify-between gap-3 px-3 py-2.5 cursor-pointer select-none hover:bg-(--lens-raised)/50"
                         >
                             <span class="min-w-0">
                                 <span class="block text-xs font-medium text-(--lens-strong)">Dock to bottom</span>
@@ -152,7 +152,7 @@ const PINNABLE_TABS: string[] = ['timeline', ...HIDEABLE_TABS];
                         </label>
 
                         <label
-                            class="flex items-center justify-between gap-3 px-3 py-2.5 cursor-pointer select-none hover:bg-(--lens-raised)/50"
+                            class="relative flex items-center justify-between gap-3 px-3 py-2.5 cursor-pointer select-none hover:bg-(--lens-raised)/50"
                         >
                             <span class="min-w-0">
                                 <span class="block text-xs font-medium text-(--lens-strong)">Tab title alerts</span>
@@ -179,7 +179,7 @@ const PINNABLE_TABS: string[] = ['timeline', ...HIDEABLE_TABS];
                         </label>
 
                         <label
-                            class="flex items-center justify-between gap-3 px-3 py-2.5 cursor-pointer select-none hover:bg-(--lens-raised)/50"
+                            class="relative flex items-center justify-between gap-3 px-3 py-2.5 cursor-pointer select-none hover:bg-(--lens-raised)/50"
                         >
                             <span class="min-w-0">
                                 <span class="block text-xs font-medium text-(--lens-strong)">Show tab icons</span>
@@ -277,7 +277,7 @@ const PINNABLE_TABS: string[] = ['timeline', ...HIDEABLE_TABS];
                         <label
                             v-for="tab in HIDEABLE_TABS"
                             :key="tab"
-                            class="flex items-center justify-between gap-3 px-3 py-2 cursor-pointer select-none hover:bg-(--lens-raised)/50"
+                            class="relative flex items-center justify-between gap-3 px-3 py-2 cursor-pointer select-none hover:bg-(--lens-raised)/50"
                         >
                             <span
                                 class="text-xs font-medium truncate"
@@ -325,7 +325,7 @@ const PINNABLE_TABS: string[] = ['timeline', ...HIDEABLE_TABS];
                         <label
                             v-for="plugin in plugins"
                             :key="plugin.id"
-                            class="flex items-center justify-between gap-3 px-3 py-2 select-none"
+                            class="relative flex items-center justify-between gap-3 px-3 py-2 select-none"
                             :class="[
                                 plugin.compatible ? 'cursor-pointer hover:bg-(--lens-raised)/50' : 'opacity-65',
                                 observerBusy === plugin.id ? 'opacity-60 pointer-events-none' : ''
@@ -397,7 +397,7 @@ const PINNABLE_TABS: string[] = ['timeline', ...HIDEABLE_TABS];
                         <label
                             v-for="obs in shownObservers"
                             :key="obs.key"
-                            class="flex items-center justify-between gap-3 px-3 py-2 cursor-pointer select-none hover:bg-(--lens-raised)/50"
+                            class="relative flex items-center justify-between gap-3 px-3 py-2 cursor-pointer select-none hover:bg-(--lens-raised)/50"
                             :class="observerBusy === obs.key ? 'opacity-60 pointer-events-none' : ''"
                         >
                             <span class="min-w-0">

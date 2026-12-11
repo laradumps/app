@@ -25,7 +25,6 @@ const total = computed(() =>
         (props.spans ?? []).reduce((end, e) => Math.max(end, e.t + e.d), 0)
     )
 );
-const pct = (value: number, scale = total.value) => `${scale > 0 ? Math.min(100, (value / scale) * 100) : 0}%`;
 const ms = (value: number) =>
     value >= 1000
         ? `${(value / 1000).toFixed(2)}s`
@@ -49,21 +48,6 @@ const vitalTone = (val: number | null, good: number, poor: number) =>
           : val <= poor
             ? 'text-(--lens-warn)'
             : 'text-error';
-
-const browserRows = computed(() => {
-    const list: { label: string; val: number; tone: string }[] = [];
-    if (ttfb.value !== null)
-        list.push({ label: 'TTFB (first byte)', val: ttfb.value, tone: vitalTone(ttfb.value, 800, 1800) });
-    if (domReady.value !== null)
-        list.push({ label: 'DOM interactive', val: domReady.value, tone: 'text-(--lens-link)' });
-    if (lcp.value !== null)
-        list.push({ label: 'LCP (largest paint)', val: lcp.value, tone: vitalTone(lcp.value, 2500, 4000) });
-    if (pageLoad.value !== null) list.push({ label: 'Window load', val: pageLoad.value, tone: 'text-muted' });
-    return list;
-});
-
-const browserScale = computed(() => browserRows.value.reduce((m, r) => Math.max(m, r.val), 1));
-const hasPageMetrics = computed(() => Boolean(props.page && (serverTiming.value.length || browserRows.value.length)));
 
 onMounted(() => {
     try {
@@ -152,12 +136,32 @@ onUnmounted(() => {
                 class="font-mono tabular-nums"
                 >CLS <strong :class="vitalTone(cls, 0.1, 0.25)">{{ cls.toFixed(3) }}</strong></span
             >
+            <template v-if="page">
+                <span
+                    v-if="domReady !== null"
+                    class="font-mono tabular-nums"
+                    >DOM <strong class="text-(--lens-link)">{{ ms(domReady) }}</strong></span
+                >
+                <span
+                    v-if="pageLoad !== null"
+                    class="font-mono tabular-nums"
+                    >Load <strong class="text-(--lens-strong)">{{ ms(pageLoad) }}</strong></span
+                >
+                <span
+                    v-for="(row, i) in serverTiming"
+                    :key="`st-${i}`"
+                    class="font-mono tabular-nums"
+                    :title="`Server-Timing: ${row.desc || row.name}`"
+                    >{{ row.name }}
+                    <strong class="text-(--lens-strong)">{{ row.dur > 0 ? ms(row.dur) : '—' }}</strong></span
+                >
+            </template>
         </div>
 
         <div
             v-if="spans?.length || phases.length"
-            class="flex flex-1 flex-col"
-            :class="hasPageMetrics ? 'min-h-56' : 'min-h-0'"
+            class="flex min-h-0 flex-1 flex-col"
+            data-lens-part="timeline-waterfall"
         >
             <SpanWaterfall
                 class="min-h-0 flex-1"
@@ -171,40 +175,5 @@ onUnmounted(() => {
                 @goto="emit('goto', $event)"
             />
         </div>
-
-        <template v-if="page && serverTiming.length">
-            <div class="px-3 sm:px-3.5 pt-3 pb-1.5 text-xs font-medium text-muted">Server-Timing header</div>
-            <div
-                v-for="(row, i) in serverTiming"
-                :key="`st-${i}`"
-                class="grid grid-cols-[minmax(6rem,11rem)_minmax(0,1fr)_auto] sm:grid-cols-[minmax(9rem,14rem)_minmax(0,1fr)_4.5rem] gap-2 sm:gap-3 items-center px-3 sm:px-3.5 py-1.5 border-b border-(--lens-divider) text-xs"
-            >
-                <span class="truncate font-mono text-(--lens-strong)">{{ row.name }}</span>
-                <span class="truncate text-muted">{{ row.desc || '—' }}</span>
-                <span class="text-right font-mono tabular-nums text-muted">{{ row.dur > 0 ? ms(row.dur) : '—' }}</span>
-            </div>
-        </template>
-
-        <template v-if="page && browserRows.length">
-            <div class="px-3 sm:px-3.5 pt-3 pb-1.5 text-xs font-medium text-muted">Browser Web Vitals</div>
-            <div
-                v-for="row in browserRows"
-                :key="row.label"
-                class="grid grid-cols-[minmax(6.5rem,10rem)_minmax(0,1fr)_auto] sm:grid-cols-[minmax(9rem,14rem)_minmax(0,1fr)_4.5rem] gap-2 sm:gap-3 items-center px-3 sm:px-3.5 py-2 border-b border-(--lens-divider)"
-            >
-                <span class="truncate text-xs text-(--lens-strong)">{{ row.label }}</span>
-                <span class="relative h-2 rounded-xs bg-(--lens-inset)">
-                    <span
-                        class="absolute inset-y-0 left-0 rounded-xs min-w-0.5 bg-(--lens-post)/75"
-                        :style="{ width: pct(row.val, browserScale) }"
-                    ></span>
-                </span>
-                <span
-                    class="text-right font-mono text-xs tabular-nums"
-                    :class="row.tone"
-                    >{{ ms(row.val) }}</span
-                >
-            </div>
-        </template>
     </div>
 </template>

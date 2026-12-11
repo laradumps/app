@@ -4,6 +4,7 @@ import type { Payload } from '@ui/types/Payload';
 import type { IdeHandle } from '@ui/types/IdeHandle';
 import { generateLink } from '@ui/utils/ideHandler';
 import { slowQueryMs, suggestRelation } from '../query-stats';
+import CopyForAi from '../components/CopyForAi.vue';
 
 const props = defineProps<{
     items: Payload[];
@@ -423,6 +424,11 @@ const copyAll = () => copy(shown.value.map((r) => `${r.sql};`).join('\n\n'), 'al
                                 >
                                     {{ copied === `${q.id}:bound` ? 'Copied' : 'Copy with bindings' }}
                                 </button>
+                                <CopyForAi
+                                    class="px-2.5 py-1 rounded-md border border-(--lens-line-strong) bg-(--lens-raised) text-(--lens-strong) text-xs cursor-pointer"
+                                    :request-id="q.requestId"
+                                    :item="{ id: q.id, kind: 'query', title: q.file || 'query', detail: [q.pattern] }"
+                                />
                             </div>
                         </div>
                     </div>

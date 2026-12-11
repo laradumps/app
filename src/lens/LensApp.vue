@@ -64,6 +64,7 @@ import {
     type LensObserverKey,
     type LensObserversState,
     type LensPluginState,
+    observerSavedNotice,
     type ThemeMode
 } from './settings';
 import { queryStatsOf } from './query-stats';
@@ -89,6 +90,8 @@ import type { BrainWorkflow } from './stores/brains';
 import { pairHttpCalls } from './http-calls';
 import { noteUnseen } from './tab-alert';
 import { watchPageModal } from './page-modal';
+import { aiContext, copiedLabel, safePath, type AiItem } from './ai-context';
+import { pageRequestsOf, withPastRequest } from './past-requests';
 
 const props = withDefaults(
     defineProps<{
@@ -104,6 +107,7 @@ const emit = defineEmits<{
 }>();
 
 const inTab = props.host === 'tab';
+const documentRequest = window.__laradumpsLens?.documentRequest ?? props.boot.request;
 const away = () => !inTab && document.hidden;
 
 const payloadStore = usePayloadStore();
@@ -264,10 +268,7 @@ const toggleYamlObserver = async (key: string) => {
             observers.value = res.observers as LensObserversState;
             if (Array.isArray(res.plugins)) plugins.value = res.plugins as LensPluginState[];
             if (typeof res.livewire === 'boolean') legacyLivewireOn.value = res.livewire;
-            observerNotice.value =
-                (key === 'livewire' || key === 'inertia') && nextEnabled
-                    ? `Saved to laradumps.yaml — reload the page to activate ${key === 'livewire' ? 'Livewire' : 'Inertia'} tracking.`
-                    : 'Saved to laradumps.yaml — takes effect on the next request.';
+            observerNotice.value = observerSavedNotice(key, nextEnabled, plugins.value);
         } else {
             observerError.value =
                 res?.error ??
@@ -318,10 +319,16 @@ const navTabs = computed(() => {
     }
 
     if (comparison.value !== null && !hidden.has('compare')) after.push('compare');
-    after.push('history');
+    if (observers.value.history) after.push('history');
 
     const pinnedTab = settings.value.pinnedTab;
-    if (pinnedTab && !fixed.includes(pinnedTab) && !after.includes(pinnedTab) && !hidden.has(pinnedTab))
+    if (
+        pinnedTab &&
+        !fixed.includes(pinnedTab) &&
+        !after.includes(pinnedTab) &&
+        !hidden.has(pinnedTab) &&
+        (pinnedTab !== 'history' || observers.value.history)
+    )
         after.push(pinnedTab);
 
     return [...fixed, ...after];
@@ -928,9 +935,7 @@ const jobQueryGroups = computed(() => {
 const hasOwnRequests = computed(() => requests.value.some((r) => !backendIds.has(r.id)));
 const onPage = <T extends { request_id: string }>(items: T[]) =>
     backendIds.size && hasOwnRequests.value ? items.filter((i) => !backendIds.has(i.request_id)) : items;
-const pageRequests = computed(() =>
-    hasOwnRequests.value ? requests.value.filter((r) => !backendIds.has(r.id)) : requests.value
-);
+const pageRequests = computed(() => pageRequestsOf(requests.value, backendIds));
 const pageLogs = computed(() => onPage(logs.value));
 const pageJobs = computed(() => onPage(jobs.value));
 const pageQueryStats = computed(() => queryStatsOf(onPage(queriesStore.payload)));
@@ -1050,11 +1055,7 @@ const showRequest = (id: string | null) => {
 };
 
 const openPastRequest = (rec: RequestRecord) => {
-    if (!requests.value.some((r) => r.id === rec.id)) {
-        backendIds.add(rec.id);
-        const at = requests.value.findIndex((r) => r.started_at > rec.started_at);
-        requests.value.splice(at < 0 ? requests.value.length : at, 0, rec);
-    }
+    requests.value = withPastRequest(requests.value, rec);
     selectRequest(rec.id, () => selectTab('home'));
 };
 
@@ -1118,12 +1119,39 @@ const requestMarkdown = (r: RequestRecord) => {
         .filter(Boolean)
         .join('\n');
 };
+const notice = ref('');
+let noticeTimer: ReturnType<typeof setTimeout> | undefined;
+const copyForAi = async (requestId: string, item?: AiItem) => {
+    const r = requests.value.find((x) => x.id === requestId);
+    if (!r) return 'Request not found';
+    const safe = { ...r, path: safePath(r.path) };
+    if (item?.livewire) {
+        await lensJson('/livewire-state', {
+            method: 'POST',
+            body: JSON.stringify({ record: r.id, ...item.livewire })
+        });
+    }
+    const text = aiContext(safe, requestMarkdown(safe), item);
+    try {
+        await navigator.clipboard.writeText(text);
+        return copiedLabel(text.length);
+    } catch {
+        return 'Copy failed';
+    }
+};
+provide('laradumps.lens.copyForAi', copyForAi);
+const announce = async (label: Promise<string>) => {
+    notice.value = await label;
+    clearTimeout(noticeTimer);
+    noticeTimer = setTimeout(() => (notice.value = ''), 2000);
+};
 
 const menu = ref<{ x: number; y: number; items: MenuItem[] } | null>(null);
 const requestItems = (r: RequestRecord): MenuItem[] => {
     const index = requests.value.findIndex((x) => x.id === r.id);
     return [
         { label: 'Copy as Markdown', run: () => copy(requestMarkdown(r)) },
+        { label: 'Copy for AI', run: () => announce(copyForAi(r.id)) },
         { label: 'Copy URL', run: () => copy(requestUrl(r)) },
         { label: 'Copy lens:queries command', run: () => copy(`php artisan lens:queries ${r.id}`) },
         ...(methodOf(r) === 'GET' && r.path.startsWith('/')
@@ -1226,6 +1254,7 @@ const openMoreMenu = (e: MouseEvent) => {
         const record = selectedRecord.value;
         items.push(
             { label: 'Copy summary as Markdown', run: () => copy(requestMarkdown(record)) },
+            { label: 'Copy for AI', run: () => announce(copyForAi(record.id)) },
             { label: 'Copy artisan lens:queries', run: () => copy(`php artisan lens:queries ${record.id}`) },
             'separator'
         );
@@ -2044,9 +2073,15 @@ onUnmounted(() => {
                         type="button"
                         class="hidden sm:inline-flex w-7 h-7 items-center justify-center rounded-md text-muted hover:bg-(--lens-raised) hover:text-(--lens-strong) cursor-pointer"
                         :title="
-                            !pinned && !pageModal ? 'Dock to bottom' : barOnly ? 'Open panel' : 'Minimize to bar (Esc)'
+                            !pinned && !pageModal
+                                ? 'Dock below page as a bar'
+                                : barOnly
+                                  ? 'Open panel'
+                                  : 'Minimize to bar (Esc)'
                         "
-                        :aria-label="!pinned && !pageModal ? 'Dock to bottom' : barOnly ? 'Open panel' : 'Minimize'"
+                        :aria-label="
+                            !pinned && !pageModal ? 'Dock below page as a bar' : barOnly ? 'Open panel' : 'Minimize'
+                        "
                         :aria-expanded="pinned || pageModal ? !barOnly : undefined"
                         @click="toggleBarCollapse"
                     >
@@ -2331,7 +2366,7 @@ onUnmounted(() => {
                             (selectedRecord?.summary?.query_ms ?? 0) + (selectedRecord?.summary?.overflow_query_ms ?? 0)
                         "
                         :lens-ms="selectedRecord?.lens_ms"
-                        :page="selectedRecord?.kind === 'page'"
+                        :page="!inTab && selectedRecord?.kind === 'page' && selectedRecord.id === documentRequest"
                         :not-recorded="selectedRecord?.summary?.overflow?.queries ?? 0"
                         :overflow="selectedRecord?.summary?.overflow"
                         :overflow-shapes="selectedRecord?.summary?.overflow_shapes"
@@ -2714,6 +2749,13 @@ onUnmounted(() => {
                 >laradumps.dev →</a
             >
         </footer>
+        <div
+            v-if="notice"
+            role="status"
+            class="fixed bottom-3 left-1/2 -translate-x-1/2 z-50 px-3 py-1.5 rounded-lg border border-(--lens-line-strong) bg-(--lens-popover) shadow-lg text-ld-md text-base-content"
+        >
+            {{ notice }}
+        </div>
         <ContextMenu
             v-if="menu"
             :x="menu.x"

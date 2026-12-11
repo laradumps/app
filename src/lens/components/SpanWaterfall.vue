@@ -32,6 +32,7 @@ const emit = defineEmits<{ (e: 'goto', tab: string): void }>();
 const ROW = 26;
 const OVERSCAN = 8;
 const GROUP_MIN = 3;
+const MIN_ROWS = 4;
 const POP_WIDTH = 416;
 
 const kinds = ref<Set<SpanKind>>(new Set());
@@ -202,7 +203,7 @@ const select = async (id: number | null, at?: MouseEvent) => {
     const rect = rowRect(id);
     if (rect) placeFor(rect, at?.clientX);
 };
-const onRow = (row: Row, e: MouseEvent) => {
+const onRow = (row: Row, e?: MouseEvent) => {
     if (row.span) select(selectedId.value === row.span.id ? null : row.span.id, e);
     else if (row.group) select(row.group[0].id, e);
 };
@@ -307,7 +308,7 @@ watch(
                 <span
                     v-for="tick in ticks"
                     :key="tick.f"
-                    class="absolute"
+                    class="absolute whitespace-nowrap"
                     :style="{
                         left: `${tick.f * 100}%`,
                         transform: tick.f === 1 ? 'translateX(-100%)' : tick.f === 0 ? 'none' : 'translateX(-50%)'
@@ -319,7 +320,8 @@ watch(
 
         <div
             ref="scroller"
-            class="relative min-h-0 flex-1 overflow-auto"
+            class="relative flex-1 overflow-auto"
+            :style="{ minHeight: `${Math.min(Math.max(rows.length, 1), MIN_ROWS) * ROW}px` }"
             @scroll.passive="scrollTop = ($event.target as HTMLElement).scrollTop"
         >
             <div
@@ -343,7 +345,12 @@ watch(
                     ]"
                     :style="{ top: `${(first + i) * ROW}px`, height: `${ROW}px` }"
                     :data-span="row.span?.id ?? row.group?.[0].id"
+                    role="button"
+                    tabindex="-1"
+                    :aria-expanded="row.group ? false : undefined"
+                    :aria-current="row.span && selectedId === row.span.id ? 'true' : undefined"
                     @click="onRow(row, $event)"
+                    @keydown.enter.space.prevent="onRow(row)"
                 >
                     <div
                         v-if="row.span"
@@ -410,11 +417,8 @@ watch(
             >
                 <span>
                     <template v-if="overflowQueries > 0">
-                        +{{ overflowQueries }} more {{ overflowQueries === 1 ? 'query' : 'queries' }} not recorded<template
-                            v-if="overflowQueryMs > 0"
-                        >
-                            · {{ ms(overflowQueryMs) }}</template
-                        >
+                        +{{ overflowQueries }} more {{ overflowQueries === 1 ? 'query' : 'queries' }} not
+                        recorded<template v-if="overflowQueryMs > 0"> · {{ ms(overflowQueryMs) }}</template>
                     </template>
                     <template v-if="extraOverflow.length">
                         <template v-if="overflowQueries > 0"> · </template>{{ extraOverflow.join(' · ') }} not recorded

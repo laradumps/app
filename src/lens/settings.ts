@@ -65,7 +65,8 @@ export const LENS_OBSERVERS = [
     { key: 'events', label: 'Events', description: 'Application events dispatched' },
     { key: 'views', label: 'Views', description: 'Blade templates & components' },
     { key: 'notifications', label: 'Notifications', description: 'Sent notifications & broadcasts' },
-    { key: 'request', label: 'Request', description: 'Route, middleware & headers' }
+    { key: 'request', label: 'Request', description: 'Route, middleware & headers' },
+    { key: 'history', label: 'History', description: 'Keep past requests for a week to search and reopen' }
 ] as const;
 
 export type LensObserverKey = (typeof LENS_OBSERVERS)[number]['key'];
@@ -167,4 +168,18 @@ export function writeSettings(settings: LensSettings): void {
         writeCookie(json);
         localStorage.setItem(SETTINGS_KEY, json);
     } catch {}
+}
+
+export function observerSavedNotice(
+    key: string,
+    enabled: boolean,
+    plugins: readonly { id: string; label: string }[]
+): string {
+    if (!enabled) return 'Saved to laradumps.yaml — takes effect on the next request.';
+    if (key === 'livewire' || key === 'inertia')
+        return `Saved to laradumps.yaml — reload the page to activate ${key === 'livewire' ? 'Livewire' : 'Inertia'} tracking.`;
+    const plugin = plugins.find((entry) => entry.id === key);
+    return plugin
+        ? `Saved to laradumps.yaml — reload the page to see the ${plugin.label} tab.`
+        : 'Saved to laradumps.yaml — takes effect on the next request.';
 }

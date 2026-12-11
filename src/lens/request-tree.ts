@@ -41,6 +41,7 @@ export interface RequestRecord {
     git?: { branch: string | null; commit: string | null } | null;
     cold?: boolean;
     lens_ms?: number;
+    debug_tools?: { id: string; name: string; queries: number; ms: number; off?: boolean }[];
     auth?: { id: string | number | null; label: string; guard: string | null } | null;
     flags?: { name: string; value: unknown; simulated: boolean }[];
 }

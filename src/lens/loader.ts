@@ -43,6 +43,7 @@ declare global {
             isMounted?: boolean;
             isOpen?: boolean;
             onRequest?(fn: (id: string) => void): () => void;
+            documentRequest?: string;
         };
     }
 }
@@ -484,6 +485,7 @@ declare global {
     // Register initial global controller interface
     window.__laradumpsLens = {
         open: openLens,
+        documentRequest: boot.request,
         update: (newBoot: LensBoot) => {
             if (newBoot.page !== currentBoot.page) {
                 added = noneAdded();

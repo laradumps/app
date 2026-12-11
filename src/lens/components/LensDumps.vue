@@ -6,6 +6,7 @@ import DumpGrouped from '@ui/dumps/DumpGrouped.vue';
 import DumpItem from '@ui/dumps/DumpItem.vue';
 import DumpLink from '@ui/dumps/DumpLink.vue';
 import { varLabel } from '@ui/utils/helpers';
+import CopyForAi from './CopyForAi.vue';
 
 defineProps<{
     items: Payload[];
@@ -55,6 +56,11 @@ const COLORS: Record<string, string> = { red: 'bg-error', orange: 'bg-warning', 
                         :title="dayjs(p.date_time).format('YYYY-MM-DD HH:mm:ss')"
                         >{{ dayjs(p.date_time).format('HH:mm:ss') }}</span
                     >
+                    <CopyForAi
+                        class="shrink-0 px-1.5 py-0.5 rounded-md border border-line bg-(--lens-inset) text-ld-xs text-muted hover:text-(--lens-strong) cursor-pointer"
+                        :request-id="String(p.request_id ?? '')"
+                        :item="{ id: String(p.id), kind: 'dump', title: name(p) || label(p) || 'dump' }"
+                    />
                 </header>
                 <DumpGrouped
                     v-if="p.type === 'dump_group'"

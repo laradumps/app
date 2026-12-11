@@ -3,6 +3,7 @@ import { computed, ref } from 'vue';
 import { levelClasses } from '@ui/utils/logLevel';
 import type { RequestRecord } from '../request-tree';
 import { hasDump, logTime, type LensLog } from '../records';
+import CopyForAi from '../components/CopyForAi.vue';
 
 const props = defineProps<{ logs: LensLog[]; requests: RequestRecord[] }>();
 
@@ -22,6 +23,16 @@ const shownLogs = computed(() => {
         );
     });
 });
+
+const aiItem = (log: LensLog) =>
+    log.exception
+        ? {
+              id: log.id,
+              kind: 'exception',
+              title: `${log.exception.class} at ${log.exception.file}:${log.exception.line}`,
+              detail: log.exception.trace
+          }
+        : { id: log.id, kind: 'log', title: log.level };
 
 const copiedLog = ref<string | null>(null);
 const copyLog = async (log: LensLog) => {
@@ -113,6 +124,11 @@ const copyLog = async (log: LensLog) => {
                     >
                         {{ copiedLog === log.id ? 'Copied' : 'Copy' }}
                     </button>
+                    <CopyForAi
+                        class="shrink-0 px-2 py-0.5 rounded-md border border-line bg-(--lens-inset) text-ld-xs text-muted hover:text-(--lens-strong) hover:border-(--lens-line-strong) cursor-pointer"
+                        :request-id="log.request_id"
+                        :item="aiItem(log)"
+                    />
                     <span
                         class="shrink-0 text-faint transition-transform group-open:rotate-90"
                         aria-hidden="true"

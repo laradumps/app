@@ -15,6 +15,7 @@ type Issue = {
     source: string;
     tab: Tab | null;
     select?: string;
+    action?: { label: string; run: () => void };
 };
 
 const props = defineProps<{
@@ -54,10 +55,66 @@ const warningLogs = computed(() => props.logs.filter(isWarningLog));
 const slowestRequests = computed(() =>
     [...props.requests].sort((a, b) => b.duration_ms - a.duration_ms).slice(0, LIST_LIMIT)
 );
+const TOOLS_OFF_COOKIE = 'laradumps_lens_tools_off';
+const readToolsOff = () =>
+    new Set(
+        decodeURIComponent(
+            document.cookie
+                .split('; ')
+                .find((c) => c.startsWith(`${TOOLS_OFF_COOKIE}=`))
+                ?.slice(TOOLS_OFF_COOKIE.length + 1) ?? ''
+        )
+            .split(',')
+            .filter(Boolean)
+    );
+const toolsOff = ref(readToolsOff());
+const setToolOff = (id: string, off: boolean) => {
+    const next = new Set(toolsOff.value);
+    if (off) next.add(id);
+    else next.delete(id);
+    toolsOff.value = next;
+    const value = encodeURIComponent([...next].join(','));
+    document.cookie = value
+        ? `${TOOLS_OFF_COOKIE}=${value}; path=/; SameSite=Lax; max-age=31536000`
+        : `${TOOLS_OFF_COOKIE}=; path=/; SameSite=Lax; max-age=0`;
+};
+const debugTools = computed(() => {
+    const tools = new Map<string, { id: string; name: string; queries: number; ms: number }>();
+    for (const r of props.requests)
+        for (const t of r.debug_tools ?? []) {
+            const prev = tools.get(t.id);
+            tools.set(t.id, {
+                id: t.id,
+                name: t.name,
+                queries: (prev?.queries ?? 0) + t.queries,
+                ms: (prev?.ms ?? 0) + t.ms
+            });
+        }
+    return [...tools.values()];
+});
+const toolsOn = computed(() => debugTools.value.filter((t) => !toolsOff.value.has(t.id)));
+const toolsSwitchedOff = computed(() =>
+    [...toolsOff.value].map((id) => ({
+        id,
+        name: debugTools.value.find((t) => t.id === id)?.name ?? id[0].toUpperCase() + id.slice(1)
+    }))
+);
 const totalDuration = computed(() => props.requests.reduce((sum, r) => sum + r.duration_ms, 0));
 
 const buildIssues = (limit: number) => {
-    const list: Issue[] = [];
+    const list: Issue[] = toolsOn.value.map((t) => ({
+        level: 'error',
+        title: `${t.name} is on`,
+        detail:
+            t.id === 'xdebug'
+                ? 'Slows every request. Set xdebug.mode=off when you are not debugging.'
+                : t.queries
+                  ? `Slows every request: +${ms(t.ms)} in ${t.queries} ${t.queries === 1 ? 'query' : 'queries'} hidden from Queries.`
+                  : 'Can slow every request.',
+        source: '',
+        tab: null,
+        action: t.id === 'xdebug' ? undefined : { label: 'Turn off', run: () => setToolOff(t.id, true) }
+    }));
     const scope = props.requests;
 
     for (const r of scope) {
@@ -434,6 +491,16 @@ const copyForAi = async () => {
                             class="shrink-0 font-mono text-ld-xs text-faint"
                             >{{ issue.source }}</span
                         >
+                        <button
+                            v-if="issue.action"
+                            type="button"
+                            class="shrink-0 px-2 py-0.5 rounded-md border border-(--lens-line-strong) text-xs font-medium cursor-pointer hover:text-(--lens-strong) hover:bg-(--lens-raised)"
+                            data-lens-part="debug-tool-off"
+                            title="Turns it off on this app's pages from the next request"
+                            @click="issue.action.run()"
+                        >
+                            {{ issue.action.label }}
+                        </button>
                     </component>
                 </li>
             </ul>
@@ -696,6 +763,22 @@ const copyForAi = async () => {
                 <span class="size-1.5 rounded-full bg-(--lens-post)"></span>
                 <span>Lens footprint</span>
                 <strong class="font-mono text-(--lens-strong)">{{ lensMs !== undefined ? ms(lensMs) : '<1ms' }}</strong>
+            </span>
+            <span
+                v-for="t in toolsSwitchedOff"
+                :key="t.id"
+                class="inline-flex items-center gap-1.5"
+                data-lens-part="debug-tool"
+            >
+                <span class="size-1.5 rounded-full bg-(--lens-faint)"></span>
+                <span>{{ t.name }} off</span>
+                <button
+                    type="button"
+                    class="underline cursor-pointer hover:text-(--lens-strong)"
+                    @click="setToolOff(t.id, false)"
+                >
+                    Turn on
+                </button>
             </span>
             <span>·</span>
             <span>~0.6 KB HTML injected</span>
