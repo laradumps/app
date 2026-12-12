@@ -53,3 +53,7 @@
     --lens-sql-str: var(--color-info);
     --lens-sql-num: var(--color-warning);
 }
+
+.modal:not([open], .modal-open, :popover-open) * {
+    animation-play-state: paused;
+}
