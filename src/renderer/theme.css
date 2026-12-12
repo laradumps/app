@@ -10,7 +10,7 @@
         corporate,
         night,
         synthwave;
-    exclude: join;
+    exclude: join, themecontroller, rootscrolllock, rootscrollgutter;
 }
 
 /*
@@ -106,6 +106,7 @@
 
 @plugin "daisyui/theme" {
     name: laravel13;
+    themecontroller: false;
     default: false;
     prefersdark: false;
     color-scheme: dark;
@@ -150,6 +151,7 @@
 
 @plugin "daisyui/theme" {
     name: 'tokyonight';
+    themecontroller: false;
     default: false;
     prefersdark: true;
     color-scheme: 'dark';
@@ -185,6 +187,7 @@
 
 @plugin "daisyui/theme" {
     name: 'aurora';
+    themecontroller: false;
     default: false;
     prefersdark: false;
     color-scheme: 'dark';
