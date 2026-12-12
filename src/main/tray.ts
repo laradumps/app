@@ -22,9 +22,14 @@ export const getTrayBounds = (): Electron.Rectangle | undefined => tray?.getBoun
 
 export const isHibernating = (): boolean => hibernating;
 
+let trayTitle = '';
+
 const setUnseen = (count: number): void => {
     unseen = count;
-    tray?.setTitle(trayCount(count));
+    const title = trayCount(count);
+    if (!tray || title === trayTitle) return;
+    trayTitle = title;
+    tray.setTitle(title);
 };
 
 const TONE_COLORS: Record<Tone, [number, number, number]> = {

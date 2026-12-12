@@ -379,7 +379,7 @@ const shouldDisplayContext = computed(() => {
 });
 
 onUnmounted(() => {
-    removeMenuListeners();
+    if (openOptions.value) removeMenuListeners();
 });
 </script>
 <template>
