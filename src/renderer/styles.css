@@ -14,7 +14,8 @@
 @source '../lens/RequestPicker.vue';
 @source '../lens/RequestList.vue';
 
-:root {
+:root,
+[data-theme] {
     --lens-muted: color-mix(in oklab, var(--color-base-content) 60%, transparent);
     --lens-faint: color-mix(in oklab, var(--color-base-content) 42%, transparent);
     --lens-line: color-mix(in oklab, var(--color-base-content) 10%, transparent);

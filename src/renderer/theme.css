@@ -938,8 +938,8 @@ html[data-fluent] #navbar-views .ld-tab-add:hover {
 }
 html[data-fluent]:not([data-theme^='ld-']) #navbar-views .ld-tab {
     position: relative;
-    flex: 0 0 96px;
-    min-width: 0;
+    flex: 0 0 auto;
+    min-width: 96px;
     padding-inline: 12px;
     border-start-start-radius: 6px;
     border-start-end-radius: 6px;
@@ -1669,8 +1669,8 @@ html[data-mac-native] #ld-mac-tabs .ld-tab-add:hover {
 }
 html[data-mac-native] #ld-mac-tabs .ld-tab {
     position: relative;
-    flex: 0 0 96px;
-    min-width: 0;
+    flex: 0 0 auto;
+    min-width: 96px;
     justify-content: center;
     padding-inline: 14px;
     border-inline-start: 1px solid color-mix(in oklab, currentColor 12%, transparent);
