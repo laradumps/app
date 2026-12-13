@@ -15,7 +15,9 @@ import { useI18n } from 'vue-i18n';
 import AmbientBackdrop from '@/components/app/AmbientBackdrop.vue';
 import { emptyHeroTopOffset } from '@/utils/emptyHeroOffset';
 import { emptyExample, emptyMacTitle, exampleTokens } from '@ui/empty-examples';
+import { useNativeSkin } from '@ui/composables/useWindowsNative';
 import { useThemeLayout } from '@ui/composables/useThemeLayout';
+import { usePausePayloadStore } from '@/store/pauses';
 import logo from '../../../img/icon.png';
 
 const props = defineProps<{ screen: string }>();
@@ -39,6 +41,8 @@ const dropBackdrop = () => {
 
 const { t } = useI18n();
 const { isTerminal } = useThemeLayout();
+const nativeSkin = useNativeSkin();
+const pauseStore = usePausePayloadStore();
 
 const heroRef = ref<HTMLElement | null>(null);
 const innerRef = ref<HTMLElement | null>(null);
@@ -102,7 +106,7 @@ const disconnectObserver = () => {
 
 const connectObserver = () => {
     disconnectObserver();
-    if (typeof ResizeObserver === 'undefined' || !heroRef.value) return;
+    if (nativeSkin.value || typeof ResizeObserver === 'undefined' || !heroRef.value) return;
     observer = new ResizeObserver(updateOffset);
     observer.observe(heroRef.value);
     const stage =
@@ -145,6 +149,41 @@ watch(
 
 <template>
     <div
+        v-if="nativeSkin"
+        ref="heroRef"
+        data-ld-part="empty-hero"
+        data-ld-native
+        class="flex size-full min-h-[14rem] items-center justify-center px-6 pb-8 text-center select-none"
+    >
+        <div class="flex max-w-sm flex-col items-center">
+            <img
+                v-if="screen === 'home'"
+                :src="logo"
+                alt=""
+                class="mb-5 size-10 opacity-40 grayscale-[35%]"
+            />
+            <h1 class="text-[15px] font-medium tracking-[-0.01em] text-base-content/75">
+                {{ screen === 'home' ? t('welcome.ready_title') : title }}
+            </h1>
+            <p class="mt-1 text-[13px] leading-5 text-base-content/40">
+                {{ screen === 'home' ? t('welcome.ready_subtitle') : t('empty_message') }}
+            </p>
+            <p
+                v-if="screen === 'home'"
+                class="mt-5 inline-flex items-center gap-1.5 font-mono text-ld-xs"
+                :class="pauseStore.is_paused ? 'text-warning' : 'text-base-content/40'"
+            >
+                <span
+                    aria-hidden="true"
+                    class="size-1.5 rounded-full"
+                    :class="pauseStore.is_paused ? 'bg-warning' : 'bg-success/80'"
+                ></span>
+                {{ pauseStore.is_paused ? t('welcome.paused') : t('welcome.listening', { address: '127.0.0.1:9191' }) }}
+            </p>
+        </div>
+    </div>
+    <div
+        v-else
         ref="heroRef"
         data-ld-part="empty-hero"
         class="relative isolate flex size-full min-h-[18rem] items-start justify-center overflow-hidden"
