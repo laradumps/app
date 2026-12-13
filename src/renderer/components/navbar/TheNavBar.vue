@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
-import { closePages, pageOpen } from '@/composables/usePages';
+import { pageOpen } from '@/composables/usePages';
 import { useMacNative } from '@/composables/useMacNative';
 import NavBarProjectSwitcher from '@/components/navbar/NavBarProjectSwitcher.vue';
 import { useViewSummary } from '@/composables/useActiveView';
@@ -14,7 +14,6 @@ import { useAlwaysOnTop } from '@/composables/useAlwaysOnTop';
 import { useThemeLayout } from '@ui/composables/useThemeLayout';
 import { sidebarCollapsed, sidebarProjectHost, toggleSidebarCollapsed } from '@/composables/useSidebarState';
 import { isViewer } from '../../../shared/platform';
-import { ChevronLeftIcon } from '@heroicons/vue/24/outline';
 import IconPin from '@/components/Icons/IconPin.vue';
 import IconPlug from '@/components/Icons/IconPlug.vue';
 import ToolbarIcon from '@/components/Icons/ToolbarIcon.vue';
@@ -62,11 +61,15 @@ const { canClear } = useViewSummary();
 const clearShortcut = computed(() => settingsStore.settings.shortcuts?.clear_screen?.originalValue ?? '⌘L');
 const openConnectionsMenu = (event: MouseEvent) => {
     const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
-    window.dispatchEvent(new CustomEvent('ld-open-connections', { detail: { x: rect.left, y: rect.bottom + 4 } }));
+    window.dispatchEvent(
+        new CustomEvent('ld-open-connections', { detail: { x: rect.left, right: rect.right, y: rect.bottom + 4 } })
+    );
 };
 const openMoreMenu = (event: MouseEvent) => {
     const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
-    window.dispatchEvent(new CustomEvent('ld-open-commands', { detail: { x: rect.left, y: rect.bottom + 4 } }));
+    window.dispatchEvent(
+        new CustomEvent('ld-open-commands', { detail: { x: rect.left, right: rect.right, y: rect.bottom + 4 } })
+    );
 };
 const clearScreen = () => window.dispatchEvent(new Event('ld-clear-screen'));
 
@@ -177,28 +180,8 @@ onUnmounted(() => {
             class="flex items-center min-w-0"
             style="margin-inline-start: 12.25rem"
         >
-            <span class="text-ld-md font-semibold text-base-content select-none truncate">{{
-                activeScreenTitle
-            }}</span>
+            <span class="text-ld-md font-semibold text-base-content select-none truncate">{{ activeScreenTitle }}</span>
         </div>
-        <button
-            v-if="pageOpen()"
-            type="button"
-            class="relative z-10 [-webkit-app-region:no-drag] grid place-items-center size-7 rounded-md text-base-content/60 hover:bg-base-content/5 hover:text-base-content cursor-pointer"
-            :style="trafficLightSpace"
-            :aria-label="$t('menu.back')"
-            :title="$t('menu.back')"
-            data-testid="page-back"
-            @click="closePages()"
-        >
-            <ChevronLeftIcon class="size-4" />
-        </button>
-        <h1
-            v-if="pageOpen()"
-            class="ld-page-title absolute left-1/2 -translate-x-1/2 text-ld-md font-semibold pointer-events-none select-none"
-        >
-            {{ $t('settings.settings') }}
-        </h1>
 
         <div class="ld-mac-spacer flex-1 self-stretch min-w-20 select-none [-webkit-app-region:drag]"></div>
 

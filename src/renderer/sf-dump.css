@@ -1,5 +1,6 @@
 .sf-dump {
-    @apply leading-6! text-xs;
+    @apply leading-6!;
+    font-size: var(--ld-dump-code-size, 0.75rem);
 }
 
 samp {
@@ -21,6 +22,7 @@ pre.sf-dump {
     white-space: pre;
     padding: 5px;
     overflow: initial !important;
+    font-variant-ligatures: none;
 }
 pre.sf-dump:after {
     content: '';
@@ -38,9 +40,17 @@ pre.sf-dump span:has(> div) {
 }
 /* Layout: caret before the key, one guide line per level, a one-line preview while closed. */
 pre.sf-dump .ld-children {
-    margin-left: 0.35em;
-    padding-left: 0.9em;
-    border-left: 1px solid rgb(127 127 127 / 0.25);
+    margin-left: 0.45em;
+    padding-left: 0.85em;
+    border-left: 1px solid color-mix(in oklab, var(--color-base-content) 8%, transparent);
+}
+pre.sf-dump > .ld-hash > .ld-children {
+    margin-left: 0;
+    padding-left: 1.2em;
+    border-left: 0;
+}
+pre.sf-dump .ld-children:hover {
+    border-left-color: color-mix(in oklab, var(--color-base-content) 16%, transparent);
 }
 pre.sf-dump .ld-caret-space,
 pre.sf-dump .sf-dump-toggle {
@@ -55,8 +65,7 @@ pre.sf-dump .sf-dump-toggle:hover {
     opacity: 1;
 }
 /* A folded string wraps with its key, toggle at its end (inline-flex would push the whole string below). */
-pre.sf-dump .ld-children .sf-dump-str,
-pre.sf-dump .ld-children .sf-dump-str > * {
+pre.sf-dump .ld-hash span:not(.ld-caret-space) {
     display: inline;
 }
 pre.sf-dump .ld-more {
@@ -67,9 +76,11 @@ pre.sf-dump .ld-more {
 pre.sf-dump .ld-more:hover {
     opacity: 0.9;
 }
-pre.sf-dump .ld-preview {
-    opacity: 0.55;
-    white-space: pre;
+pre.sf-dump .ld-preview:not(.ld-more) {
+    display: inline;
+    opacity: 0.45;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
 }
 pre.sf-dump a {
     text-decoration: none;
@@ -179,25 +190,26 @@ pre.sf-dump .sf-dump-search-wrapper > .sf-dump-search-count {
 pre.sf-dump,
 pre.sf-dump .sf-dump-default {
     background-color: unset;
-    @apply text-xs;
+    font-size: var(--ld-dump-code-size, 0.75rem);
     line-height: 1.2em;
     word-wrap: break-word;
+    overflow-wrap: anywhere;
     white-space: pre-wrap;
     position: relative;
-    word-break: break-all;
+    word-break: break-word;
     padding: 0;
 }
 pre.sf-dump .sf-dump-num {
-    font-weight: bold;
+    font-weight: 500;
     color: #1299da;
 }
 
 pre.sf-dump .sf-dump-const {
-    @apply font-semibold text-secondary;
+    @apply font-medium text-secondary;
 }
 
 pre.sf-dump .sf-dump-note {
-    @apply font-semibold text-primary text-xs!;
+    @apply font-medium text-primary;
 }
 pre.sf-dump .sf-dump-ref {
     @apply text-base-content/40;
@@ -239,7 +251,7 @@ pre.sf-dump .sf-dump-ellipsis-note {
 }
 
 [data-theme] pre.sf-dump .sf-dump-str {
-    @apply font-normal tracking-wide;
+    @apply font-normal;
     color: color-mix(in oklab, var(--color-primary) 30%, var(--color-base-content));
 }
 

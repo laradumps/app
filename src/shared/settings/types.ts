@@ -1,5 +1,6 @@
 import type { InstalledTheme } from '../theme';
 import type { AppIcon } from './app-icon';
+import type { CodeFontId, CodeFontSize, UiFontId } from './code-font';
 
 export interface Shortcut {
     label: string;
@@ -29,6 +30,9 @@ export interface Settings {
     screen_layout: 'horizontal' | 'vertical';
     show_screen_icons: boolean;
     app_icon: AppIcon;
+    ui_font: UiFontId;
+    code_font: CodeFontId;
+    code_font_size: CodeFontSize;
     window_width: number;
     window_height: number;
     /** macOS: last window position, restored at launch. */

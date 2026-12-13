@@ -766,7 +766,7 @@ button.ld-group-label:focus-visible {
  * ------------------------------------------------------------------------------------------- */
 html[data-platform='win32'] {
     --font-sans: 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
-    --font-mono: 'Cascadia Mono', Consolas, ui-monospace, monospace;
+    --font-mono: 'Geist Mono Variable', 'Geist Mono', 'Cascadia Mono', Consolas, ui-monospace, monospace;
 }
 
 /* Room for the system caption buttons (titleBarOverlay); the fallback is their width at 100%. */
@@ -842,8 +842,8 @@ html[data-platform='win32'] .ld-logo-glow {
 }
 
 /* Fluent skin: every Windows machine, no flag (App.vue sets data-fluent from useWindowsNative). */
-html[data-fluent],
-html[data-fluent] [data-theme] {
+html[data-fluent]:not([data-theme^='ld-']),
+html[data-fluent]:not([data-theme^='ld-']) [data-theme] {
     --radius-field: 0.25rem !important;
     --radius-selector: 0.25rem !important;
     --radius-box: 0.5rem !important;
@@ -860,11 +860,11 @@ html[data-fluent] .btn:focus-visible {
 
 html[data-fluent] {
     --win-layer: var(--color-base-100);
-    --win-text-caption-small: 11px;
-    --win-text-caption: 12px;
-    --win-text-control: 13px;
-    --win-text-body: 14px;
-    --win-text-title: 20px;
+    --win-text-caption-small: calc(11px + var(--ld-font-offset, 0px));
+    --win-text-caption: calc(12px + var(--ld-font-offset, 0px));
+    --win-text-control: calc(13px + var(--ld-font-offset, 0px));
+    --win-text-body: calc(14px + var(--ld-font-offset, 0px));
+    --win-text-title: calc(20px + var(--ld-font-offset, 0px));
 }
 html[data-fluent]:not([data-theme^='ld-']) body {
     font-family: var(--font-sans);
@@ -959,6 +959,13 @@ html[data-fluent]:not([data-theme^='ld-']) #navbar-views [data-ld-part='tab-labe
 html[data-fluent]:not([data-theme^='ld-']) #navbar-views .ld-tab.is-active {
     box-shadow: none !important;
     background-color: var(--win-layer);
+    color: var(--color-base-content) !important;
+}
+html[data-fluent] :where(#navbar-views) .ld-tab.is-active {
+    color: var(--color-base-content);
+}
+html[data-fluent] :where(#navbar-views) .ld-tab.is-active * {
+    color: inherit;
 }
 html[data-fluent]:not([data-theme^='ld-']) #navbar-views .ld-tab:not(.is-active):hover {
     background-color: color-mix(in oklab, var(--color-base-content) 5%, transparent);
@@ -1186,7 +1193,7 @@ html[data-fluent] .ld-win-button:hover {
  * menus come from the main process (main.ts, main-menu.ts). Platform fixes, no flag.
  * ------------------------------------------------------------------------------------------- */
 html[data-platform='darwin'] {
-    --font-mono: ui-monospace, 'SF Mono', Menlo, monospace;
+    --font-mono: 'Geist Mono Variable', 'Geist Mono', ui-monospace, 'SF Mono', Menlo, monospace;
     /* Overlay scrollbars that follow System Settings › Appearance › Show scroll bars. */
     scrollbar-width: auto !important;
 }
@@ -1265,23 +1272,27 @@ html[data-platform='darwin'] .ld-sheet .modal-box {
     }
 }
 
-html[data-mac-native],
-html[data-mac-native] [data-theme] {
+html[data-mac-native]:not([data-theme^='ld-']),
+html[data-mac-native]:not([data-theme^='ld-']) [data-theme] {
     --radius-field: 0.375rem !important;
     --radius-selector: 0.375rem !important;
     --radius-box: 0.625rem !important;
 }
-html[data-mac-native] .ld-page-nav nav > button {
+html[data-mac-native]:not([data-theme^='ld-']) .ld-page-nav nav > button {
     padding-block: 0.25rem;
 }
-html:is([data-mac-native], [data-fluent], [data-platform='linux']:not(:has([data-ld-terminal])))
+html:is([data-mac-native], [data-fluent], [data-platform='linux']:not(:has([data-ld-terminal]))):not(
+        [data-theme^='ld-']
+    )
     .ld-page-nav
     [aria-current='page'] {
     background-color: color-mix(in oklab, var(--color-base-content) 7%, transparent) !important;
     color: var(--color-base-content) !important;
     box-shadow: none !important;
 }
-html:is([data-mac-native], [data-fluent], [data-platform='linux']:not(:has([data-ld-terminal])))
+html:is([data-mac-native], [data-fluent], [data-platform='linux']:not(:has([data-ld-terminal]))):not(
+        [data-theme^='ld-']
+    )
     .ld-page-nav
     [aria-current='page']
     > svg:first-child {
@@ -1409,17 +1420,33 @@ html:is([data-mac-native], [data-fluent])[data-inactive] [data-ld-part='dump'][d
 html:is([data-mac-native], [data-fluent]) [data-ld-part='dump'][data-ld-clean] [data-ld-part='dump-meta'] a span {
     letter-spacing: normal;
 }
+html:is([data-mac-native], [data-fluent])
+    [data-ld-part='window']:not([data-ld-dump]):not([data-ld-terminal])
+    [data-ld-part='dumps'] {
+    padding-inline: 0 !important;
+}
 html:is([data-mac-native], [data-fluent]) [data-ld-part='dump'][data-ld-clean] [data-ld-part='dump-body'] {
     font-family: var(--font-mono);
-    font-size: 12.5px;
-    line-height: 1.6;
+    line-height: 1.55;
+    background: transparent !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+}
+html[data-mac-native] [data-ld-part='dump'][data-ld-clean] [data-ld-part='dump-body'],
+html[data-mac-native] [data-ld-part='dump'][data-ld-clean] pre.sf-dump {
+    font-size: var(--ld-dump-code-size, var(--mac-text-control)) !important;
+    line-height: 1.55 !important;
+}
+html[data-fluent] [data-ld-part='dump'][data-ld-clean] [data-ld-part='dump-body'],
+html[data-fluent] [data-ld-part='dump'][data-ld-clean] pre.sf-dump {
+    font-size: var(--ld-dump-code-size, var(--win-text-control)) !important;
+    line-height: 1.55 !important;
 }
 html:is([data-mac-native], [data-fluent]) [data-ld-part='dump'][data-ld-clean] pre.sf-dump {
     background: transparent !important;
     padding: 0 !important;
     margin: 0 !important;
-    font-size: 12.5px !important;
-    line-height: 1.6 !important;
 }
 html[data-mac-native] .ld-settings-row {
     min-height: 2.6rem;
@@ -1444,7 +1471,7 @@ html[data-mac-native] .tabs-box .tab:is(input:checked) {
 }
 /* Pages: one bar color and one bottom border in every theme; the title sits next to the back button. */
 @media (min-width: 640px) {
-    html[data-mac-native] .ld-titlebar-page {
+    html[data-mac-native]:not([data-theme^='ld-']) .ld-titlebar-page {
         background: var(--glass-base-200, var(--color-base-200)) !important;
         border-bottom-color: color-mix(in oklab, var(--color-base-content) 10%, transparent) !important;
         box-shadow: none !important;
@@ -1453,15 +1480,19 @@ html[data-mac-native] .tabs-box .tab:is(input:checked) {
         position: static;
         translate: none;
         margin-inline-start: 0;
-        font-size: 13px;
+        font-size: var(--mac-text-body);
         font-weight: 600;
     }
-    html[data-mac-native] .ld-titlebar-page,
-    html[data-mac-native] .ld-titlebar-page button:not(:is(dialog, .dropdown-content, [popover]) *):hover {
+    html[data-mac-native]:not([data-theme^='ld-']) .ld-titlebar-page,
+    html[data-mac-native]:not([data-theme^='ld-'])
+        .ld-titlebar-page
+        button:not(:is(dialog, .dropdown-content, [popover]) *):hover {
         color: var(--color-base-content) !important;
         text-shadow: none !important;
     }
-    html[data-mac-native] .ld-titlebar-page button:not(:is(dialog, .dropdown-content, [popover]) *) {
+    html[data-mac-native]:not([data-theme^='ld-'])
+        .ld-titlebar-page
+        button:not(:is(dialog, .dropdown-content, [popover]) *) {
         color: color-mix(in oklab, var(--color-base-content) 60%, transparent) !important;
     }
 }
@@ -1470,13 +1501,13 @@ html[data-mac-native] [data-ld-part='window'] main {
     background-color: var(--glass-base-100, var(--color-base-100));
 }
 html[data-mac-native] {
-    --mac-text-title: 15px;
-    --mac-text-body: 13px;
-    --mac-text-control: 12px;
-    --mac-text-secondary: 11px;
-    --mac-text-caption: 10px;
+    --mac-text-title: calc(15px + var(--ld-font-offset, 0px));
+    --mac-text-body: calc(13px + var(--ld-font-offset, 0px));
+    --mac-text-control: calc(12px + var(--ld-font-offset, 0px));
+    --mac-text-secondary: calc(11px + var(--ld-font-offset, 0px));
+    --mac-text-caption: calc(10px + var(--ld-font-offset, 0px));
     --font-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif;
-    --font-mono: ui-monospace, 'SF Mono', Menlo, monospace;
+    --font-mono: 'Geist Mono Variable', 'Geist Mono', ui-monospace, 'SF Mono', Menlo, monospace;
     -webkit-font-smoothing: antialiased;
 }
 html[data-mac-native]:not([data-theme^='ld-']) body {
@@ -1657,20 +1688,20 @@ html[data-mac-native] #ld-mac-tabs [role='tablist'] {
     flex: 0 1 auto;
     gap: 0;
 }
-html[data-mac-native] #ld-mac-tabs .ld-tab-add {
+html[data-mac-native] :where(#ld-mac-tabs) .ld-tab-add {
     height: 100%;
     padding-inline: 10px;
     border-inline-start: 1px solid color-mix(in oklab, currentColor 12%, transparent);
     border-inline-end: 1px solid color-mix(in oklab, currentColor 12%, transparent);
-    font-size: 11px;
+    font-size: var(--mac-text-secondary);
     font-weight: 500;
     color: color-mix(in oklab, currentColor 60%, transparent);
 }
-html[data-mac-native] #ld-mac-tabs .ld-tab-add:hover {
+html[data-mac-native] :where(#ld-mac-tabs) .ld-tab-add:hover {
     color: inherit;
     background-color: color-mix(in oklab, currentColor 5%, transparent);
 }
-html[data-mac-native] #ld-mac-tabs .ld-tab {
+html[data-mac-native] :where(#ld-mac-tabs) .ld-tab {
     position: relative;
     flex: 0 0 auto;
     min-width: 96px;
@@ -1680,28 +1711,35 @@ html[data-mac-native] #ld-mac-tabs .ld-tab {
     font-size: var(--mac-text-control);
     font-weight: 500;
 }
-html[data-mac-native] #ld-mac-tabs [data-ld-part='tab-label'] {
+html[data-mac-native] :where(#ld-mac-tabs) [data-ld-part='tab-label'] {
     overflow: hidden;
     text-overflow: ellipsis;
 }
-html[data-mac-native] #ld-mac-tabs .ld-tab:first-child {
+html[data-mac-native] :where(#ld-mac-tabs) .ld-tab:first-child {
     border-inline-start: 0;
 }
-html[data-mac-native] #ld-mac-tabs .ld-tab.is-active {
+html[data-mac-native]:not([data-theme^='ld-']) #ld-mac-tabs .ld-tab.is-active {
     box-shadow: none !important;
-    background-color: var(--glass-base-100, var(--color-base-100));
+    color: var(--color-base-content) !important;
 }
-html[data-mac-native] #ld-mac-tabs .ld-tab:not(.is-active):hover {
+html[data-mac-native] :where(#ld-mac-tabs) .ld-tab.is-active {
+    background-color: var(--glass-base-100, var(--color-base-100));
+    color: var(--color-base-content);
+}
+html[data-mac-native] :where(#ld-mac-tabs) .ld-tab.is-active * {
+    color: inherit;
+}
+html[data-mac-native] :where(#ld-mac-tabs) .ld-tab:not(.is-active):hover {
     background-color: color-mix(in oklab, currentColor 5%, transparent);
 }
-html[data-mac-native] #ld-mac-tabs [data-ld-part='tab-count'] {
+html[data-mac-native] :where(#ld-mac-tabs) [data-ld-part='tab-count'] {
     font-family: var(--font-sans);
-    font-size: 9.5px;
+    font-size: var(--mac-text-caption);
     font-weight: 400;
     opacity: 0.6;
     transform: translateY(-2.5px);
 }
-html[data-mac-native] #ld-mac-tabs .ld-tab > [data-ld-part='tab-actions'] > .ld-tab-x {
+html[data-mac-native] :where(#ld-mac-tabs) .ld-tab > [data-ld-part='tab-actions'] > .ld-tab-x {
     position: absolute;
     right: 6px;
 }
@@ -1891,25 +1929,34 @@ html[data-mac-native] [data-ld-part='sidebar'] .ld-sidebar-value {
     font-size: var(--mac-text-secondary);
 }
 
-html:is([data-mac-native], [data-fluent], [data-platform='linux']:not(:has([data-ld-terminal]))) .ld-settings-row {
+html:is([data-mac-native], [data-fluent], [data-platform='linux']:not(:has([data-ld-terminal]))):not(
+        [data-theme^='ld-']
+    )
+    .ld-settings-row {
     padding-inline: 0;
     background: transparent;
     border-radius: 0 !important;
 }
-html:is([data-mac-native], [data-fluent], [data-platform='linux']:not(:has([data-ld-terminal])))
+html:is([data-mac-native], [data-fluent], [data-platform='linux']:not(:has([data-ld-terminal]))):not(
+        [data-theme^='ld-']
+    )
     [data-ld-part='update-status'] {
     padding: 0 0 1rem;
     border-width: 0 0 1px;
     border-radius: 0;
     background: transparent !important;
 }
-html:is([data-mac-native], [data-fluent], [data-platform='linux']:not(:has([data-ld-terminal])))
+html:is([data-mac-native], [data-fluent], [data-platform='linux']:not(:has([data-ld-terminal]))):not(
+        [data-theme^='ld-']
+    )
     [data-ld-part='update-status-icon'] {
     width: auto;
     background: none;
     border: 0;
 }
-html:is([data-mac-native], [data-fluent], [data-platform='linux']:not(:has([data-ld-terminal])))
+html:is([data-mac-native], [data-fluent], [data-platform='linux']:not(:has([data-ld-terminal]))):not(
+        [data-theme^='ld-']
+    )
     [data-ld-part='update-confirm'] {
     margin-top: 0;
     padding: 0.75rem 0 0;
@@ -1917,68 +1964,94 @@ html:is([data-mac-native], [data-fluent], [data-platform='linux']:not(:has([data
     border-radius: 0;
     background: transparent !important;
 }
-html:is([data-mac-native], [data-fluent], [data-platform='linux']:not(:has([data-ld-terminal]))) .ld-page .btn {
+html:is([data-mac-native], [data-fluent], [data-platform='linux']:not(:has([data-ld-terminal]))):not(
+        [data-theme^='ld-']
+    )
+    .ld-page
+    .btn {
     font-weight: 400;
     box-shadow: none;
 }
-html[data-fluent] .ld-page .btn {
+html[data-fluent]:not([data-theme^='ld-']) .ld-page .btn {
     font-size: var(--win-text-control);
 }
-html[data-mac-native] .ld-page .btn {
+html[data-mac-native]:not([data-theme^='ld-']) .ld-page .btn {
     font-size: var(--mac-text-control);
 }
-html:is([data-mac-native], [data-fluent], [data-platform='linux']:not(:has([data-ld-terminal])))
+html:is([data-mac-native], [data-fluent], [data-platform='linux']:not(:has([data-ld-terminal]))):not(
+        [data-theme^='ld-']
+    )
     .ld-page
     .btn:not(.btn-primary, .btn-warning, .btn-error, .btn-ghost, .btn-link) {
     --btn-bg: color-mix(in oklab, var(--color-base-content) 4%, var(--color-base-100));
     --btn-border: color-mix(in oklab, var(--color-base-content) 12%, transparent);
     --btn-fg: var(--color-base-content);
 }
-html:is([data-mac-native], [data-fluent], [data-platform='linux']:not(:has([data-ld-terminal]))) .ld-page .btn-primary {
+html:is([data-mac-native], [data-fluent], [data-platform='linux']:not(:has([data-ld-terminal]))):not(
+        [data-theme^='ld-']
+    )
+    .ld-page
+    .btn-primary {
     --btn-color: var(--ld-accent, var(--color-primary));
     --btn-fg: var(--ld-accent-content, var(--color-primary-content));
 }
-html:is([data-mac-native], [data-fluent], [data-platform='linux']:not(:has([data-ld-terminal])))
+html:is([data-mac-native], [data-fluent], [data-platform='linux']:not(:has([data-ld-terminal]))):not(
+        [data-theme^='ld-']
+    )
     .ld-page
     :is(.input, .select) {
     border-color: color-mix(in oklab, var(--color-base-content) 12%, transparent);
     box-shadow: none;
 }
-html[data-fluent] .ld-page :is(.input, .select) {
+html[data-fluent]:not([data-theme^='ld-']) .ld-page :is(.input, .select) {
     font-size: var(--win-text-control);
 }
-html[data-mac-native] .ld-page :is(.input, .select) {
+html[data-mac-native]:not([data-theme^='ld-']) .ld-page :is(.input, .select) {
     font-size: var(--mac-text-control);
 }
-html:is([data-mac-native], [data-fluent], [data-platform='linux']:not(:has([data-ld-terminal]))) .ld-page .tabs-box {
+html:is([data-mac-native], [data-fluent], [data-platform='linux']:not(:has([data-ld-terminal]))):not(
+        [data-theme^='ld-']
+    )
+    .ld-page
+    .tabs-box {
     padding: 2px;
     gap: 2px;
     border-radius: 6px;
     background-color: color-mix(in oklab, var(--color-base-content) 6%, transparent);
     box-shadow: none;
 }
-html:is([data-mac-native], [data-fluent], [data-platform='linux']:not(:has([data-ld-terminal])))
+html:is([data-mac-native], [data-fluent], [data-platform='linux']:not(:has([data-ld-terminal]))):not(
+        [data-theme^='ld-']
+    )
     .ld-page
     .tabs-box
     .tab {
     border-radius: 4px;
 }
-html[data-fluent] .ld-page .tabs-box .tab {
+html[data-fluent]:not([data-theme^='ld-']) .ld-page .tabs-box .tab {
     font-size: var(--win-text-control);
 }
-html[data-mac-native] .ld-page .tabs-box .tab {
+html[data-mac-native]:not([data-theme^='ld-']) .ld-page .tabs-box .tab {
     font-size: var(--mac-text-control);
 }
-html[data-platform='linux']:not(:has([data-ld-terminal])) .ld-page .tabs-box :is(.tab-active, .tab:is(input:checked)) {
+html[data-platform='linux']:not(:has([data-ld-terminal])):not([data-theme^='ld-'])
+    .ld-page
+    .tabs-box
+    :is(.tab-active, .tab:is(input:checked)) {
     background-color: var(--color-base-100);
     box-shadow: 0 0.5px 1.5px rgb(0 0 0 / 0.2);
 }
-html:is([data-mac-native], [data-fluent], [data-platform='linux']:not(:has([data-ld-terminal]))) .toggle:checked {
+html:is([data-mac-native], [data-fluent], [data-platform='linux']:not(:has([data-ld-terminal]))):not(
+        [data-theme^='ld-']
+    )
+    .toggle:checked {
     --input-color: var(--ld-accent, var(--color-primary));
     border-color: var(--input-color);
     background-color: var(--input-color);
 }
-html:is([data-mac-native], [data-fluent], [data-platform='linux']:not(:has([data-ld-terminal])))
+html:is([data-mac-native], [data-fluent], [data-platform='linux']:not(:has([data-ld-terminal]))):not(
+        [data-theme^='ld-']
+    )
     .toggle:checked::before {
     background-color: var(--ld-accent-content, var(--color-primary-content));
 }

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, computed, watch, useSlots, Fragment, nextTick, onMounted, onBeforeUnmount } from 'vue';
+import { CheckIcon } from '@heroicons/vue/20/solid';
 
 const props = defineProps({
     modelValue: [String, Number],
@@ -14,7 +15,7 @@ const dropUp = ref(false);
 const maxH = ref(448);
 const rootRef = ref<HTMLElement | null>(null);
 
-type Opt = { value: string | number; label: string; disabled: boolean; badge?: string };
+type Opt = { value: string | number; label: string; disabled: boolean; badge?: string; fontFamily?: string };
 
 const textOf = (children: any): string => {
     if (children == null) return '';
@@ -35,7 +36,13 @@ const flatten = (nodes: any[], acc: Opt[]) => {
             const value = node.props?.value ?? '';
             const disabled = node.props ? 'disabled' in node.props : false;
             if (value === '') continue;
-            acc.push({ value, label: textOf(node.children).trim(), disabled, badge: node.props?.['data-badge'] });
+            acc.push({
+                value,
+                label: textOf(node.children).trim(),
+                disabled,
+                badge: node.props?.['data-badge'],
+                fontFamily: node.props?.['data-font']
+            });
         }
     }
 };
@@ -111,13 +118,13 @@ watch(
 <template>
     <div
         ref="rootRef"
-        class="dropdown w-full"
+        class="dropdown dropdown-end w-full"
         :class="{ 'dropdown-open': open, 'dropdown-top': dropUp }"
     >
         <button
             type="button"
             @click="toggle"
-            class="select select-bordered select-sm w-full text-left flex items-center justify-between"
+            class="select select-bordered select-sm w-full text-left flex items-center justify-between gap-2 cursor-pointer focus:outline-none"
             :class="{ 'text-base-content/50': !hasValue }"
         >
             <span class="truncate">{{ selectedLabel }}</span>
@@ -125,8 +132,8 @@ watch(
         <ul
             v-show="open"
             :style="{ maxHeight: maxH + 'px' }"
-            class="dropdown-content menu z-[400] p-1 w-full flex-nowrap overflow-y-auto rounded-box border border-base-content/10 bg-base-100 shadow-lg"
-            :class="dropUp ? 'mb-1' : 'mt-1'"
+            class="dropdown-content menu z-[400] p-1 min-w-full w-max max-w-72 flex-nowrap overflow-y-auto overflow-x-hidden rounded-lg border border-base-content/12 bg-base-100 shadow-xl"
+            :class="dropUp ? 'mb-1.5' : 'mt-1.5'"
         >
             <li
                 v-for="opt in options"
@@ -134,16 +141,21 @@ watch(
             >
                 <a
                     @click="choose(opt)"
+                    :style="opt.fontFamily ? { fontFamily: opt.fontFamily } : undefined"
                     :class="{
-                        'menu-active font-medium': String(opt.value) === String(modelValue),
+                        'bg-base-content/10 text-base-content font-medium': String(opt.value) === String(modelValue),
                         'pointer-events-none opacity-40': opt.disabled
                     }"
-                    class="whitespace-nowrap"
+                    class="flex items-center gap-2 rounded-md px-2.5 py-1.5 whitespace-nowrap"
                 >
-                    {{ opt.label }}
+                    <CheckIcon
+                        class="size-3.5 shrink-0 transition-opacity"
+                        :class="String(opt.value) === String(modelValue) ? 'text-primary opacity-100' : 'opacity-0'"
+                    />
+                    <span class="flex-1">{{ opt.label }}</span>
                     <span
                         v-if="opt.badge"
-                        class="badge badge-xs badge-accent ms-auto"
+                        class="ms-2 shrink-0 rounded bg-base-content/[0.07] px-1.5 py-0.5 font-sans text-[10px] font-normal text-base-content/55"
                         >{{ opt.badge }}</span
                     >
                 </a>

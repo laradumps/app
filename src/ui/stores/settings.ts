@@ -5,6 +5,14 @@ import { DEFAULT_SETTINGS } from '../../shared/settings/defaults';
 import { deepClone } from '@ui/utils/deep_clone';
 import { themeName } from '../../shared/theme';
 import { appPlatform } from '../../shared/platform';
+import {
+    codeFontForUi,
+    resolveCodeFontSize,
+    resolveCodeFontStack,
+    resolveFontOffsetPx,
+    resolveUiFontId,
+    resolveUiFontStack
+} from '../../shared/settings/code-font';
 
 export const LIGHT_THEMES = ['light', 'nord', 'winter', 'corporate', 'retro'];
 export const DARK_THEMES = ['dark', 'dracula', 'dim', 'night', 'synthwave', 'tokyonight', 'laravel13', 'aurora'];
@@ -83,8 +91,30 @@ export const useSettingsStore = defineStore('settings', () => {
     const settings = ref<Settings>({ ...DEFAULT_SETTINGS, ...initial });
 
     settings.value.theme = normalizeTheme(settings.value.theme);
+    settings.value.ui_font = resolveUiFontId(settings.value.ui_font);
+    settings.value.code_font = codeFontForUi(settings.value.ui_font);
+    settings.value.code_font_size = resolveCodeFontSize(settings.value.code_font_size, appPlatform);
 
     document.documentElement.setAttribute('data-theme', settings.value.theme);
+
+    const applyFonts = () => {
+        const html = document.documentElement;
+        const uiFont = resolveUiFontId(settings.value.ui_font);
+        const codeFont = codeFontForUi(uiFont);
+        const size = resolveCodeFontSize(settings.value.code_font_size, appPlatform);
+        const offset = resolveFontOffsetPx(size, appPlatform);
+        const sansStack = resolveUiFontStack(uiFont, appPlatform);
+        const monoStack = resolveCodeFontStack(codeFont, appPlatform);
+        html.setAttribute('data-ld-font', uiFont);
+        html.style.setProperty('--font-sans', sansStack);
+        html.style.setProperty('--font-mono', monoStack);
+        html.style.setProperty('--ld-user-font-sans', sansStack);
+        html.style.setProperty('--ld-user-font-mono', monoStack);
+        html.style.setProperty('--ld-dump-code-size', `${size}px`);
+        html.style.setProperty('--ld-font-offset', `${offset}px`);
+    };
+
+    applyFonts();
 
     const updateAvailable = ref<boolean>(false);
     const updateDownloaded = ref<boolean>(false);
@@ -133,8 +163,12 @@ export const useSettingsStore = defineStore('settings', () => {
 
     const setSettings = (newSettings: any) => {
         newSettings.theme = normalizeTheme(newSettings.theme);
+        newSettings.ui_font = resolveUiFontId(newSettings.ui_font);
+        newSettings.code_font = codeFontForUi(newSettings.ui_font);
+        newSettings.code_font_size = resolveCodeFontSize(newSettings.code_font_size, appPlatform);
         settings.value = newSettings;
         localStorage.setItem('user-settings', JSON.stringify(newSettings));
+        applyFonts();
     };
 
     const setSplitPaneScreen = (screenName: string | null, orientation?: 'vertical' | 'horizontal') => {
@@ -215,6 +249,14 @@ export const useSettingsStore = defineStore('settings', () => {
     watch(
         () => settings.value.window_blur_opacity,
         () => applyWindowBlur()
+    );
+
+    watch(
+        () => [settings.value.ui_font, settings.value.code_font_size],
+        () => {
+            settings.value.code_font = codeFontForUi(settings.value.ui_font);
+            applyFonts();
+        }
     );
 
     return {

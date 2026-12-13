@@ -1,11 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
-import {
-    ChevronLeftIcon,
-    Cog6ToothIcon,
-    TrashIcon
-} from '@heroicons/vue/24/outline';
-import { closePages, openSettings, pageOpen } from '@/composables/usePages';
+import { Cog6ToothIcon, TrashIcon } from '@heroicons/vue/24/outline';
+import { openSettings, pageOpen } from '@/composables/usePages';
 import { usePausePayloadStore } from '@/store/pauses';
 import { useViewSummary } from '@/composables/useActiveView';
 import { useSettingsStore } from '@ui/stores/settings';
@@ -61,23 +57,6 @@ onUnmounted(() => {
         class="ld-titlebar ld-terminal-titlebar relative flex items-center gap-1.5 px-3 shrink-0 z-100 select-none"
         :style="{ height: titlebarHeight + 'px' }"
     >
-        <template v-if="pageOpen()">
-            <button
-                type="button"
-                class="grid place-items-center size-7 rounded text-[#9a9a9a] hover:bg-[#222] hover:text-[#e8e8e8] cursor-pointer"
-                :style="trafficLightSpace"
-                :aria-label="$t('menu.back')"
-                :title="$t('menu.back')"
-                data-testid="page-back"
-                @click="closePages()"
-            >
-                <ChevronLeftIcon class="size-4" />
-            </button>
-            <h1 class="absolute left-1/2 -translate-x-1/2 text-xs font-semibold tracking-wide text-[#e2e2e2] pointer-events-none">
-                {{ $t('settings.settings') }}
-            </h1>
-        </template>
-
         <!-- Terminal screen tabs (teleported from HomeView) -->
         <div
             v-show="!pageOpen()"

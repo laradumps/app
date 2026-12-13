@@ -1,4 +1,5 @@
 import { appPlatform } from '../platform';
+import { defaultCodeFontSize } from './code-font';
 import { Settings } from './types';
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -15,6 +16,9 @@ export const DEFAULT_SETTINGS: Settings = {
     screen_layout: 'horizontal',
     show_screen_icons: false,
     app_icon: 'classic',
+    ui_font: 'geist',
+    code_font: 'geist-mono',
+    code_font_size: defaultCodeFontSize(appPlatform),
     shortcuts: {
         always_on_top: {
             originalValue: appPlatform === 'darwin' ? '⌥⇧T' : 'Ctrl+Shift+T',

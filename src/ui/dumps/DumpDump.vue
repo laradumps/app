@@ -46,7 +46,7 @@ const rawDumpContent = computed(() => {
                     <span
                         v-if="payload.dump?.variable_type === 'string'"
                         style="white-space: pre-line"
-                        class="font-semibold"
+                        class="font-normal"
                         >{{ payload.dump?.dump }}</span
                     >
                     <span

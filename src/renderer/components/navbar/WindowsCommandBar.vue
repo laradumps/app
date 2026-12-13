@@ -25,11 +25,15 @@ const clearShortcut = computed(() => settingsStore.settings.shortcuts?.clear_scr
 const clearScreen = () => window.dispatchEvent(new Event('ld-clear-screen'));
 const openConnections = (event: MouseEvent) => {
     const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
-    window.dispatchEvent(new CustomEvent('ld-open-connections', { detail: { x: rect.left, y: rect.bottom + 4 } }));
+    window.dispatchEvent(
+        new CustomEvent('ld-open-connections', { detail: { x: rect.left, right: rect.right, y: rect.bottom + 4 } })
+    );
 };
 const openCommands = (event: MouseEvent) => {
     const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
-    window.dispatchEvent(new CustomEvent('ld-open-commands', { detail: { x: rect.left, y: rect.bottom + 4 } }));
+    window.dispatchEvent(
+        new CustomEvent('ld-open-commands', { detail: { x: rect.left, right: rect.right, y: rect.bottom + 4 } })
+    );
 };
 </script>
 

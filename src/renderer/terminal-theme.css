@@ -17,6 +17,7 @@
 }
 
 [data-ld-terminal] {
+    --ld-dump-gap: 0;
     --ld-font-ui: 'SF Mono', 'JetBrains Mono', 'Cascadia Mono', Menlo, Consolas, ui-monospace, monospace;
     --ld-font-code: var(--ld-font-ui);
     --ld-font-mono: var(--ld-font-ui);
@@ -64,7 +65,9 @@
     background: transparent;
     color: #7d7d7d;
     font-size: 11.5px;
-    transition: background-color 0.12s ease, color 0.12s ease;
+    transition:
+        background-color 0.12s ease,
+        color 0.12s ease;
 }
 
 [data-ld-terminal] #ld-terminal-tabs .ld-tab:hover {
@@ -83,9 +86,8 @@
     text-transform: lowercase;
 }
 
-[data-ld-terminal] #ld-terminal-tabs .ld-tab[aria-selected='true'] [data-ld-part='tab-label']::before {
-    content: '❯ ';
-    color: #4ec962;
+html [data-ld-terminal] #ld-terminal-tabs .ld-tab[aria-selected='true'] [data-ld-part='tab-label']::before {
+    content: none;
 }
 
 [data-ld-terminal] #ld-terminal-tabs .ld-tab [data-ld-part='tab-count'] {
@@ -96,7 +98,41 @@
     color: #b5b5b5;
 }
 
+/* Terminal-style group header */
+[data-ld-terminal] [data-ld-part='group'] {
+    padding: 0.35rem 1rem;
+    font-size: 11px;
+    background: #101010;
+    border-bottom: 1px solid #181818;
+    backdrop-filter: none;
+}
+
+[data-ld-terminal] [data-ld-part='group'] > span:first-of-type {
+    color: #777777;
+    font-weight: 500;
+}
+
+[data-ld-terminal] [data-ld-part='group'] > span:first-of-type::before {
+    content: '// ';
+    color: #4a4a4a;
+}
+
+[data-ld-terminal] [data-ld-part='group'] > .h-px {
+    background: #1c1c1c;
+}
+
+[data-ld-terminal] [data-ld-part='group'] > span:last-child {
+    border-radius: 0.25rem;
+    background: #1c1c1c;
+    color: #9a9a9a;
+    padding: 0.0625rem 0.35rem;
+}
+
 /* Warp-style terminal dump blocks */
+[data-ld-terminal] .dump-cv {
+    margin-block: 0;
+}
+
 [data-ld-terminal] [data-ld-part='dump'] {
     padding: 0.65rem 1rem 0.7rem 1rem;
     border-bottom: 1px solid #181818;
@@ -162,19 +198,31 @@
 /* Flat stdout dump body (no card box) */
 [data-ld-terminal] .ld-dump-card,
 [data-ld-terminal] [data-ld-part='dump']:hover .ld-dump-card {
-    padding: 0.25rem 0 0.1rem 1.15rem;
+    padding: 0.25rem 0 0 1.15rem;
     border-radius: 0;
     background: transparent;
     border: none;
+}
+
+[data-ld-terminal] pre.sf-dump {
+    margin: 0;
+    padding: 0;
+    line-height: 1.55 !important;
 }
 
 /* Hover actions aligned cleanly to top-right */
 [data-ld-terminal] [data-ld-part='dump-actions'] {
     top: 0.55rem;
     right: 0.85rem;
-    background: #191919;
-    border: 1px solid #2a2a2a;
+    background: transparent;
+    border: 1px solid transparent;
     border-radius: 0.375rem;
+}
+
+[data-ld-terminal] [data-ld-part='dump']:hover [data-ld-part='dump-actions'],
+[data-ld-terminal] [data-ld-part='dump-actions']:focus-within {
+    background: #191919;
+    border-color: #2a2a2a;
 }
 
 /* Terminal-style sub-toolbars (Logs / Queries / Jobs) */

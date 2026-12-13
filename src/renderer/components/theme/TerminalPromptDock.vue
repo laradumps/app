@@ -232,9 +232,30 @@ const handleKeydown = async (event: KeyboardEvent) => {
         event.preventDefault();
         browsingHistory.value = false;
         const raw = query.value.trim();
+
+        if (showSuggestions.value && suggestions.value.length > 0) {
+            const pick = suggestions.value[selectedIndex.value] || suggestions.value[0];
+            if (pick) {
+                if (!pick.isArgument && pick.hasArgs) {
+                    applySuggestion(pick, true);
+                    return;
+                }
+                const exactMatch =
+                    raw && selectedIndex.value === 0
+                        ? suggestions.value.find((s) => s.value.toLowerCase() === raw.toLowerCase())
+                        : undefined;
+                const target = exactMatch ? exactMatch.value : pick.value;
+                const ok = await terminalCli.runCommand(target);
+                if (ok || target.startsWith('/')) {
+                    query.value = '';
+                    acOpen.value = false;
+                }
+                return;
+            }
+        }
+
         if (!raw) return;
 
-        // If a command is typed (bare or /), execute it.
         if (terminalCli.isCommandInput(raw)) {
             const ok = await terminalCli.runCommand(raw);
             if (ok || raw.startsWith('/')) {
@@ -244,24 +265,6 @@ const handleKeydown = async (event: KeyboardEvent) => {
             return;
         }
 
-        // If the popup is open on a partial command (e.g. "the" + Enter), complete it first.
-        if (showSuggestions.value && suggestions.value.length > 0) {
-            const pick = suggestions.value[selectedIndex.value] || suggestions.value[0];
-            if (pick && !pick.isArgument && pick.hasArgs) {
-                applySuggestion(pick, true);
-                return;
-            }
-            if (pick) {
-                const ok = await terminalCli.runCommand(pick.value);
-                if (ok) {
-                    query.value = '';
-                    acOpen.value = false;
-                }
-                return;
-            }
-        }
-
-        // Otherwise apply free-text filter immediately.
         globalSearch.search = raw;
         acOpen.value = false;
     }

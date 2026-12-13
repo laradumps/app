@@ -299,10 +299,11 @@ watch(
 );
 const openMoreMenu = async (event: Event) => {
     if (!nativeSkin.value) return;
-    const { x, y } = (event as CustomEvent<{ x?: number; y?: number }>).detail ?? {};
+    const { x, right, y } = (event as CustomEvent<{ x?: number; right?: number; y?: number }>).detail ?? {};
     const project = Boolean(currentProjectStore.projectInfo?.path);
     const picked: string | null = await window.ipcRenderer.invoke('menu:popup', {
         x,
+        right,
         y,
         items: [
             ...(project ? [{ label: 'Environments', submenu: environmentItems() }] : []),
@@ -319,13 +320,14 @@ const openMoreMenu = async (event: Event) => {
 };
 
 const openConnectionsMenu = async (event: Event) => {
-    const { x, y } = (event as CustomEvent<{ x?: number; y?: number }>).detail ?? {};
+    const { x, right, y } = (event as CustomEvent<{ x?: number; right?: number; y?: number }>).detail ?? {};
     const project = Boolean(currentProjectStore.projectInfo?.path);
     const mcpLabel = settingsStore.settings.mcp_enabled
         ? `MCP Server (:${settingsStore.settings.mcp_port || 3002})`
         : 'MCP Server (Off)';
     const picked: string | null = await window.ipcRenderer.invoke('menu:popup', {
         x,
+        right,
         y,
         items: [
             { id: 'xdebug', label: 'Xdebug', checked: xDebugStore.active },
@@ -741,103 +743,103 @@ onUnmounted(() => window.removeEventListener('resize', updateHiddenUnseen));
                     :style="isVertical ? undefined : { maskImage: tablistMask }"
                     @scroll.passive="updateHiddenUnseen"
                 >
-                <button
-                    v-for="screen in screenStore.allVisible()"
-                    :key="screen.screen_name"
-                    v-show="!isScreenInSplit(screen.screen_name)"
-                    type="button"
-                    role="tab"
-                    data-ld-part="tab"
-                    :data-screen="screen.screen_name"
-                    :aria-selected="screen.screen_name === screenStore.screen"
-                    :tabindex="screen.screen_name === screenStore.screen ? 0 : -1"
-                    class="ld-tab group flex items-center gap-1.5 shrink-0 px-2 whitespace-nowrap select-none cursor-default! text-[0.78rem] transition-colors"
-                    :class="{
-                        'is-active text-base-content font-medium': screen.screen_name === screenStore.screen,
-                        'text-base-content/65 hover:text-base-content': screen.screen_name !== screenStore.screen,
-                        'is-vertical h-7 w-full justify-between rounded-md hover:bg-base-content/6': isVertical,
-                        'is-dragging': draggingScreen === screen.screen_name
-                    }"
-                    @click="onTabClick(screen.screen_name)"
-                    @contextmenu="onTabContextMenu($event, screen.screen_name)"
-                    @pointerdown="onTabPointerDown($event, screen.screen_name)"
-                >
-                    <span
-                        data-ld-part="tab-label-group"
-                        class="inline-flex items-center gap-2 min-w-0"
+                    <button
+                        v-for="screen in screenStore.allVisible()"
+                        :key="screen.screen_name"
+                        v-show="!isScreenInSplit(screen.screen_name)"
+                        type="button"
+                        role="tab"
+                        data-ld-part="tab"
+                        :data-screen="screen.screen_name"
+                        :aria-selected="screen.screen_name === screenStore.screen"
+                        :tabindex="screen.screen_name === screenStore.screen ? 0 : -1"
+                        class="ld-tab group flex items-center gap-1.5 shrink-0 px-2 whitespace-nowrap select-none cursor-default! text-[0.78rem] transition-colors"
+                        :class="{
+                            'is-active text-base-content font-medium': screen.screen_name === screenStore.screen,
+                            'text-base-content/65 hover:text-base-content': screen.screen_name !== screenStore.screen,
+                            'is-vertical h-7 w-full justify-between rounded-md hover:bg-base-content/6': isVertical,
+                            'is-dragging': draggingScreen === screen.screen_name
+                        }"
+                        @click="onTabClick(screen.screen_name)"
+                        @contextmenu="onTabContextMenu($event, screen.screen_name)"
+                        @pointerdown="onTabPointerDown($event, screen.screen_name)"
                     >
                         <span
-                            v-if="showIcons || isVertical"
-                            class="relative grid size-4 shrink-0 place-items-center"
+                            data-ld-part="tab-label-group"
+                            class="inline-flex items-center gap-2 min-w-0"
                         >
-                            <component
-                                :is="screenIcon(screen.screen_name)"
-                                class="size-4 opacity-75 group-[.is-active]:opacity-100"
-                                :class="{ 'ld-tab-icon': !nativeSkin && isClosable(screen.screen_name) }"
+                            <span
+                                v-if="showIcons || isVertical"
+                                class="relative grid size-4 shrink-0 place-items-center"
+                            >
+                                <component
+                                    :is="screenIcon(screen.screen_name)"
+                                    class="size-4 opacity-75 group-[.is-active]:opacity-100"
+                                    :class="{ 'ld-tab-icon': !nativeSkin && isClosable(screen.screen_name) }"
+                                />
+                                <span
+                                    v-if="hasUnseen(screen.screen_name)"
+                                    class="absolute -top-0.5 -right-1 size-1.5 rounded-full bg-primary"
+                                />
+                                <span
+                                    v-if="!nativeSkin && isClosable(screen.screen_name)"
+                                    role="button"
+                                    tabindex="-1"
+                                    @click.stop="closeTab(screen.screen_name)"
+                                    class="ld-tab-x absolute inset-0 grid place-items-center rounded-full text-base-content/45 hover:text-base-content hover:bg-base-content/10 cursor-pointer"
+                                    :aria-label="`Close ${formattedScreenName(screen.screen_name)}`"
+                                    :title="closeTitle(screen.screen_name)"
+                                >
+                                    <XMarkIcon class="size-3.5" />
+                                </span>
+                            </span>
+                            <span
+                                v-if="!showIcons && !isVertical && hasUnseen(screen.screen_name)"
+                                class="size-1.5 shrink-0 rounded-full bg-primary"
                             />
+                            <span
+                                data-ld-part="tab-label"
+                                class="leading-none truncate"
+                            >
+                                {{ formattedScreenName(screen.screen_name) }}
+                            </span>
                             <span
                                 v-if="hasUnseen(screen.screen_name)"
-                                class="absolute -top-0.5 -right-1 size-1.5 rounded-full bg-primary"
-                            />
+                                class="sr-only"
+                                >, new items</span
+                            >
+                        </span>
+
+                        <span
+                            data-ld-part="tab-actions"
+                            class="inline-flex items-center gap-1.5 shrink-0"
+                        >
                             <span
-                                v-if="!nativeSkin && isClosable(screen.screen_name)"
+                                v-if="screenCounts[screen.screen_name]"
+                                data-ld-part="tab-count"
+                                class="font-mono text-[0.68rem] font-medium tabular-nums leading-none"
+                                :class="[
+                                    isVertical ? 'px-1.5 py-0.5 rounded-full bg-base-content/8' : '',
+                                    hasUnseen(screen.screen_name) ? 'text-primary' : 'text-base-content/55'
+                                ]"
+                            >
+                                {{ screenCounts[screen.screen_name] }}
+                            </span>
+
+                            <span
+                                v-if="!nativeSkin && !showIcons && !isVertical && isClosable(screen.screen_name)"
                                 role="button"
                                 tabindex="-1"
                                 @click.stop="closeTab(screen.screen_name)"
-                                class="ld-tab-x absolute inset-0 grid place-items-center rounded-full text-base-content/45 hover:text-base-content hover:bg-base-content/10 cursor-pointer"
+                                class="ld-tab-x grid place-items-center size-4 rounded-full text-base-content/45 hover:text-base-content hover:bg-base-content/10 cursor-pointer"
                                 :aria-label="`Close ${formattedScreenName(screen.screen_name)}`"
                                 :title="closeTitle(screen.screen_name)"
                             >
-                                <XMarkIcon class="size-3.5" />
+                                <XMarkIcon class="size-3" />
                             </span>
                         </span>
-                        <span
-                            v-if="!showIcons && !isVertical && hasUnseen(screen.screen_name)"
-                            class="size-1.5 shrink-0 rounded-full bg-primary"
-                        />
-                        <span
-                            data-ld-part="tab-label"
-                            class="leading-none truncate"
-                        >
-                            {{ formattedScreenName(screen.screen_name) }}
-                        </span>
-                        <span
-                            v-if="hasUnseen(screen.screen_name)"
-                            class="sr-only"
-                            >, new items</span
-                        >
-                    </span>
-
-                    <span
-                        data-ld-part="tab-actions"
-                        class="inline-flex items-center gap-1.5 shrink-0"
-                    >
-                        <span
-                            v-if="screenCounts[screen.screen_name]"
-                            data-ld-part="tab-count"
-                            class="font-mono text-[0.68rem] font-medium tabular-nums leading-none"
-                            :class="[
-                                isVertical ? 'px-1.5 py-0.5 rounded-full bg-base-content/8' : '',
-                                hasUnseen(screen.screen_name) ? 'text-primary' : 'text-base-content/55'
-                            ]"
-                        >
-                            {{ screenCounts[screen.screen_name] }}
-                        </span>
-
-                        <span
-                            v-if="!nativeSkin && !showIcons && !isVertical && isClosable(screen.screen_name)"
-                            role="button"
-                            tabindex="-1"
-                            @click.stop="closeTab(screen.screen_name)"
-                            class="ld-tab-x grid place-items-center size-4 rounded-full text-base-content/45 hover:text-base-content hover:bg-base-content/10 cursor-pointer"
-                            :aria-label="`Close ${formattedScreenName(screen.screen_name)}`"
-                            :title="closeTitle(screen.screen_name)"
-                        >
-                            <XMarkIcon class="size-3" />
-                        </span>
-                    </span>
-                </button>
-            </div>
+                    </button>
+                </div>
 
                 <button
                     v-for="side in ['left', 'right'] as const"
@@ -896,7 +898,10 @@ onUnmounted(() => window.removeEventListener('resize', updateHiddenUnseen));
             </button>
 
             <button
-                v-if="isVertical && (availableEnvironments.length > 0 || (nativeSkin && currentProjectStore.projectInfo?.path))"
+                v-if="
+                    isVertical &&
+                    (availableEnvironments.length > 0 || (nativeSkin && currentProjectStore.projectInfo?.path))
+                "
                 type="button"
                 class="mt-1 w-full h-7 px-2 rounded-md flex items-center gap-2 text-[0.78rem] text-base-content/60 hover:text-base-content hover:bg-base-content/6 cursor-pointer transition-colors select-none"
                 aria-label="Views"
@@ -913,7 +918,11 @@ onUnmounted(() => window.removeEventListener('resize', updateHiddenUnseen));
             v-if="isVertical"
             class="mt-3 pt-3 border-t border-base-content/8 space-y-0.5 text-[0.78rem] select-none"
         >
-            <div class="ld-sidebar-heading px-2 pb-1 text-ld-2xs font-semibold uppercase tracking-wider text-base-content/45">Environments</div>
+            <div
+                class="ld-sidebar-heading px-2 pb-1 text-ld-2xs font-semibold uppercase tracking-wider text-base-content/45"
+            >
+                Environments
+            </div>
             <button
                 type="button"
                 class="w-full h-7 px-2 rounded-md flex items-center justify-between text-base-content/65 hover:text-base-content hover:bg-base-content/6 cursor-pointer transition-colors"
@@ -935,7 +944,9 @@ onUnmounted(() => window.removeEventListener('resize', updateHiddenUnseen));
                 <span
                     class="ld-sidebar-value font-mono text-ld-2xs"
                     :class="settingsStore.settings.mcp_enabled ? 'text-success font-medium' : 'text-base-content/45'"
-                    >{{ settingsStore.settings.mcp_enabled ? `:${settingsStore.settings.mcp_port || 3002}` : 'off' }}</span
+                    >{{
+                        settingsStore.settings.mcp_enabled ? `:${settingsStore.settings.mcp_port || 3002}` : 'off'
+                    }}</span
                 >
             </button>
             <button

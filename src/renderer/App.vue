@@ -338,9 +338,6 @@ onMounted(() => {
             ></div>
 
             <div class="relative flex flex-1 min-h-0">
-                <SettingsPage v-if="settingsPage && screen === 'default'" />
-                <!-- inert: the dumps stay mounted under a page but must not take focus or clicks.
-                     isolate: their toolbars (z-80 and up) must stay under the page. -->
                 <div
                     class="isolate flex flex-col flex-1 min-w-0"
                     :inert="pageOpen()"
@@ -370,6 +367,7 @@ onMounted(() => {
                 v-show="!pageOpen()"
             />
             <ThemeWink v-if="layout.sidebar === 'buddies' && screen === 'default'" />
+            <SettingsPage v-if="settingsPage && screen === 'default'" />
         </div>
     </div>
 </template>

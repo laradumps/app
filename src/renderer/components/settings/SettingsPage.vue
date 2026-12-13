@@ -29,9 +29,6 @@ import McpSettings from './panels/McpSettings.vue';
 const { t } = useI18n();
 const { hasPendingUpdate } = useUpdater();
 
-// Sub items of Appearance; 'appearance' stays the id of its General page so old links keep working.
-const appearanceChildren: Record<string, string> = { appearance: 'appearance_general', themes: 'themes' };
-
 const navGroups = [
     [
         ['app', Cog6ToothIcon],
@@ -39,43 +36,25 @@ const navGroups = [
         ['appearance', RectangleGroupIcon],
         ['themes', SwatchIcon],
         ['notifications', BellIcon],
-        ['shortcuts', KeyIcon]
-    ],
-    [['capture', InboxStackIcon]],
-    [
+        ['shortcuts', KeyIcon],
+        ['capture', InboxStackIcon],
         ['integrations', PuzzlePieceIcon],
         ['mcp', CommandLineIcon]
     ]
 ] as const;
 
 const navItems = computed<PageNavItem[]>(() =>
-    navGroups.flatMap((group, groupIndex) =>
-        group.map(([id, icon], index) => ({
+    navGroups.flatMap((group) =>
+        group.map(([id, icon]) => ({
             id,
             icon,
-            label: t(`settings.sections.${appearanceChildren[id] ?? id}`),
-            parent: appearanceChildren[id] ? t('settings.sections.appearance') : undefined,
-            badge: id === 'updates' && hasPendingUpdate.value ? '1' : undefined,
-            separated: groupIndex > 0 && index === 0
+            label: id === 'appearance' ? t('settings.sections.appearance') : t(`settings.sections.${id}`),
+            badge: id === 'updates' && hasPendingUpdate.value ? '1' : undefined
         }))
     )
 );
 
 const current = computed(() => navItems.value.find((item) => item.id === settingsPage.value));
-
-const sectionDescriptions: Record<string, string> = {
-    app: 'Language and startup.',
-    updates: 'Release checks, the v5 beta and rollback to 4.x.',
-    appearance: 'Layout, window transparency and type.',
-    themes: 'Built-in themes, community skins and custom colors.',
-    notifications: 'Unread count and desktop alerts.',
-    shortcuts: 'Keys for search, clearing and navigation.',
-    capture: 'Keep memory predictable during heavy debugging.',
-    integrations: 'Your editor and file links.',
-    mcp: 'Share dumps and logs with AI coding agents over local MCP.'
-};
-
-const currentDescription = computed(() => (settingsPage.value ? (sectionDescriptions[settingsPage.value] ?? '') : ''));
 
 const select = (id: string) => {
     settingsPage.value = id;
@@ -95,14 +74,8 @@ const select = (id: string) => {
 
         <div class="mb-4">
             <h2 class="text-base font-semibold text-base-content">
-                {{ current?.parent ? `${current.parent} › ${current.label}` : current?.label }}
+                {{ current?.label }}
             </h2>
-            <p
-                v-if="currentDescription"
-                class="mt-0.5 text-ld-md text-base-content/55"
-            >
-                {{ currentDescription }}
-            </p>
         </div>
         <LimitedDumpsSettings v-if="settingsPage === 'capture'" />
         <AppearanceSettings v-else-if="settingsPage === 'appearance'" />

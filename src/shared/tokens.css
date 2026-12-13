@@ -23,11 +23,11 @@
 }
 
 :root {
-    --ld-text-2xs: 0.65625rem;
-    --ld-text-xs: 0.6875rem;
-    --ld-text-sm: 0.75rem;
-    --ld-text-md: 0.8125rem;
-    --ld-text-lg: 0.9375rem;
+    --ld-text-2xs: calc(0.65625rem + var(--ld-font-offset, 0px));
+    --ld-text-xs: calc(0.6875rem + var(--ld-font-offset, 0px));
+    --ld-text-sm: calc(0.75rem + var(--ld-font-offset, 0px));
+    --ld-text-md: calc(0.8125rem + var(--ld-font-offset, 0px));
+    --ld-text-lg: calc(0.9375rem + var(--ld-font-offset, 0px));
 
     --ld-radius-xs: 0.1875rem;
     --ld-radius-sm: 0.3125rem;
@@ -60,7 +60,9 @@
         color: var(--lens-muted);
         font-variant-numeric: tabular-nums;
         cursor: pointer;
-        transition: color 0.12s ease, border-color 0.12s ease;
+        transition:
+            color 0.12s ease,
+            border-color 0.12s ease;
     }
 
     .ld-chip:hover {

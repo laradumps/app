@@ -191,7 +191,6 @@ const onDumpCommand = (event: Event) => {
 onMounted(() => window.addEventListener('ld-dump-command', onDumpCommand));
 onUnmounted(() => window.removeEventListener('ld-dump-command', onDumpCommand));
 
-
 /** The dumped value as one tree node (dump, json, or a model's attributes and relations together), or null. */
 const valueNode = computed<{ node: Node; head?: string } | null>(() => {
     const p = props.payload;
@@ -407,19 +406,6 @@ onUnmounted(() => {
                 select();
             "
         >
-            <!-- Same-second timeline burst rail connecting dots seamlessly -->
-            <span
-                v-if="isCleanDump && burstRole && burstRole !== 'single' && !burstCollapsed"
-                aria-hidden="true"
-                class="pointer-events-none absolute left-[1.21875rem] w-px bg-base-content/15"
-                :class="
-                    burstRole === 'first'
-                        ? 'top-[1.3125rem] bottom-0'
-                        : burstRole === 'last'
-                          ? 'top-0 h-[1.3125rem]'
-                          : 'top-0 bottom-0'
-                "
-            ></span>
             <span
                 v-if="!isCleanDump"
                 aria-hidden="true"
@@ -436,17 +422,18 @@ onUnmounted(() => {
                     :data-ld-source="sourceName"
                     class="flex items-center gap-2 min-w-0 text-base-content/50"
                     :class="
-                        isCleanDump ? 'pr-0 text-xs min-h-[1.375rem]' : nativeSkin ? 'pr-0 text-xs' : 'pr-24 text-xs'
+                        isCleanDump
+                            ? 'pr-0 text-xs min-h-[1.375rem]'
+                            : nativeSkin && open
+                              ? 'pr-0 text-xs'
+                              : 'pr-24 text-xs'
                     "
                 >
                     <span
                         v-if="isCleanDump"
                         aria-hidden="true"
                         class="relative z-[1] shrink-0 size-2 rounded-full"
-                        :class="[
-                            tone ? DOT[tone] : 'bg-base-content/30',
-                            burstRole && burstRole !== 'single' ? 'ring-2 ring-base-100' : ''
-                        ]"
+                        :class="tone ? DOT[tone] : 'bg-base-content/30'"
                     ></span>
                     <span
                         v-if="!isCleanDump && !settingsStore.settings.grouped_by_time"
@@ -464,8 +451,11 @@ onUnmounted(() => {
                         :ide-handler="payload.ide_handle"
                         :truncate="true"
                         :line-only="fileInHeader"
-                        class="min-w-0 hover:text-primary"
-                        :class="isCleanDump ? 'font-mono font-medium text-base-content/90' : ''"
+                        class="hover:text-primary"
+                        :class="[
+                            isCleanDump ? 'font-sans font-medium text-base-content/90' : '',
+                            !open && collapsedPreview ? 'shrink-0 max-w-[14rem]' : 'min-w-0'
+                        ]"
                     />
                     <span
                         v-if="getLabel !== payload.type"
@@ -487,7 +477,7 @@ onUnmounted(() => {
                     <span
                         v-if="!open && collapsedPreview"
                         data-ld-part="dump-collapsed-preview"
-                        class="min-w-0 truncate font-mono text-base-content/40"
+                        class="min-w-0 flex-1 truncate font-mono text-base-content/40"
                         >{{ collapsedPreview }}</span
                     >
                     <span
@@ -594,7 +584,7 @@ onUnmounted(() => {
                         </span>
                     </span>
                     <span
-                        v-else-if="nativeSkin"
+                        v-else-if="nativeSkin && open"
                         class="ld-mac-meta-tail ml-auto flex shrink-0 items-center gap-2 transition-opacity group-hover/item:opacity-0"
                     >
                         <span
@@ -642,7 +632,9 @@ onUnmounted(() => {
                     <!-- Dump: Raw Content HTML -->
                     <div v-else-if="payload.type === 'dump' && payload.dump">
                         <div
-                            v-if="!isCleanDump && (dumpVar || (!nativeSkin && payload.dump.variable_type !== undefined))"
+                            v-if="
+                                !isCleanDump && (dumpVar || (!nativeSkin && payload.dump.variable_type !== undefined))
+                            "
                             class="flex items-center gap-1.5 mb-2"
                         >
                             <span
@@ -721,7 +713,6 @@ onUnmounted(() => {
 
                     <!-- ds()->contains(): result shown under the dump it checked -->
                     <DumpContains :payload="payload" />
-
                 </div>
             </div>
 

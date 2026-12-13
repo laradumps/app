@@ -14,6 +14,40 @@
 @source '../lens/RequestPicker.vue';
 @source '../lens/RequestList.vue';
 
+:root {
+    --font-sans:
+        'Geist Variable', 'Geist', -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', system-ui, sans-serif;
+    --font-mono: 'Geist Mono Variable', 'Geist Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+    --text-xs: calc(0.75rem + var(--ld-font-offset, 0px));
+    --text-sm: calc(0.875rem + var(--ld-font-offset, 0px));
+    --text-base: calc(1rem + var(--ld-font-offset, 0px));
+    --text-lg: calc(1.125rem + var(--ld-font-offset, 0px));
+}
+
+html,
+body {
+    font-family: var(--font-sans);
+}
+
+html[data-ld-font] :is([data-theme], [data-ld-part='window']) {
+    --font-sans: var(--ld-user-font-sans) !important;
+    --font-mono: var(--ld-user-font-mono) !important;
+    --ld-font-ui: var(--ld-user-font-sans) !important;
+    --ld-font-code: var(--ld-user-font-mono) !important;
+    --ld-font-mono: var(--ld-user-font-mono) !important;
+    --ld-text-2xs: calc(0.65625rem + var(--ld-font-offset, 0px)) !important;
+    --ld-text-xs: calc(0.6875rem + var(--ld-font-offset, 0px)) !important;
+    --ld-text-sm: calc(0.75rem + var(--ld-font-offset, 0px)) !important;
+    --ld-text-md: calc(0.8125rem + var(--ld-font-offset, 0px)) !important;
+    --ld-text-lg: calc(0.9375rem + var(--ld-font-offset, 0px)) !important;
+    --ld-code-size: var(--ld-dump-code-size, 0.75rem) !important;
+    font-family: var(--ld-user-font-sans) !important;
+}
+
+html[data-ld-font] [data-ld-part='window'] :is(pre, code, .font-mono, [data-ld-part='dump-body'], pre.sf-dump) {
+    font-family: var(--ld-user-font-mono) !important;
+}
+
 :root,
 [data-theme] {
     --lens-muted: color-mix(in oklab, var(--color-base-content) 60%, transparent);

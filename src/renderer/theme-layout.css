@@ -48,7 +48,7 @@
     margin-block-end: var(--ld-dump-gap, 0.75rem);
 }
 
-[data-ld-part='dump-body'] {
+:where([data-ld-part='dump']:not([data-ld-clean])) [data-ld-part='dump-body'] {
     padding: var(--ld-dump-padding, 0.625rem 0.75rem);
     border-radius: var(--ld-dump-radius, 0.5rem);
 }

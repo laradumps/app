@@ -6,6 +6,15 @@ import { useSettingsSave } from '@/composables/useSettingsSave';
 import SettingsRow from '../SettingsRow.vue';
 import SelectInput from '@/components/common/SelectInput.vue';
 import { appPlatform } from '../../../../shared/platform';
+import {
+    CODE_FONT_SIZES,
+    UI_FONT_OPTIONS,
+    codeFontForUi,
+    resolveCodeFontSize,
+    resolveCodeFontStack,
+    resolveUiFontId,
+    resolveUiFontStack
+} from '../../../../shared/settings/code-font';
 import classicIcon from '../../../../img/app-icons/classic.png';
 import carbonIcon from '../../../../img/app-icons/carbon.png';
 import callIcon from '../../../../img/app-icons/call.png';
@@ -66,10 +75,99 @@ const saveWindowOpacity = async () => {
     previewWindowOpacity();
     await settingsStore.update();
 };
+
+const currentUiFont = computed({
+    get: () => resolveUiFontId(settingsStore.settings.ui_font),
+    set: (value) => {
+        settingsStore.settings.ui_font = value;
+        settingsStore.settings.code_font = codeFontForUi(value);
+    }
+});
+
+const currentCodeFontSize = computed({
+    get: () => resolveCodeFontSize(settingsStore.settings.code_font_size, platform),
+    set: (value) => (settingsStore.settings.code_font_size = value)
+});
+
+const previewUiFontStack = computed(() => resolveUiFontStack(currentUiFont.value, platform));
+const previewFontStack = computed(() => resolveCodeFontStack(codeFontForUi(currentUiFont.value), platform));
+
+const fontBadge = (kind?: string) => {
+    if (kind === 'pair') return 'UI + Mono';
+    if (kind === 'mono') return 'Mono';
+    return 'OS';
+};
+
+const setCodeFontSize = async (size: (typeof CODE_FONT_SIZES)[number]) => {
+    currentCodeFontSize.value = size;
+    await save();
+};
 </script>
 
 <template>
     <div>
+        <SettingsRow
+            :label="$t('settings.app_font')"
+            :hint="$t('settings.app_font_hint')"
+        >
+            <div class="w-48">
+                <SelectInput
+                    v-model="currentUiFont"
+                    @change="save()"
+                >
+                    <option
+                        v-for="option in UI_FONT_OPTIONS"
+                        :key="option.id"
+                        :value="option.id"
+                        :data-font="resolveUiFontStack(option.id, platform)"
+                        :data-badge="fontBadge(option.kind)"
+                    >
+                        {{ option.id === 'system' ? $t('settings.code_font_system') : option.label }}
+                    </option>
+                </SelectInput>
+            </div>
+        </SettingsRow>
+
+        <SettingsRow
+            :label="$t('settings.font_size')"
+            :hint="$t('settings.font_size_hint')"
+        >
+            <div
+                role="radiogroup"
+                :aria-label="$t('settings.font_size')"
+                class="tabs tabs-box tabs-xs"
+            >
+                <button
+                    v-for="size in CODE_FONT_SIZES"
+                    :key="size"
+                    type="button"
+                    role="radio"
+                    :aria-checked="currentCodeFontSize === size"
+                    class="tab tabular-nums"
+                    :class="{ 'tab-active font-medium': currentCodeFontSize === size }"
+                    @click="setCodeFontSize(size)"
+                >
+                    {{ size }}px
+                </button>
+            </div>
+        </SettingsRow>
+
+        <div class="mb-3 rounded-lg border border-base-content/10 bg-base-content/[0.03] px-3.5 py-2.5">
+            <div
+                class="mb-1.5 flex items-center gap-2 text-base-content/60"
+                :style="{ fontFamily: previewUiFontStack, fontSize: `${Math.max(10, currentCodeFontSize - 1)}px` }"
+            >
+                <span class="size-2 rounded-full bg-info"></span>
+                <span class="font-medium text-base-content/90">UserController.php:42</span>
+                <span class="ml-auto uppercase tracking-wide text-base-content/40">OBJECT</span>
+                <span class="tabular-nums text-base-content/50">20:57:04</span>
+            </div>
+            <pre
+                class="sf-dump m-0! p-0! bg-transparent!"
+                :style="{ fontFamily: previewFontStack, fontSize: `${currentCodeFontSize}px`, lineHeight: 1.55 }"
+            ><span class="ld-hash"><span class="sf-dump-toggle">▾ </span><span class="sf-dump-note">App\Models\User</span><span class="sf-dump-ref"> #15</span><div class="ld-children"><div><span class="sf-dump-toggle">▾ </span><span class="sf-dump-protected">#attributes</span>: <span class="ld-hash"><span class="sf-dump-note">array:3</span><div class="ld-children"><div><span class="ld-caret-space">  </span><span class="sf-dump-key">id</span>: <span class="sf-dump-num">42</span></div><div><span class="ld-caret-space">  </span><span class="sf-dump-key">name</span>: <span class="sf-dump-str">"Luan Freitas"</span></div><div><span class="ld-caret-space">  </span><span class="sf-dump-key">active</span>: <span class="sf-dump-const">true</span></div></div></span></div></div></span></pre>
+        </div>
+
         <SettingsRow :label="$t('settings.screen_layout')">
             <div
                 role="radiogroup"
