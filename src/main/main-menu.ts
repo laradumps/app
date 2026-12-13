@@ -1,5 +1,6 @@
 import { app, BrowserWindow, ipcMain, Menu, shell, type MenuItemConstructorOptions, type NativeImage } from 'electron';
 import { blankIcon, projectIcon } from './project-icon';
+import { clampPopupX } from '../shared/menu-popup';
 
 const action = (name: string) => (_item: unknown, window?: BrowserWindow) => {
     if (name === 'lens') {
@@ -167,7 +168,13 @@ async function getMenuTemplate() {
     return menuTemplate;
 }
 
-type MenuState = { paused?: boolean; alwaysOnTop?: boolean; hasSaved?: boolean; xdebug?: boolean; lens?: boolean | null };
+type MenuState = {
+    paused?: boolean;
+    alwaysOnTop?: boolean;
+    hasSaved?: boolean;
+    xdebug?: boolean;
+    lens?: boolean | null;
+};
 const STATE_KEYS: (keyof MenuState)[] = ['paused', 'alwaysOnTop', 'hasSaved', 'xdebug', 'lens'];
 type PopupItem = {
     id?: string;
@@ -261,28 +268,38 @@ function registerMenuIpc() {
         if (menu) applyState(menu, lastState);
     });
 
-    ipcMain.handle('menu:popup', async (event, payload: { items?: PopupItem[]; x?: number; y?: number }) => {
-        const items = Array.isArray(payload?.items) ? payload.items.slice(0, 200) : [];
-        const window = BrowserWindow.fromWebContents(event.sender);
-        if (!window || items.length === 0) return null;
-        const paths = items
-            .map((item) => item?.projectIcon)
-            .filter((value): value is string => typeof value === 'string');
-        const icons = new Map(
-            await Promise.all(paths.map(async (value) => [value, await projectIcon(value)] as const))
-        );
-        if ([...icons.values()].some(Boolean)) for (const [key, icon] of icons) if (!icon) icons.set(key, blankIcon());
+    ipcMain.handle(
+        'menu:popup',
+        async (event, payload: { items?: PopupItem[]; x?: number; right?: number; y?: number }) => {
+            const items = Array.isArray(payload?.items) ? payload.items.slice(0, 200) : [];
+            const window = BrowserWindow.fromWebContents(event.sender);
+            if (!window || items.length === 0) return null;
+            const paths = items
+                .map((item) => item?.projectIcon)
+                .filter((value): value is string => typeof value === 'string');
+            const icons = new Map(
+                await Promise.all(paths.map(async (value) => [value, await projectIcon(value)] as const))
+            );
+            if ([...icons.values()].some(Boolean))
+                for (const [key, icon] of icons) if (!icon) icons.set(key, blankIcon());
 
-        return new Promise<string | null>((resolve) => {
-            const menu = Menu.buildFromTemplate(buildItems(items, (id) => resolve(id), icons));
-            menu.popup({
-                window,
-                x: Number.isFinite(payload?.x) ? Math.round(payload.x as number) : undefined,
-                y: Number.isFinite(payload?.y) ? Math.round(payload.y as number) : undefined,
-                callback: () => setTimeout(() => resolve(null), 100)
+            const [contentWidth, contentHeight] = window.getContentSize();
+            const x = clampPopupX({ x: payload?.x, right: payload?.right, contentWidth, items });
+            const y = Number.isFinite(payload?.y)
+                ? Math.round(Math.max(8, Math.min(payload.y as number, Math.max(8, contentHeight - 40))))
+                : undefined;
+
+            return new Promise<string | null>((resolve) => {
+                const menu = Menu.buildFromTemplate(buildItems(items, (id) => resolve(id), icons));
+                menu.popup({
+                    window,
+                    x,
+                    y,
+                    callback: () => setTimeout(() => resolve(null), 100)
+                });
             });
-        });
-    });
+        }
+    );
 }
 
 async function createMenu() {
