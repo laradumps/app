@@ -51,6 +51,7 @@ export const HIDEABLE_TAB_LABELS: Record<HideableTab, string> = {
 };
 
 export const LENS_OBSERVERS = [
+    { key: 'queries', label: 'Queries', description: 'SQL queries, N+1 & slow queries' },
     { key: 'livewire', label: 'Livewire', description: 'Component state & updates (reload page after turning on)' },
     {
         key: 'inertia',
