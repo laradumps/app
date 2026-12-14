@@ -120,7 +120,7 @@ jobs:
 
     mac:
         needs: prepare
-        runs-on: macos-latest
+        runs-on: macos-15
         env:
             VERSION: ${{ needs.prepare.outputs.version }}
             EP_PRE_RELEASE: ${{ needs.prepare.outputs.prerelease }}
