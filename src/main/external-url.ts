@@ -24,3 +24,24 @@ export function attachmentPath(path: unknown): string | null {
         return null;
     }
 }
+
+/**
+ * `will-navigate`: the same page (a query or hash change) may reload, an http(s) link opens in the browser,
+ * and every other target, whatever its scheme, is blocked.
+ */
+export function navigationDecision(target: string, current: string): 'allow' | 'external' | 'deny' {
+    if (!URL.canParse(target)) return 'deny';
+    const next = new URL(target);
+    const now = URL.canParse(current) ? new URL(current) : null;
+    const pageSchemes = ['http:', 'https:', 'file:'];
+    if (
+        now &&
+        pageSchemes.includes(next.protocol) &&
+        next.protocol === now.protocol &&
+        next.host === now.host &&
+        next.pathname === now.pathname
+    ) {
+        return 'allow';
+    }
+    return next.protocol === 'http:' || next.protocol === 'https:' ? 'external' : 'deny';
+}

@@ -22,7 +22,7 @@ import {
 } from './crash-report';
 import { autoUpdater } from 'electron-updater';
 import { applyLensPlugins, listLensPlugins, selectProjectDirectory } from './project-setup';
-import { attachmentPath, externalUrlAllowed } from './external-url';
+import { attachmentPath, externalUrlAllowed, navigationDecision } from './external-url';
 import { windowsChrome, windowsMaterial } from './window/chrome';
 import { windowsTaskbar } from './window/windows-taskbar';
 import { appIconPath, applyAppIcon } from './window/app-icon';
@@ -682,21 +682,12 @@ ipcMain.on('main:revealAttachment', (event: Electron.IpcMainEvent, path: unknown
 
 app.on('web-contents-created', (_event, contents) => {
     contents.on('will-navigate', (event, url) => {
-        if (!/^(https?|file|data|blob):/i.test(url)) return;
-
-        const target = new URL(url);
-        const current = URL.canParse(contents.getURL()) ? new URL(contents.getURL()) : null;
-        if (
-            current &&
-            target.protocol === current.protocol &&
-            target.host === current.host &&
-            target.pathname === current.pathname
-        )
-            return;
+        const decision = navigationDecision(url, contents.getURL());
+        if (decision === 'allow') return;
 
         event.preventDefault();
 
-        if (/^https?:/i.test(url)) openExternalSafe(url);
+        if (decision === 'external') openExternalSafe(url);
     });
 
     contents.setWindowOpenHandler(({ url }) => {

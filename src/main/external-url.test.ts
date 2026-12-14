@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { attachmentPath, externalUrlAllowed } from './external-url.ts';
+import { attachmentPath, externalUrlAllowed, navigationDecision } from './external-url.ts';
 
 test('openExternal never gets a file: url or an app scheme', () => {
     for (const url of [
@@ -37,4 +37,26 @@ test('an attachment is revealed only as an existing local file', () => {
     assert.equal(attachmentPath('\\\\attacker.example\\share\\payload.exe'), null);
     assert.equal(attachmentPath(file + '\0.txt'), null);
     assert.equal(attachmentPath(42), null);
+});
+
+test('will-navigate denies navigation to a scheme it does not know', () => {
+    const page = 'file:///Applications/LaraDumps.app/Contents/Resources/app.asar/dist/index.html';
+    for (const target of [
+        'javascript:alert(1)',
+        'vscode://file/etc/passwd',
+        'ms-msdt:/id PCWDiagnostic',
+        'smb://attacker.example/share',
+        'chrome://settings',
+        'about:blank',
+        'data:text/html,<script>alert(1)</script>',
+        'blob:file:///abc',
+        'file:///etc/passwd',
+        'not a url'
+    ]) {
+        assert.equal(navigationDecision(target, page), 'deny', target);
+    }
+    assert.equal(navigationDecision(page + '#/settings', page), 'allow');
+    assert.equal(navigationDecision('http://localhost:5173/?tab=2', 'http://localhost:5173/'), 'allow');
+    assert.equal(navigationDecision('https://laradumps.dev/docs', page), 'external');
+    assert.equal(navigationDecision('http://localhost:5173/other', 'http://localhost:5173/'), 'external');
 });
