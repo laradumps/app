@@ -36,8 +36,6 @@ export const DUMP_TYPES: Record<string, DumpType> = {
 
 export const RETIRED_TYPES = ['cache', 'schedule', 'gate', 'command', 'livewire', 'lens_screen'];
 
-export const LEGACY_WIRE_TYPES = ['log_application', 'jobs', 'time_track', 'validate', 'json_validate', 'mailable'];
-
 const SHORT_TYPES: Record<string, string> = { log: 'log_application', job: 'jobs', time: 'time_track' };
 
 export const fromWire = (type: string, body: unknown): string => {
