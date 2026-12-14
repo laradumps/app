@@ -36,6 +36,17 @@ export const DUMP_TYPES: Record<string, DumpType> = {
 
 export const RETIRED_TYPES = ['cache', 'schedule', 'gate', 'command', 'livewire', 'lens_screen'];
 
+export const LEGACY_WIRE_TYPES = ['log_application', 'jobs', 'time_track', 'validate', 'json_validate', 'mailable'];
+
+const SHORT_TYPES: Record<string, string> = { log: 'log_application', job: 'jobs', time: 'time_track' };
+
+export const fromWire = (type: string, body: unknown): string => {
+    const kind = body && typeof body === 'object' ? (body as { kind?: unknown }).kind : undefined;
+    if (type === 'check') return kind === 'json' ? 'json_validate' : 'validate';
+    if (type === 'mail') return kind === 'mailable' ? 'mailable' : 'mail';
+    return SHORT_TYPES[type] ?? type;
+};
+
 export const LENS_ONLY_TYPES: string[] = [];
 
 export const RETIRED_OBSERVERS = [

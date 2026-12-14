@@ -5,7 +5,7 @@
     "items": [
         {
             "id": "0b8e4b1e-1a7a-4f7e-8a43-5f1f6f0f2a01",
-            "type": "log_application",
+            "type": "log",
             "trace": "65f1a0c2b3d4e",
             "ui": { "screen": "logs" },
             "body": { "message": "Order shipped", "level": "info", "context": [] }

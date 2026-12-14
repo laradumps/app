@@ -115,3 +115,36 @@ test('lens_screen payloads never become dumps, and truncated ones carry the flag
     assert.deepEqual(toInternal({ id: 'a', type: 'lens_screen', body: {} } as any, frame), []);
     assert.equal(toInternal({ id: 'b', type: 'dump', truncated: true, body: null } as any, frame)[0].truncated, true);
 });
+
+test('contract v5: short type names reach the renderer as its v4 types, and v4 names are refused', () => {
+    const item = (id: string, type: string, body: object = {}) => ({ id, type, body });
+    const { messages, errors } = frameToInternal({
+        v: 5,
+        client: 'test',
+        items: [
+            item('a', 'log', { level: 'error' }),
+            item('b', 'job'),
+            item('c', 'time'),
+            item('d', 'check', { kind: 'contains', content: 'x' }),
+            item('e', 'check', { kind: 'json' }),
+            item('f', 'mail', { kind: 'mailable' }),
+            item('g', 'mail'),
+            item('h', 'log_application'),
+            item('i', 'json_validate')
+        ]
+    });
+
+    assert.deepEqual(
+        messages.map((m) => m.type),
+        ['log_application', 'jobs', 'time_track', 'validate', 'json_validate', 'mailable', 'mail']
+    );
+    assert.deepEqual(messages[0].log_application, { level: 'error' });
+    assert.equal(messages[0].to_screen.screen_name, 'logs');
+    assert.deepEqual(
+        errors.map((e) => [e.index, e.path]),
+        [
+            [7, 'type'],
+            [8, 'type']
+        ]
+    );
+});

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { toInternal } from './contract-map.ts';
+import { LEGACY_WIRE_TYPES } from './dumpTypes.ts';
 
 // Wire contract v5 between the clients (laradumps-core, laradumps, laradumps-js) and the app.
 // The renderer still works on the v4 payload shape; `toInternal` (contract-map.ts) is the one place that maps v5 to it.
@@ -89,6 +90,7 @@ export function readFrame(value: unknown): { frame: FrameV5 | null; items: Envel
         // contract-map.ts trusts a patch's `set`, so it is checked here.
         const set = item.success && item.data.type === 'patch' ? Ui.safeParse((item.data.body as { set?: unknown } | null)?.set ?? {}) : null;
         if (!item.success) errors.push({ index, path: item.error.issues[0].path.join('.'), message: item.error.issues[0].message });
+        else if (LEGACY_WIRE_TYPES.includes(item.data.type)) errors.push({ index, path: 'type', message: `${item.data.type} is a v4 type name; contract v5 uses log, job, time, check and mail` });
         else if (set && !set.success) errors.push({ index, path: `body.set.${set.error.issues[0].path.join('.')}`, message: set.error.issues[0].message });
         else items.push(item.data);
     });

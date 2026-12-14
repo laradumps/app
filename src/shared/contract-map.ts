@@ -1,4 +1,4 @@
-import { RETIRED_TYPES, defaultScreen } from './dumpTypes.ts';
+import { RETIRED_TYPES, defaultScreen, fromWire } from './dumpTypes.ts';
 import type { EnvelopeV5, FrameV5, ProjectV5, UiV5 } from './contract.ts';
 
 // No zod here: the Lens panel bundles this mapping and stays small; items reaching it went through contract.ts or
@@ -46,10 +46,11 @@ export function toInternal(item: EnvelopeV5, frame: Pick<FrameV5, 'project' | 't
     }
 
     const job = item.job ?? frame.job ?? null;
+    const type = fromWire(item.type, item.body);
     const message: Record<string, any> = {
         id: item.id,
-        type: item.type,
-        [item.type]: item.body,
+        type,
+        [type]: item.body,
         request_id: item.trace ?? frame.trace ?? '',
         related_job: typeof job === 'string' ? { job_id: job, display_name: '' } : job,
         application_path: project.path ?? '',
@@ -57,7 +58,7 @@ export function toInternal(item: EnvelopeV5, frame: Pick<FrameV5, 'project' | 't
         ide_handle: ideHandle(item.src, project),
         code_snippet: item.snippet ?? [],
         to_screen: {
-            screen_name: ui.screen ?? defaultScreen(item.type),
+            screen_name: ui.screen ?? defaultScreen(type),
             raise_in: 0,
             new_window: ui.window ?? false,
             ...(ui.pinned ? { pinned: true } : {})
