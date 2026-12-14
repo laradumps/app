@@ -16,8 +16,7 @@ import IconStepInto from '@/components/Icons/IconStepInto.vue';
 import IconStop from '@/components/Icons/IconStop.vue';
 import SplitPanes from '@ui/components/SplitPanes.vue';
 import { useI18n } from 'vue-i18n';
-import { escapeHtml } from '@ui/utils/helpers';
-import { encodeBase64, formatValue, parseProperty, quoteArg } from './dbgp';
+import { encodeBase64, formatValue, markVariables, parseProperty, quoteArg } from './dbgp';
 import { appPlatform } from '../../../shared/platform';
 
 const xDebugStore = useXDebug();
@@ -226,26 +225,7 @@ const toggleVariable = (name) => {
 
 const highlightedLines = computed(() => lines.value.map((line) => hljs.highlight(line, { language: 'php' }).value));
 
-const variableMatcher = computed(() => {
-    const names = variables.value
-        .map((variable) => variable.name.replace(/[-\/\\^$.*+?()[\]{}|]/g, '\\$&'))
-        .sort((a, b) => b.length - a.length);
-
-    return names.length ? new RegExp(`(${names.join('|')})(?!\\w)`, 'g') : null;
-});
-
-const withVariables = (html) => {
-    if (!variableMatcher.value) return html;
-
-    return html.replace(variableMatcher.value, (name) => {
-        const variable = variables.value.find((v) => v.name === name);
-        const value = formatValue(variable);
-        const classes = variable.type === 'uninitialized' ? 'opacity-60 line-through' : 'cursor-pointer font-normal';
-        const tooltip = value !== null ? ` data-tippy-content="${escapeHtml(`${variable.type}: ${value}`)}"` : '';
-
-        return `<span class="highlight ${classes}" data-variable="${name}"${tooltip}>${name}</span>`;
-    });
-};
+const withVariables = (html) => markVariables(html, variables.value);
 
 const handleCodeClick = (event) => {
     const name = event.target.closest('.cursor-pointer[data-variable]')?.dataset.variable;
