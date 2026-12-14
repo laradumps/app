@@ -20,7 +20,6 @@ import { slimPayload } from '@ui/utils/slimPayload';
 import { checkApplicationPath, sendToScreenWindow, openNewScreenWindow } from '@/utils/ipc';
 import { ipc } from '@/ipc/client';
 import type { ScreenNavigation } from '@/composables/useScreenNavigation';
-import { FIELD_TYPES } from '../../shared/dumpTypes';
 
 type IpcHandler = (event: IpcRendererEvent, ...args: any[]) => void;
 
@@ -236,7 +235,6 @@ export function useDumpDispatch(nav: ScreenNavigation) {
     // Channel → handler map, consumed both to register and to tear down, so the
     // two directions can never drift apart.
     const DUMP_HANDLERS: Record<string, IpcHandler> = {
-        ...Object.fromEntries(FIELD_TYPES.map((type) => [type, passthroughHandler])),
         html: passthroughHandler,
         mailable: passthroughHandler,
         table: passthroughHandler,

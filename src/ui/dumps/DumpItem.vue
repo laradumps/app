@@ -11,8 +11,6 @@ import DumpTimeTrack from '@ui/dumps/DumpTimeTrack.vue';
 import DumpContains from '@ui/dumps/DumpContains.vue';
 import DumpMailable from '@ui/dumps/DumpMailable.vue';
 import DumpIsJson from '@ui/dumps/DumpIsJson.vue';
-import DumpFields from '@ui/dumps/DumpFields.vue';
-import { DUMP_TYPES } from '../../shared/dumpTypes';
 import DumpQuery from '@ui/dumps/DumpQuery.vue';
 import { Payload } from '@ui/types/Payload';
 import DumpDump from '@ui/dumps/DumpDump.vue';
@@ -651,12 +649,6 @@ onUnmounted(() => {
                         </div>
                         <DumpDump :payload="payload" />
                     </div>
-
-                    <!-- Registry types with a key/value body (e.g. http) -->
-                    <DumpFields
-                        v-else-if="DUMP_TYPES[payload.type]?.fields"
-                        :body="payload[payload.type as keyof Payload]"
-                    />
 
                     <!-- Table -->
                     <DumpTable
