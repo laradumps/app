@@ -1,5 +1,5 @@
 import { ipcMain, type BrowserWindow } from 'electron';
-import { frameToInternal } from '../shared/contract.ts';
+import { contractEvents, frameToInternal } from '../shared/contract.ts';
 import express from 'express';
 import { randomUUID } from 'crypto';
 import type { Server } from 'http';
@@ -27,6 +27,7 @@ let onListenError: (err: NodeJS.ErrnoException) => void = () => {};
 let serverToken: () => string = () => '';
 let lastRejectNotice = 0;
 let lastLegacyNotice = 0;
+let lastOutdatedNotice = 0;
 
 const queue: DumpMessage[] = [];
 
@@ -241,6 +242,13 @@ app.post('/api/dumps', (_req, res) => {
         if (win && !win.isDestroyed()) win.webContents.send('server.legacy-client', {});
     }
     return res.status(426).send({ error: 'LaraDumps app 5 needs laradumps/laradumps 5 or later' });
+});
+
+contractEvents.addEventListener('outdated', () => {
+    if (Date.now() - lastOutdatedNotice < 60_000) return;
+    lastOutdatedNotice = Date.now();
+    const win = getWindow();
+    if (win && !win.isDestroyed()) win.webContents.send('server.outdated-package', {});
 });
 
 // Contract v5 (src/shared/contract.ts): one frame, many items.

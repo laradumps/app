@@ -183,6 +183,10 @@ onMounted(() => {
         useToastStore().show(t('settings.server_legacy_client'), 'warning', 15_000);
     });
 
+    window.ipcRenderer.on('server.outdated-package', () => {
+        useToastStore().show(t('settings.server_outdated_package'), 'warning', 15_000);
+    });
+
     window.ipcRenderer.send('zoom-level');
     window.ipcRenderer.on('zoom-level.reply', (event, value) => getZoomLevel(value));
 

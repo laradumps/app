@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { toInternal } from './contract-map.ts';
+import { BETA_TYPE_NAMES } from './dumpTypes.ts';
 
 // Wire contract v5 between the clients (laradumps-core, laradumps, laradumps-js) and the app.
 // The renderer still works on the v4 payload shape; `toInternal` (contract-map.ts) is the one place that maps v5 to it.
@@ -89,6 +90,7 @@ export function readFrame(value: unknown): { frame: FrameV5 | null; items: Envel
         // contract-map.ts trusts a patch's `set`, so it is checked here.
         const set = item.success && item.data.type === 'patch' ? Ui.safeParse((item.data.body as { set?: unknown } | null)?.set ?? {}) : null;
         if (!item.success) errors.push({ index, path: item.error.issues[0].path.join('.'), message: item.error.issues[0].message });
+        else if (BETA_TYPE_NAMES.includes(item.data.type)) errors.push({ index, path: 'type', message: OUTDATED_PACKAGE });
         else if (set && !set.success) errors.push({ index, path: `body.set.${set.error.issues[0].path.join('.')}`, message: set.error.issues[0].message });
         else items.push(item.data);
     });
@@ -99,9 +101,15 @@ export function readFrame(value: unknown): { frame: FrameV5 | null; items: Envel
 export const isFrame = (value: unknown): boolean =>
     !!value && typeof value === 'object' && (value as { v?: unknown }).v === CONTRACT_VERSION;
 
+export const OUTDATED_PACKAGE = 'renamed in a later LaraDumps 5 beta: run composer update laradumps/laradumps';
+
+/** Fires `outdated` when a frame carries a type name from an earlier beta, so the app can tell the user. */
+export const contractEvents = new EventTarget();
+
 /** A whole frame as v4 messages, plus the per-item errors to send back to the client. */
 export function frameToInternal(value: unknown): { messages: Record<string, any>[]; errors: ItemError[] } {
     const { frame, items, errors } = readFrame(value);
+    if (errors.some((error) => error.message === OUTDATED_PACKAGE)) contractEvents.dispatchEvent(new Event('outdated'));
     if (!frame) return { messages: [], errors };
     return { messages: items.flatMap((item) => toInternal(item, frame)), errors };
 }

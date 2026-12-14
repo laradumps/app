@@ -66,6 +66,7 @@ export interface IpcReceiveEvents {
     'tail-log:file-picked': { filePath: string };
 
     'server.legacy-client': Record<string, never>;
+    'server.outdated-package': Record<string, never>;
     'server.rejected': { ip: string };
 }
 

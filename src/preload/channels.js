@@ -91,6 +91,7 @@ export const INVOKE = [
 
 export const RECEIVE = [
     'server.legacy-client',
+    'server.outdated-package',
     'server.rejected',
     'app-setting:project-added',
     'app:local-shortcut::list',

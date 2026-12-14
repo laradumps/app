@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { frameToInternal, isFrame } from './contract.ts';
+import { contractEvents, frameToInternal, isFrame } from './contract.ts';
 import { toInternal } from './contract-map.ts';
 
 const fixture = (name: string) => JSON.parse(readFileSync(new URL(`./contract/fixtures/${name}.json`, import.meta.url), 'utf8'));
@@ -116,9 +116,11 @@ test('lens_screen payloads never become dumps, and truncated ones carry the flag
     assert.equal(toInternal({ id: 'b', type: 'dump', truncated: true, body: null } as any, frame)[0].truncated, true);
 });
 
-test('contract v5: short type names reach the renderer as its v4 types; packages still on the long names keep working', () => {
+test('contract v5: short type names reach the renderer as its v4 types; long names from an earlier beta are refused and reported', () => {
+    let outdated = 0;
+    contractEvents.addEventListener('outdated', () => outdated++);
     const item = (id: string, type: string, body: object = {}) => ({ id, type, body });
-    const { messages } = frameToInternal({
+    const { messages, errors } = frameToInternal({
         v: 5,
         client: 'test',
         items: [
@@ -136,8 +138,16 @@ test('contract v5: short type names reach the renderer as its v4 types; packages
 
     assert.deepEqual(
         messages.map((m) => m.type),
-        ['log_application', 'jobs', 'time_track', 'validate', 'json_validate', 'mailable', 'mail', 'log_application', 'json_validate']
+        ['log_application', 'jobs', 'time_track', 'validate', 'json_validate', 'mailable', 'mail']
     );
     assert.deepEqual(messages[0].log_application, { level: 'error' });
     assert.equal(messages[0].to_screen.screen_name, 'logs');
+    assert.deepEqual(
+        errors.map((e) => [e.index, e.path]),
+        [
+            [7, 'type'],
+            [8, 'type']
+        ]
+    );
+    assert.equal(outdated, 1);
 });
