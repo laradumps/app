@@ -216,7 +216,7 @@ export default {
             grouped_by_time: 'Dumps from the same second share one time header.',
             show_badge_count: 'Number of unread dumps on the app icon.',
             server_token:
-                'Clients outside this machine (Docker, VM, another host) send it as app.token in laradumps.yaml. It starts as 123456, the value ds:init writes; change it here and in laradumps.yaml for more security.',
+                'Clients outside this machine (Docker, VM, another host) send it as app.token in laradumps.yaml. It starts as 123456, the value ds:init writes, which only works from this machine and Docker. For a VM or another host, set your own here and in laradumps.yaml.',
             ide_handler: 'Editor that opens files from a dump.'
         }
     },

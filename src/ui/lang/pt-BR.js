@@ -213,7 +213,7 @@ export default {
             grouped_by_time: 'Dumps do mesmo segundo dividem um cabeçalho de horário.',
             show_badge_count: 'Dumps não lidos no ícone do app.',
             server_token:
-                'Clientes fora desta máquina (Docker, VM, outro host) enviam ele como app.token no laradumps.yaml. Começa como 123456, o valor que o ds:init grava; troque aqui e no laradumps.yaml para mais segurança.',
+                'Clientes fora desta máquina (Docker, VM, outro host) enviam ele como app.token no laradumps.yaml. Começa como 123456, o valor que o ds:init grava, que só vale desta máquina e do Docker. Para uma VM ou outro host, defina o seu aqui e no laradumps.yaml.',
             ide_handler: 'Editor que abre arquivos a partir de um dump.'
         }
     },
