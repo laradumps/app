@@ -14,12 +14,12 @@
         "test": "node --experimental-strip-types --test \"src/**/*.test.js\" \"src/**/*.test.ts\"",
         "build-win": "npm run build && electron-builder --win",
         "build-mac": "npm run build && electron-builder --mac --arm64 --x64",
-        "build-linux": "npm run build && electron-builder --linux AppImage",
+        "build-linux": "npm run build && electron-builder --linux AppImage deb rpm",
         "build-snap": "npm run build && electron-builder --linux snap",
         "build-appx": "npm run build && electron-builder --win appx --x64 --publish never",
         "publish-win": "npm run build && electron-builder --publish always --win",
         "publish-mac": "npm run build && electron-builder --publish always --mac --arm64 --x64",
-        "publish-linux": "npm run build && electron-builder --publish always --linux AppImage",
+        "publish-linux": "npm run build && electron-builder --publish always --linux AppImage deb rpm",
         "publish-snap": "npm run build && electron-builder --publish always --linux snap",
         "format": "prettier . --write"
     },
@@ -176,7 +176,9 @@
             "description": "LaraDumps a friendly app designed to boost your PHP coding and debugging experience. https://github.com/laradumps/app",
             "icon": "./build/icon.png",
             "target": [
-                "AppImage"
+                "AppImage",
+                "deb",
+                "rpm"
             ],
             "desktop": {
                 "entry": {

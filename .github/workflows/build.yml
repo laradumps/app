@@ -220,17 +220,19 @@ jobs:
             - name: Install dependencies
               run: npm install --force
 
-            - name: 🐧 Release Linux (GitHub AppImage)
+            - name: rpmbuild for the .rpm package
+              run: sudo apt-get update && sudo apt-get install -y rpm
+
+            - name: 🐧 Release Linux (GitHub AppImage, .deb, .rpm)
               run: npm run publish-linux
               env:
                   GH_TOKEN: ${{ secrets.GH_TOKEN }}
 
-    # Own job so a Snap Store outage never blocks the other platforms; a failure here does not fail the run.
+    # Own job so a Snap Store outage never blocks the other platforms; a failure here fails the run so it is seen.
     snap:
         needs: prepare
         if: needs.prepare.outputs.prerelease != 'true'
         runs-on: ubuntu-latest
-        continue-on-error: true
         timeout-minutes: 30
         env:
             VERSION: ${{ needs.prepare.outputs.version }}
