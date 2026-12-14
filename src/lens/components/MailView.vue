@@ -293,7 +293,7 @@ const openInBrowser = (attachment: Attachment) => {
             resolvedPath = resolvedPath.replace('/var/www/html', currentProject.replace(/\/$/, ''));
         }
 
-        window.ipcRenderer.send('main:openLink', 'file:///' + resolvedPath.replace(/^\/+/, ''));
+        window.ipcRenderer.send('main:revealAttachment', resolvedPath);
 
         return;
     }

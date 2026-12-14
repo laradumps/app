@@ -22,6 +22,7 @@ import {
 } from './crash-report';
 import { autoUpdater } from 'electron-updater';
 import { applyLensPlugins, listLensPlugins, selectProjectDirectory } from './project-setup';
+import { attachmentPath, externalUrlAllowed } from './external-url';
 import { windowsChrome, windowsMaterial } from './window/chrome';
 import { windowsTaskbar } from './window/windows-taskbar';
 import { appIconPath, applyAppIcon } from './window/app-icon';
@@ -661,15 +662,9 @@ ipcMain.on('zoom-level', (): void => {
     mainWindow.webContents.send('zoom-level.reply', zoomFactor > 0 ? zoomFactor : 1.0);
 });
 
-const EXTERNAL_PROTOCOLS = ['http:', 'https:', 'mailto:', 'file:'];
-
 function openExternalSafe(url: unknown): void {
-    try {
-        if (!EXTERNAL_PROTOCOLS.includes(new URL(String(url)).protocol)) {
-            console.warn('Blocked openExternal for', url);
-            return;
-        }
-    } catch {
+    if (!externalUrlAllowed(url)) {
+        console.warn('Blocked openExternal for', url);
         return;
     }
 
@@ -678,6 +673,11 @@ function openExternalSafe(url: unknown): void {
 
 ipcMain.on('main:openLink', (event: Electron.IpcMainEvent, url: unknown): void => {
     openExternalSafe(url);
+});
+
+ipcMain.on('main:revealAttachment', (event: Electron.IpcMainEvent, path: unknown): void => {
+    const file = attachmentPath(path);
+    if (file) shell.showItemInFolder(file);
 });
 
 app.on('web-contents-created', (_event, contents) => {

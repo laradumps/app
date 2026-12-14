@@ -21,6 +21,7 @@ export const SEND = [
     'main:openLink',
     'main:project-setup',
     'main:relaunch-for-blur',
+    'main:revealAttachment',
     'main:set-window-opacity',
     'main:setting-get-xdebug-environments',
     'main:show',
