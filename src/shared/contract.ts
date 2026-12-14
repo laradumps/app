@@ -101,7 +101,7 @@ export function readFrame(value: unknown): { frame: FrameV5 | null; items: Envel
 export const isFrame = (value: unknown): boolean =>
     !!value && typeof value === 'object' && (value as { v?: unknown }).v === CONTRACT_VERSION;
 
-export const OUTDATED_PACKAGE = 'renamed in a later LaraDumps 5 beta: run composer update laradumps/laradumps';
+export const OUTDATED_PACKAGE = 'renamed in a later LaraDumps 5 beta: update the LaraDumps package';
 
 /** Fires `outdated` when a frame carries a type name from an earlier beta, so the app can tell the user. */
 export const contractEvents = new EventTarget();

@@ -160,7 +160,7 @@ export default {
         server_legacy_client:
             'A dump was ignored: it came from laradumps/laradumps-core 4.x. This app needs the core from the LaraDumps 5 beta, which is not on Packagist yet',
         server_outdated_package:
-            'Some dumps were ignored: they came from an earlier LaraDumps 5 beta package. Run composer update laradumps/laradumps',
+            'Some dumps were ignored: they came from an earlier LaraDumps 5 beta package. Update it (composer update, npm update or go get -u)',
         server_token_rejected:
             'A client at {ip} was rejected: set app.token in laradumps.yaml (Settings → Integrations)',
         show_variable_type: 'Show variable type',
