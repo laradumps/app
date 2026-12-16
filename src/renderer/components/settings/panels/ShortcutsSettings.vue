@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
-import hotkeys from 'hotkeys-js';
 import { useI18n } from 'vue-i18n';
 import { useSettingsStore } from '@ui/stores/settings';
 import { useSettingsSave } from '@/composables/useSettingsSave';
 import SettingsRow from '../SettingsRow.vue';
+import { acceleratorFromEvent } from '../../../../shared/accelerator';
+import { appPlatform } from '../../../../shared/platform';
 
 const settingsStore = useSettingsStore();
 const { save } = useSettingsSave();
@@ -13,14 +14,10 @@ const i18n = useI18n();
 const editMode = ref(false);
 
 onMounted(() => {
-    nextTick(() => {
-        loadSavedShortcuts();
-        bindHotkeyCapture();
-    });
+    nextTick(loadSavedShortcuts);
 });
 
 onBeforeUnmount(() => {
-    hotkeys.unbind('*');
     // The page mounts this panel on every visit: without this each visit adds a listener.
     window.ipcRenderer.removeListener('app:local-shortcut::list', onShortcutList);
 });
@@ -46,21 +43,9 @@ const onShortcutList = (_arg, shortcuts) => {
     });
 };
 
-const bindHotkeyCapture = () => {
-    let activeInput: HTMLInputElement | null = null;
-    const inputs = [...document.getElementsByClassName('js-shortcut')] as HTMLInputElement[];
-
-    inputs.forEach((input) => {
-        input.addEventListener('click', (event) => (activeInput = event.target as HTMLInputElement), false);
-        input.addEventListener('blur', () => (activeInput = null), false);
-    });
-
-    hotkeys('*', () => {
-        const keys = hotkeys.getPressedKeyString().join('+');
-        if (activeInput) {
-            activeInput.value = keys.beautifyShortcut();
-        }
-    });
+const recordShortcut = (event: KeyboardEvent) => {
+    const accelerator = acceleratorFromEvent(event, appPlatform === 'darwin');
+    if (accelerator) (event.currentTarget as HTMLInputElement).value = accelerator.beautifyShortcut();
 };
 
 const editShortcut = () => {
@@ -105,6 +90,7 @@ const saveShortcuts = async () => {
                 :id="key"
                 class="js-shortcut disabled:text-base-content/80 input input-bordered input-sm w-52 max-w-full"
                 :value="shortcut.originalValue"
+                @keydown="recordShortcut"
             />
         </SettingsRow>
 
