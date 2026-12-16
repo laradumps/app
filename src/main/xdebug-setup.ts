@@ -54,6 +54,24 @@ export interface WizardStep {
     detail?: string;
 }
 
+export interface XdebugCommandResult {
+    ok: boolean;
+    stdout: string;
+    stderr: string;
+}
+
+export interface XdebugRuntime {
+    platform: NodeJS.Platform;
+    arch: string;
+    homedir: () => string;
+    existsSync: (filePath: string) => boolean;
+    readFileSync: (filePath: string, encoding: BufferEncoding) => string;
+    writeFileSync: (filePath: string, data: string, encoding: BufferEncoding) => void;
+    readdirSync: (dirPath: string) => string[];
+    runCmd: (bin: string, args: string[], opts?: { cwd?: string; timeout?: number }) => Promise<XdebugCommandResult>;
+    sleep: (ms: number) => Promise<void>;
+}
+
 export interface XdebugSetupResult {
     ok: boolean;
     steps: WizardStep[];
@@ -198,22 +216,26 @@ export function detectComposeXdebugEnvKeys(
     return null;
 }
 
-export function detectPhpStormServerName(projectPath: string, fallback = 'localhost'): string {
+export function detectPhpStormServerName(
+    projectPath: string,
+    fallback = 'localhost',
+    rt: Pick<XdebugRuntime, 'existsSync' | 'readFileSync'> = fs
+): string {
     if (projectPath) {
         for (const rel of ['.idea/php.xml', '.idea/workspace.xml']) {
             const full = path.join(projectPath, rel);
-            if (!fs.existsSync(full)) continue;
+            if (!rt.existsSync(full)) continue;
             try {
-                const xml = fs.readFileSync(full, 'utf8');
+                const xml = rt.readFileSync(full, 'utf8');
                 const match = /<server\b[^>]*\bname="([^"]+)"/i.exec(xml);
                 if (match?.[1]?.trim()) return match[1].trim();
             } catch {}
         }
 
         const envFile = path.join(projectPath, '.env');
-        if (fs.existsSync(envFile)) {
+        if (rt.existsSync(envFile)) {
             try {
-                const envContent = fs.readFileSync(envFile, 'utf8');
+                const envContent = rt.readFileSync(envFile, 'utf8');
                 const ideMatch = /^\s*PHP_IDE_CONFIG\s*=\s*["']?serverName=([^"'\s]+)/m.exec(envContent);
                 if (ideMatch?.[1]?.trim()) return ideMatch[1].trim();
                 const appUrlMatch = /^\s*APP_URL\s*=\s*["']?([^"'\s#]+)/m.exec(envContent);
@@ -515,32 +537,49 @@ async function runCmd(
     }
 }
 
-function readComposeContent(projectPath: string): string {
+function createDefaultRuntime(overrides?: Partial<XdebugRuntime>): XdebugRuntime {
+    return {
+        platform: overrides?.platform ?? process.platform,
+        arch: overrides?.arch ?? process.arch,
+        homedir: overrides?.homedir ?? os.homedir,
+        existsSync: overrides?.existsSync ?? fs.existsSync,
+        readFileSync: overrides?.readFileSync ?? ((p, enc) => fs.readFileSync(p, enc)),
+        writeFileSync: overrides?.writeFileSync ?? ((p, data, enc) => fs.writeFileSync(p, data, enc)),
+        readdirSync: overrides?.readdirSync ?? ((p) => fs.readdirSync(p)),
+        runCmd: overrides?.runCmd ?? runCmd,
+        sleep: overrides?.sleep ?? ((ms) => new Promise((r) => setTimeout(r, ms)))
+    };
+}
+
+function readComposeContent(projectPath: string, rt: Pick<XdebugRuntime, 'existsSync' | 'readFileSync'>): string {
     const files = ['docker-compose.yml', 'docker-compose.yaml', 'compose.yml', 'compose.yaml', 'docker-compose.override.yml'];
     const parts: string[] = [];
     for (const f of files) {
         const full = path.join(projectPath, f);
-        if (fs.existsSync(full)) {
+        if (rt.existsSync(full)) {
             try {
-                parts.push(fs.readFileSync(full, 'utf8'));
+                parts.push(rt.readFileSync(full, 'utf8'));
             } catch {}
         }
     }
     return parts.join('\n');
 }
 
-async function detectDockerService(projectPath: string): Promise<{
+async function detectDockerService(
+    projectPath: string,
+    rt: Pick<XdebugRuntime, 'existsSync' | 'readFileSync' | 'runCmd'>
+): Promise<{
     service: string;
     stopped: boolean;
     envKeys: { modeKey: string; configKey?: string } | null;
 } | null> {
     if (!projectPath) return null;
-    const composeContent = readComposeContent(projectPath);
+    const composeContent = readComposeContent(projectPath, rt);
     if (!composeContent) return null;
 
     const envKeys = detectComposeXdebugEnvKeys(composeContent);
 
-    const ps = await runCmd('docker', ['compose', 'ps', '--services', '--status', 'running'], {
+    const ps = await rt.runCmd('docker', ['compose', 'ps', '--services', '--status', 'running'], {
         cwd: projectPath,
         timeout: 6000
     });
@@ -551,7 +590,7 @@ async function detectDockerService(projectPath: string): Promise<{
             .filter(Boolean);
         const candidates = rankDockerPhpServices(running, composeContent);
         for (const svc of candidates) {
-            const check = await runCmd('docker', ['compose', 'exec', '-T', svc, 'php', '-v'], {
+            const check = await rt.runCmd('docker', ['compose', 'exec', '-T', svc, 'php', '-v'], {
                 cwd: projectPath,
                 timeout: 4500
             });
@@ -561,7 +600,7 @@ async function detectDockerService(projectPath: string): Promise<{
         }
     }
 
-    const cfg = await runCmd('docker', ['compose', 'config', '--services'], {
+    const cfg = await rt.runCmd('docker', ['compose', 'config', '--services'], {
         cwd: projectPath,
         timeout: 6000
     });
@@ -591,15 +630,16 @@ export function normalizeWslDistro(projectPath: string, wslConfig?: string): str
     return match ? match[1] : null;
 }
 
-function detectWslDistro(projectPath: string, wslConfig?: string): string | null {
-    if (process.platform !== 'win32') return null;
+function detectWslDistro(projectPath: string, wslConfig: string | undefined, platform: NodeJS.Platform): string | null {
+    if (platform !== 'win32') return null;
     return normalizeWslDistro(projectPath, wslConfig);
 }
 
 export function findWindowsXdebugDll(
     phpBinaryPath: string | null | undefined,
     majorMinor: string,
-    homeDir = os.homedir()
+    homeDir = os.homedir(),
+    rt: Pick<XdebugRuntime, 'existsSync' | 'readdirSync'> = fs
 ): string | null {
     const compactVer = majorMinor.replace('.', '');
     const candidateDirs: string[] = [];
@@ -615,9 +655,9 @@ export function findWindowsXdebugDll(
     );
 
     for (const dir of candidateDirs) {
-        if (!dir || !fs.existsSync(dir)) continue;
+        if (!dir || !rt.existsSync(dir)) continue;
         try {
-            const files = fs.readdirSync(dir);
+            const files = rt.readdirSync(dir);
             const exact = files.find(
                 (f) =>
                     /^php_xdebug.*\.dll$/i.test(f) &&
@@ -630,31 +670,34 @@ export function findWindowsXdebugDll(
     return null;
 }
 
-async function detectHerdPhp(projectPath: string): Promise<string | null> {
-    if (process.platform === 'darwin') {
-        const herdBin = path.join(os.homedir(), 'Library/Application Support/Herd/bin');
+async function detectHerdPhp(
+    projectPath: string,
+    rt: Pick<XdebugRuntime, 'platform' | 'homedir' | 'existsSync' | 'runCmd'>
+): Promise<string | null> {
+    if (rt.platform === 'darwin') {
+        const herdBin = path.join(rt.homedir(), 'Library/Application Support/Herd/bin');
         const herdCli = path.join(herdBin, 'herd');
-        if (fs.existsSync(herdCli)) {
-            const which = await runCmd(herdCli, ['which-php'], { cwd: projectPath || undefined, timeout: 4000 });
-            if (which.ok && which.stdout.trim() && fs.existsSync(which.stdout.trim())) {
+        if (rt.existsSync(herdCli)) {
+            const which = await rt.runCmd(herdCli, ['which-php'], { cwd: projectPath || undefined, timeout: 4000 });
+            if (which.ok && which.stdout.trim() && rt.existsSync(which.stdout.trim())) {
                 return which.stdout.trim();
             }
         }
         const herdPhp = path.join(herdBin, 'php');
-        if (fs.existsSync(herdPhp)) return herdPhp;
-    } else if (process.platform === 'win32') {
-        const herdBin = path.join(os.homedir(), '.config', 'herd', 'bin');
+        if (rt.existsSync(herdPhp)) return herdPhp;
+    } else if (rt.platform === 'win32') {
+        const herdBin = path.join(rt.homedir(), '.config', 'herd', 'bin');
         const herdCli = path.join(herdBin, 'herd.bat');
-        if (fs.existsSync(herdCli)) {
-            const which = await runCmd(herdCli, ['which-php'], { cwd: projectPath || undefined, timeout: 4000 });
-            if (which.ok && which.stdout.trim() && fs.existsSync(which.stdout.trim())) {
+        if (rt.existsSync(herdCli)) {
+            const which = await rt.runCmd(herdCli, ['which-php'], { cwd: projectPath || undefined, timeout: 4000 });
+            if (which.ok && which.stdout.trim() && rt.existsSync(which.stdout.trim())) {
                 return which.stdout.trim();
             }
         }
         const herdPhpExe = path.join(herdBin, 'php.exe');
-        if (fs.existsSync(herdPhpExe)) return herdPhpExe;
+        if (rt.existsSync(herdPhpExe)) return herdPhpExe;
         const herdPhpBat = path.join(herdBin, 'php.bat');
-        if (fs.existsSync(herdPhpBat)) return herdPhpBat;
+        if (rt.existsSync(herdPhpBat)) return herdPhpBat;
     }
     return null;
 }
@@ -662,18 +705,19 @@ async function detectHerdPhp(projectPath: string): Promise<string | null> {
 async function execPhpInEnv(
     env: Pick<XdebugEnvironmentInfo, 'kind' | 'phpBin' | 'dockerService' | 'wslDistro' | 'projectPath'>,
     phpArgs: string[],
-    timeout = 15_000
+    timeout = 15_000,
+    run: XdebugRuntime['runCmd'] = runCmd
 ) {
     if (env.kind === 'docker' && env.dockerService) {
-        return runCmd('docker', ['compose', 'exec', '-T', env.dockerService, 'php', ...phpArgs], {
+        return run('docker', ['compose', 'exec', '-T', env.dockerService, 'php', ...phpArgs], {
             cwd: env.projectPath || undefined,
             timeout
         });
     }
     if (env.kind === 'wsl' && env.wslDistro) {
-        return runCmd('wsl', ['-d', env.wslDistro, '--', 'php', ...phpArgs], { timeout });
+        return run('wsl', ['-d', env.wslDistro, '--', 'php', ...phpArgs], { timeout });
     }
-    return runCmd(env.phpBin || 'php', phpArgs, { cwd: env.projectPath || undefined, timeout });
+    return run(env.phpBin || 'php', phpArgs, { cwd: env.projectPath || undefined, timeout });
 }
 
 export function envWithXdebugMode(envContent: string, modeKey: string, mode: 'debug' | 'off'): string | null {
@@ -684,43 +728,51 @@ export function envWithXdebugMode(envContent: string, modeKey: string, mode: 'de
 export async function setDockerXdebugMode(
     projectPath: string,
     mode: 'debug' | 'off',
-    onApply: () => void = () => {}
+    onApply: () => void = () => {},
+    runtime?: Partial<XdebugRuntime>
 ): Promise<'unchanged' | 'applied' | 'unsupported' | 'failed'> {
-    const docker = await detectDockerService(projectPath);
+    const rt = createDefaultRuntime(runtime);
+    const docker = await detectDockerService(projectPath, rt);
     if (!docker || docker.stopped || !docker.envKeys) return 'unsupported';
 
     const envFile = path.join(projectPath, '.env');
-    const next = envWithXdebugMode(fs.existsSync(envFile) ? fs.readFileSync(envFile, 'utf8') : '', docker.envKeys.modeKey, mode);
+    const next = envWithXdebugMode(rt.existsSync(envFile) ? rt.readFileSync(envFile, 'utf8') : '', docker.envKeys.modeKey, mode);
     if (next === null) return 'unchanged';
 
     onApply();
-    fs.writeFileSync(envFile, next, 'utf8');
-    const res = await runCmd('docker', ['compose', 'up', '-d', '--force-recreate', '--no-deps', docker.service], {
+    rt.writeFileSync(envFile, next, 'utf8');
+    const res = await rt.runCmd('docker', ['compose', 'up', '-d', '--force-recreate', '--no-deps', docker.service], {
         cwd: projectPath,
         timeout: 60_000
     });
     if (!res.ok) return 'failed';
 
-    return (await waitForDockerPhp(projectPath, docker.service, 15_000)) ? 'applied' : 'failed';
+    return (await waitForDockerPhp(projectPath, docker.service, 15_000, rt)) ? 'applied' : 'failed';
 }
 
-async function waitForDockerPhp(projectPath: string, service: string, maxWaitMs = 15_000): Promise<boolean> {
+async function waitForDockerPhp(
+    projectPath: string,
+    service: string,
+    maxWaitMs = 15_000,
+    rt: Pick<XdebugRuntime, 'runCmd' | 'sleep'> = createDefaultRuntime()
+): Promise<boolean> {
     const start = Date.now();
     while (Date.now() - start < maxWaitMs) {
-        const res = await runCmd('docker', ['compose', 'exec', '-T', service, 'php', '-v'], {
+        const res = await rt.runCmd('docker', ['compose', 'exec', '-T', service, 'php', '-v'], {
             cwd: projectPath || undefined,
             timeout: 3000
         });
         if (res.ok) return true;
-        await new Promise((r) => setTimeout(r, 800));
+        await rt.sleep(800);
     }
     return false;
 }
 
 export async function detectXdebugEnvironment(
     projectPath: string,
-    opts: { wslConfig?: string; expectedPort?: number } = {}
+    opts: { wslConfig?: string; expectedPort?: number; runtime?: Partial<XdebugRuntime> } = {}
 ): Promise<XdebugEnvironmentInfo> {
+    const rt = createDefaultRuntime(opts.runtime);
     const expectedPort = opts.expectedPort ?? 9003;
     let kind: XdebugEnvKind = 'local';
     let label = 'Local PHP';
@@ -730,14 +782,14 @@ export async function detectXdebugEnvironment(
     let dockerEnvKeys: { modeKey: string; configKey?: string } | null = null;
     let wslDistro: string | undefined;
 
-    const wsl = detectWslDistro(projectPath, opts.wslConfig);
+    const wsl = detectWslDistro(projectPath, opts.wslConfig, rt.platform);
     if (wsl) {
         kind = 'wsl';
         wslDistro = wsl;
         label = `WSL (${wsl})`;
         phpBin = 'php';
     } else {
-        const docker = await detectDockerService(projectPath);
+        const docker = await detectDockerService(projectPath, rt);
         if (docker) {
             kind = 'docker';
             dockerService = docker.service;
@@ -746,7 +798,7 @@ export async function detectXdebugEnvironment(
             label = `Docker (${docker.service})`;
             phpBin = 'php';
         } else {
-            const herdPhp = await detectHerdPhp(projectPath);
+            const herdPhp = await detectHerdPhp(projectPath, rt);
             if (herdPhp) {
                 kind = 'herd';
                 label = 'Laravel Herd';
@@ -757,7 +809,7 @@ export async function detectXdebugEnvironment(
 
     let expectedClientHost = kind === 'docker' ? 'host.docker.internal' : '127.0.0.1';
     if (kind === 'wsl' && wslDistro) {
-        const gw = await runCmd(
+        const gw = await rt.runCmd(
             'wsl',
             ['-d', wslDistro, '--', 'sh', '-lc', "ip route show default 2>/dev/null | awk '{print $3; exit}'"],
             { timeout: 4000 }
@@ -766,8 +818,8 @@ export async function detectXdebugEnvironment(
         if (gw.ok && /^\d+\.\d+\.\d+\.\d+$/.test(ip)) {
             expectedClientHost = ip;
         }
-    } else if (kind === 'docker' && dockerService && !dockerStopped && process.platform === 'linux') {
-        const hostCheck = await runCmd(
+    } else if (kind === 'docker' && dockerService && !dockerStopped && rt.platform === 'linux') {
+        const hostCheck = await rt.runCmd(
             'docker',
             [
                 'compose',
@@ -787,7 +839,8 @@ export async function detectXdebugEnvironment(
     }
     const phpStormServerName = detectPhpStormServerName(
         projectPath,
-        dockerService || (projectPath ? path.basename(projectPath) : 'localhost')
+        dockerService || (projectPath ? path.basename(projectPath) : 'localhost'),
+        rt
     );
 
     if (kind === 'docker' && dockerStopped) {
@@ -813,14 +866,15 @@ export async function detectXdebugEnvironment(
             expectedClientHost,
             expectedClientPort: expectedPort,
             projectPath,
-            os: process.platform
+            os: rt.platform
         };
     }
 
     const probeRes = await execPhpInEnv(
         { kind, phpBin, dockerService, wslDistro, projectPath },
         ['-r', PROBE_PHP_SCRIPT],
-        8000
+        8000,
+        rt.runCmd
     );
 
     const parsed = probeRes.ok
@@ -883,7 +937,7 @@ export async function detectXdebugEnvironment(
         expectedClientHost,
         expectedClientPort: expectedPort,
         projectPath,
-        os: process.platform
+        os: rt.platform
     };
 }
 
@@ -894,8 +948,10 @@ export async function runXdebugAutoSetup(
         expectedPort?: number;
         onProgress?: (steps: WizardStep[]) => void;
         probeConnection?: (port: number) => Promise<boolean>;
+        runtime?: Partial<XdebugRuntime>;
     } = {}
 ): Promise<XdebugSetupResult> {
+    const rt = createDefaultRuntime(opts.runtime);
     const expectedPort = opts.expectedPort ?? 9003;
     const logs: string[] = [];
     const steps: WizardStep[] = [
@@ -927,10 +983,10 @@ export async function runXdebugAutoSetup(
 
     emit();
 
-    let info = await detectXdebugEnvironment(projectPath, { wslConfig: opts.wslConfig, expectedPort });
+    let info = await detectXdebugEnvironment(projectPath, { wslConfig: opts.wslConfig, expectedPort, runtime: rt });
     if (info.kind === 'docker' && info.dockerService && info.dockerStopped) {
         setStep('detect', { status: 'running', detail: `Starting stopped Docker service "${info.dockerService}"…` });
-        const up = await runCmd('docker', ['compose', 'up', '-d', info.dockerService], {
+        const up = await rt.runCmd('docker', ['compose', 'up', '-d', info.dockerService], {
             cwd: projectPath || undefined,
             timeout: 60_000
         });
@@ -938,15 +994,14 @@ export async function runXdebugAutoSetup(
         if (!up.ok) {
             return fail('detect', `Could not start Docker service "${info.dockerService}".`, info);
         }
-        await waitForDockerPhp(projectPath, info.dockerService);
-        info = await detectXdebugEnvironment(projectPath, { wslConfig: opts.wslConfig, expectedPort });
+        await waitForDockerPhp(projectPath, info.dockerService, 15_000, rt);
+        info = await detectXdebugEnvironment(projectPath, { wslConfig: opts.wslConfig, expectedPort, runtime: rt });
     }
     if (info.status === 'no_php') {
         return fail('detect', 'PHP binary was not found. Make sure PHP, Herd, Docker, or WSL is available.', info);
     }
     setStep('detect', { status: 'done', detail: info.label });
 
-    // Step 2: Install (if missing)
     let installedExtensionPath: string | undefined;
     let installedInDockerContainer = false;
     if (info.installed) {
@@ -966,7 +1021,7 @@ export async function runXdebugAutoSetup(
                 `elif command -v apk >/dev/null 2>&1; then apk add --no-cache php${alpineVer}-pecl-xdebug || apk add --no-cache php-pecl-xdebug;`,
                 'else pecl install xdebug; fi'
             ].join(' ');
-            const res = await runCmd(
+            const res = await rt.runCmd(
                 'docker',
                 ['compose', 'exec', '-T', '-u', 'root', info.dockerService, 'sh', '-lc', cmd],
                 { cwd: projectPath || undefined, timeout: 150_000 }
@@ -979,7 +1034,7 @@ export async function runXdebugAutoSetup(
             setStep('install', { status: 'done', detail: `Installed inside container "${info.dockerService}"` });
         } else if (info.kind === 'wsl' && info.wslDistro) {
             const cmd = `apt-get update && (apt-get install -y php${majorMinor}-xdebug || apt-get install -y php-xdebug) || pecl install xdebug`;
-            const res = await runCmd('wsl', ['-d', info.wslDistro, '-u', 'root', '--', 'sh', '-lc', cmd], {
+            const res = await rt.runCmd('wsl', ['-d', info.wslDistro, '-u', 'root', '--', 'sh', '-lc', cmd], {
                 timeout: 150_000
             });
             logs.push(res.stdout, res.stderr);
@@ -987,16 +1042,16 @@ export async function runXdebugAutoSetup(
                 return fail('install', `Could not install Xdebug automatically in WSL (${info.wslDistro}).`, info);
             }
             setStep('install', { status: 'done', detail: `Installed in WSL (${info.wslDistro})` });
-        } else if (info.kind === 'herd' && process.platform === 'darwin') {
-            const herdXdebugDir = path.join(os.homedir(), 'Library/Application Support/Herd/bin/xdebug');
+        } else if (info.kind === 'herd' && rt.platform === 'darwin') {
+            const herdXdebugDir = path.join(rt.homedir(), 'Library/Application Support/Herd/bin/xdebug');
             const candidate = path.join(herdXdebugDir, `xdebug-${majorMinor.replace('.', '')}-arm64.so`);
             const candidateX64 = path.join(herdXdebugDir, `xdebug-${majorMinor.replace('.', '')}-x86_64.so`);
-            const archFile = process.arch === 'arm64' ? candidate : candidateX64;
-            if (fs.existsSync(archFile)) {
+            const archFile = rt.arch === 'arm64' ? candidate : candidateX64;
+            if (rt.existsSync(archFile)) {
                 installedExtensionPath = archFile;
                 setStep('install', { status: 'done', detail: `Found Herd bundled extension (${path.basename(archFile)})` });
             } else {
-                const res = await runCmd('pecl', ['install', 'xdebug'], { timeout: 120_000 });
+                const res = await rt.runCmd('pecl', ['install', 'xdebug'], { timeout: 120_000 });
                 logs.push(res.stdout, res.stderr);
                 if (!res.ok) {
                     return fail(
@@ -1007,8 +1062,8 @@ export async function runXdebugAutoSetup(
                 }
                 setStep('install', { status: 'done', detail: 'Installed via PECL' });
             }
-        } else if (process.platform === 'win32') {
-            const dllPath = findWindowsXdebugDll(info.phpBinaryPath, majorMinor);
+        } else if (rt.platform === 'win32') {
+            const dllPath = findWindowsXdebugDll(info.phpBinaryPath, majorMinor, rt.homedir(), rt);
             if (dllPath) {
                 installedExtensionPath = dllPath;
                 setStep('install', { status: 'done', detail: `Found Xdebug DLL (${path.basename(dllPath)})` });
@@ -1020,27 +1075,27 @@ export async function runXdebugAutoSetup(
                 );
             }
         } else {
-            let res = await runCmd('pecl', ['install', 'xdebug'], { timeout: 120_000 });
+            let res = await rt.runCmd('pecl', ['install', 'xdebug'], { timeout: 120_000 });
             logs.push(res.stdout, res.stderr);
-            if (!res.ok && process.platform === 'darwin' && majorMinor) {
-                res = await runCmd('brew', ['install', `shivammathur/extensions/xdebug@${majorMinor}`], {
+            if (!res.ok && rt.platform === 'darwin' && majorMinor) {
+                res = await rt.runCmd('brew', ['install', `shivammathur/extensions/xdebug@${majorMinor}`], {
                     timeout: 120_000
                 });
                 logs.push(res.stdout, res.stderr);
-            } else if (!res.ok && process.platform === 'linux') {
+            } else if (!res.ok && rt.platform === 'linux') {
                 const linuxCmd = [
                     `if command -v apt-get >/dev/null 2>&1; then sudo -n apt-get update && (sudo -n apt-get install -y php${majorMinor}-xdebug || sudo -n apt-get install -y php-xdebug);`,
                     'elif command -v dnf >/dev/null 2>&1; then sudo -n dnf install -y php-pecl-xdebug;',
                     'elif command -v pacman >/dev/null 2>&1; then sudo -n pacman -S --noconfirm xdebug;',
                     'else exit 1; fi'
                 ].join(' ');
-                res = await runCmd('sh', ['-lc', linuxCmd], { timeout: 120_000 });
+                res = await rt.runCmd('sh', ['-lc', linuxCmd], { timeout: 120_000 });
                 logs.push(res.stdout, res.stderr);
             }
             if (!res.ok) {
                 return fail(
                     'install',
-                    process.platform === 'linux'
+                    rt.platform === 'linux'
                         ? 'Automatic installation requires root privileges (pecl / sudo). Use "Copy to AI" for the exact package command.'
                         : 'Automatic installation via PECL/Homebrew failed.',
                     info
@@ -1066,7 +1121,7 @@ export async function runXdebugAutoSetup(
             const clean = dir.replace(/\/$/, '');
             return `mkdir -p "${clean}" && echo "${b64}" | base64 -d > "${clean}/99-laradumps-xdebug.ini"`;
         });
-        return runCmd(
+        return rt.runCmd(
             'docker',
             ['compose', 'exec', '-T', '-u', 'root', service, 'sh', '-lc', cmds.join(' && ')],
             { cwd: projectPath || undefined, timeout: 15_000 }
@@ -1076,10 +1131,10 @@ export async function runXdebugAutoSetup(
     if (info.kind === 'docker' && info.dockerService) {
         const details: string[] = [];
 
-        if (projectPath && (info.dockerEnvKeys || fs.existsSync(path.join(projectPath, '.env')))) {
+        if (projectPath && (info.dockerEnvKeys || rt.existsSync(path.join(projectPath, '.env')))) {
             const envFile = path.join(projectPath, '.env');
             try {
-                const currentEnv = fs.existsSync(envFile) ? fs.readFileSync(envFile, 'utf8') : '';
+                const currentEnv = rt.existsSync(envFile) ? rt.readFileSync(envFile, 'utf8') : '';
                 const updates: Record<string, string> = {};
                 if (info.dockerEnvKeys) {
                     updates[info.dockerEnvKeys.modeKey] = 'debug';
@@ -1092,7 +1147,7 @@ export async function runXdebugAutoSetup(
                 const serverName = info.phpStormServerName || info.dockerService;
                 updates[ideKey] = `serverName=${serverName}`;
 
-                fs.writeFileSync(envFile, upsertEnvVars(currentEnv, updates), 'utf8');
+                rt.writeFileSync(envFile, upsertEnvVars(currentEnv, updates), 'utf8');
                 updatedDockerEnvFile = Boolean(info.dockerEnvKeys);
                 details.push(`Updated .env (${Object.keys(updates).join(', ')})`);
             } catch (err: any) {
@@ -1103,9 +1158,9 @@ export async function runXdebugAutoSetup(
 
         if (projectPath && info.containerWorkdir) {
             const yamlFile = path.join(projectPath, 'laradumps.yaml');
-            if (fs.existsSync(yamlFile)) {
+            if (rt.existsSync(yamlFile)) {
                 try {
-                    const data = (yaml.load(fs.readFileSync(yamlFile, 'utf8')) || {}) as Record<string, any>;
+                    const data = (yaml.load(rt.readFileSync(yamlFile, 'utf8')) || {}) as Record<string, any>;
                     data.project = data.project || {};
                     const normalizedWorkdir = info.containerWorkdir.endsWith('/')
                         ? info.containerWorkdir
@@ -1121,7 +1176,7 @@ export async function runXdebugAutoSetup(
                         changed = true;
                     }
                     if (changed) {
-                        fs.writeFileSync(yamlFile, yaml.dump(data), 'utf8');
+                        rt.writeFileSync(yamlFile, yaml.dump(data), 'utf8');
                         details.push(`Set laradumps.yaml workdir=${normalizedWorkdir}`);
                     }
                 } catch {}
@@ -1151,7 +1206,7 @@ export async function runXdebugAutoSetup(
         const writeCmd = targets
             .map((t) => `mkdir -p "$(dirname "${t}")" && echo "${b64}" | base64 -d > "${t}"`)
             .join(' && ');
-        const res = await runCmd('wsl', ['-d', info.wslDistro, '-u', 'root', '--', 'sh', '-lc', writeCmd], {
+        const res = await rt.runCmd('wsl', ['-d', info.wslDistro, '-u', 'root', '--', 'sh', '-lc', writeCmd], {
             timeout: 15_000
         });
         logs.push(res.stdout, res.stderr);
@@ -1161,30 +1216,30 @@ export async function runXdebugAutoSetup(
         setStep('configure', { status: 'done', detail: `Wrote ${targets.join(', ')}` });
     } else {
         try {
-            if (info.scanDir && fs.existsSync(info.scanDir)) {
+            if (info.scanDir && rt.existsSync(info.scanDir)) {
                 const targetFile = path.join(info.scanDir, '99-laradumps-xdebug.ini');
-                fs.writeFileSync(targetFile, iniBlock, 'utf8');
-                if (info.fpmScanDir && fs.existsSync(info.fpmScanDir)) {
-                    fs.writeFileSync(path.join(info.fpmScanDir, '99-laradumps-xdebug.ini'), iniBlock, 'utf8');
+                rt.writeFileSync(targetFile, iniBlock, 'utf8');
+                if (info.fpmScanDir && rt.existsSync(info.fpmScanDir)) {
+                    rt.writeFileSync(path.join(info.fpmScanDir, '99-laradumps-xdebug.ini'), iniBlock, 'utf8');
                 }
                 setStep('configure', { status: 'done', detail: `Wrote ${targetFile}` });
-            } else if (info.loadedIni && fs.existsSync(info.loadedIni)) {
-                const current = fs.readFileSync(info.loadedIni, 'utf8');
+            } else if (info.loadedIni && rt.existsSync(info.loadedIni)) {
+                const current = rt.readFileSync(info.loadedIni, 'utf8');
                 const updated = upsertManagedIniBlock(current, iniBlock);
-                fs.writeFileSync(info.loadedIni, updated, 'utf8');
+                rt.writeFileSync(info.loadedIni, updated, 'utf8');
                 setStep('configure', { status: 'done', detail: `Updated ${info.loadedIni}` });
             } else {
                 return fail('configure', 'Could not locate a writable php.ini or conf.d directory.', info);
             }
         } catch (err: any) {
-            if (process.platform === 'linux' && info.scanDir) {
+            if (rt.platform === 'linux' && info.scanDir) {
                 const targets = [path.join(info.scanDir, '99-laradumps-xdebug.ini')];
                 if (info.fpmScanDir) targets.push(path.join(info.fpmScanDir, '99-laradumps-xdebug.ini'));
                 const b64 = Buffer.from(iniBlock, 'utf8').toString('base64');
                 const sudoCmd = targets
                     .map((t) => `echo "${b64}" | base64 -d | sudo -n tee "${t}" >/dev/null`)
                     .join(' && ');
-                const sudoRes = await runCmd('sh', ['-lc', sudoCmd], { timeout: 10_000 });
+                const sudoRes = await rt.runCmd('sh', ['-lc', sudoCmd], { timeout: 10_000 });
                 logs.push(sudoRes.stdout, sudoRes.stderr);
                 if (sudoRes.ok) {
                     setStep('configure', { status: 'done', detail: `Wrote ${targets.join(', ')}` });
@@ -1213,7 +1268,7 @@ export async function runXdebugAutoSetup(
         const dockerArgs = useRecreate
             ? ['compose', 'up', '-d', '--force-recreate', '--no-deps', info.dockerService]
             : ['compose', 'restart', info.dockerService];
-        const restartRes = await runCmd('docker', dockerArgs, {
+        const restartRes = await rt.runCmd('docker', dockerArgs, {
             cwd: projectPath || undefined,
             timeout: 60_000
         });
@@ -1222,7 +1277,7 @@ export async function runXdebugAutoSetup(
             return fail('restart', `Failed to restart Docker service "${info.dockerService}".`, info);
         }
 
-        const ready = await waitForDockerPhp(projectPath, info.dockerService, 15_000);
+        const ready = await waitForDockerPhp(projectPath, info.dockerService, 15_000, rt);
         if (!ready) {
             return fail('restart', `Docker service "${info.dockerService}" did not come back ready in time.`, info);
         }
@@ -1244,14 +1299,14 @@ export async function runXdebugAutoSetup(
         });
     } else if (info.kind === 'herd') {
         const herdCli =
-            process.platform === 'darwin'
-                ? path.join(os.homedir(), 'Library/Application Support/Herd/bin/herd')
-                : process.platform === 'win32'
-                  ? path.join(os.homedir(), '.config', 'herd', 'bin', 'herd.bat')
+            rt.platform === 'darwin'
+                ? path.join(rt.homedir(), 'Library/Application Support/Herd/bin/herd')
+                : rt.platform === 'win32'
+                  ? path.join(rt.homedir(), '.config', 'herd', 'bin', 'herd.bat')
                   : '';
-        if (herdCli && fs.existsSync(herdCli)) {
+        if (herdCli && rt.existsSync(herdCli)) {
             setStep('restart', { status: 'running', detail: 'Restarting Herd PHP services…' });
-            const res = await runCmd(herdCli, ['restart'], { cwd: projectPath || undefined, timeout: 25_000 });
+            const res = await rt.runCmd(herdCli, ['restart'], { cwd: projectPath || undefined, timeout: 25_000 });
             logs.push(res.stdout, res.stderr);
             setStep('restart', {
                 status: res.ok ? 'done' : 'skipped',
@@ -1264,12 +1319,12 @@ export async function runXdebugAutoSetup(
         const majorMinor = info.phpVersion.split('.').slice(0, 2).join('.');
         setStep('restart', { status: 'running', detail: `Reloading PHP-FPM in WSL (${info.wslDistro})…` });
         const fpmCmd = `service php${majorMinor}-fpm restart 2>/dev/null || service php-fpm restart 2>/dev/null || systemctl restart php${majorMinor}-fpm 2>/dev/null || true`;
-        await runCmd('wsl', ['-d', info.wslDistro, '-u', 'root', '--', 'sh', '-lc', fpmCmd], { timeout: 10_000 });
+        await rt.runCmd('wsl', ['-d', info.wslDistro, '-u', 'root', '--', 'sh', '-lc', fpmCmd], { timeout: 10_000 });
         setStep('restart', { status: 'done', detail: `WSL (${info.wslDistro}) PHP reloaded` });
-    } else if (process.platform === 'linux') {
+    } else if (rt.platform === 'linux') {
         const majorMinor = info.phpVersion.split('.').slice(0, 2).join('.');
         const fpmCmd = `sudo -n systemctl restart php${majorMinor}-fpm 2>/dev/null || sudo -n systemctl restart php-fpm 2>/dev/null || sudo -n service php${majorMinor}-fpm restart 2>/dev/null`;
-        const res = await runCmd('sh', ['-lc', fpmCmd], { timeout: 10_000 });
+        const res = await rt.runCmd('sh', ['-lc', fpmCmd], { timeout: 10_000 });
         setStep('restart', {
             status: res.ok ? 'done' : 'skipped',
             detail: res.ok ? 'Restarted Linux PHP-FPM service' : 'CLI updated (restart PHP-FPM manually if running)'
@@ -1279,7 +1334,7 @@ export async function runXdebugAutoSetup(
     }
 
     setStep('verify', { status: 'running', detail: 'Re-checking PHP runtime…' });
-    info = await detectXdebugEnvironment(projectPath, { wslConfig: opts.wslConfig, expectedPort });
+    info = await detectXdebugEnvironment(projectPath, { wslConfig: opts.wslConfig, expectedPort, runtime: rt });
     if (info.status !== 'ready') {
         return fail('verify', info.issues.join(' ') || 'Xdebug is still not active in PHP.', info);
     }
@@ -1301,7 +1356,8 @@ export async function runXdebugAutoSetup(
                 '-r',
                 'echo "ok";'
             ],
-            8000
+            8000,
+            rt.runCmd
         );
         const [connected, triggerRes] = await Promise.all([probePromise, triggerPromise]);
         if (!triggerRes.ok) logs.push(triggerRes.stderr);
