@@ -163,8 +163,10 @@ jobs:
                   if [ -z "${CSC_LINK}" ]; then
                       unset CSC_LINK CSC_KEY_PASSWORD
                       export CSC_IDENTITY_AUTO_DISCOVERY=false
+                      npm run publish-mac -- -c.mac.identity=-
+                  else
+                      npm run publish-mac
                   fi
-                  npm run publish-mac
               env:
                   GH_TOKEN: ${{ secrets.GH_TOKEN }}
                   CSC_LINK: ${{ secrets.CSC_LINK }}
@@ -181,22 +183,18 @@ jobs:
                   APPLE_ID: ${{ secrets.APPLE_ID }}
                   APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
               run: |
-                  if [ -z "${CSC_LINK}" ]; then
-                      echo "Skipping verification (CSC_LINK not set)"
-                      exit 0
-                  fi
                   APP_COUNT=0
                   while IFS= read -r app_bundle; do
                       APP_COUNT=$((APP_COUNT + 1))
                       echo "Verifying ${app_bundle}"
                       codesign --verify --deep --strict --verbose=2 "${app_bundle}"
-                      if [ -n "${APPLE_ID}" ] || [ -n "${APPLE_API_KEY}" ] || [ -n "${APPLE_API_KEY_ID}" ]; then
+                      if [ -n "${CSC_LINK}" ] && { [ -n "${APPLE_ID}" ] || [ -n "${APPLE_API_KEY}" ] || [ -n "${APPLE_API_KEY_ID}" ]; }; then
                           xcrun stapler validate "${app_bundle}"
                           spctl --assess --type exec --verbose=4 "${app_bundle}"
                       fi
-                  done < <(find dist -maxdepth 3 -type d -name "*.app")
+                  done < <(find release -maxdepth 3 -type d -name "*.app")
                   if [ "${APP_COUNT}" -eq 0 ]; then
-                      echo "No .app bundle found under dist/"
+                      echo "No .app bundle found under release/"
                       exit 1
                   fi
 
