@@ -2,11 +2,9 @@ import {
     app,
     nativeTheme,
     BrowserWindow,
-    Menu,
     BrowserWindowConstructorOptions,
     dialog,
     ipcMain,
-    shell,
     screen as electronScreen,
     systemPreferences,
     clipboard,
@@ -21,17 +19,21 @@ import {
     type Crash
 } from './crash-report';
 import { autoUpdater } from 'electron-updater';
-import { applyLensPlugins, listLensPlugins, selectProjectDirectory } from './project-setup';
-import { attachmentPath, externalUrlAllowed, navigationDecision } from './external-url';
+import { navigationDecision } from './external-url';
 import { windowsChrome, windowsMaterial } from './window/chrome';
 import { windowsTaskbar } from './window/windows-taskbar';
 import { appIconPath, applyAppIcon } from './window/app-icon';
+import { isLinux, isMac, isWindows } from './platform';
+import { registerAppHandlers } from './ipc/app';
+import { registerDumpHandlers } from './ipc/dumps';
+import { openExternalSafe, registerFileHandlers } from './ipc/files';
+import { registerProjectHandlers } from './ipc/project';
+import { registerWindowHandlers } from './ipc/window';
 
-import path, { join, resolve } from 'path';
+import { join, resolve } from 'path';
 import fs from 'fs';
 import * as ssh from './ssh';
 
-import Store from 'electron-store';
 import './watcher';
 import './ipc';
 
@@ -46,14 +48,12 @@ import * as logTailer from './log-tailer';
 import { bindHttpWindow, closeHttpServer, setRendererReady, startHttpServer, type DumpMessage } from './http-server';
 
 import { createMenu } from './main-menu';
-import { createScreenWindow, SCREEN_HEIGHT, SCREEN_WIDTH } from './window/screen';
 import * as notificationWindow from './window/notification';
 import { format } from 'url';
 import { LENS_ONLY_TYPES, RETIRED_TYPES, isDumpType } from '../shared/dumpTypes';
 import { passesHibernation } from './tray-status';
 
 const isDev: boolean = process.env.NODE_ENV === 'development';
-const isMac: boolean = process.platform === 'darwin';
 
 let appQuitting = false;
 const keepInMenuBar = (): boolean => isMac && settings.getSettings().menu_bar_mode !== false;
@@ -76,7 +76,7 @@ const relaunchOptions = (args?: string[]) => {
 };
 
 if (
-    process.platform === 'linux' &&
+    isLinux &&
     process.env.XDG_SESSION_TYPE === 'wayland' &&
     process.env.DISPLAY &&
     !app.commandLine.hasSwitch('ozone-platform')
@@ -182,7 +182,7 @@ const onSomeDisplay = (x: number, y: number): boolean =>
 
 /** System accent (RRGGBBAA) for focus, selection and the macOS skin; Windows uses it for the Fluent skin. */
 const accentColor = (): string | undefined =>
-    process.platform === 'win32' || isMac ? systemPreferences.getAccentColor() : undefined;
+    isWindows || isMac ? systemPreferences.getAccentColor() : undefined;
 
 function createWindow(): BrowserWindow {
     const browserWindowOptions: BrowserWindowConstructorOptions = {
@@ -220,7 +220,7 @@ function createWindow(): BrowserWindow {
 
     blurActive =
         !!settings.getSettings().window_blur &&
-        (isMac || process.platform === 'win32') &&
+        (isMac || isWindows) &&
         !nativeTheme.prefersReducedTransparency;
     if (blurActive) {
         browserWindowOptions.backgroundColor = '#00000000';
@@ -362,33 +362,7 @@ function dispatchDump(arg: DumpMessage): void {
     }
 }
 
-ipcMain.on('dump', (_event: Electron.IpcMainEvent, arg: DumpMessage): void => {
-    dispatchDump(arg);
-});
-
-ipcMain.on('dump_group', (event: Electron.IpcMainEvent, arg): void => {
-    event.sender.send('dump_group', arg);
-});
-
-ipcMain.on('badge-icon.decrement', (_: Electron.IpcMainEvent, args): void => {
-    if (badgeCount > 0) {
-        badgeCount -= 1;
-    }
-
-    setBadgeCount(badgeCount);
-});
-
-ipcMain.on('badge-icon.increment', (_: Electron.IpcMainEvent, args): void => {
-    if (args && args.reset) {
-        badgeCount = 0;
-    } else {
-        badgeCount += 1;
-    }
-
-    setBadgeCount(badgeCount);
-});
-
-function setBadgeCount(count: number): void {
+function setBadgeCount(_count: number): void {
     try {
         app.setBadgeCount(badgeCount);
         taskbar?.badge(badgeCount);
@@ -396,103 +370,41 @@ function setBadgeCount(count: number): void {
         console.error('Error setting app badge:', error);
     }
 }
-function sendScreenWindowUpdate(screen, payload, logs, append?, limit?) {
-    const screenWindow = windowsMap.get(screen);
-    try {
-        if (screenWindow && !screenWindow.isDestroyed() && screenWindow.webContents) {
-            screenWindow.webContents.send('app:screen-window-update', append ? { append, limit } : { payload, logs });
-        }
-    } catch (e) {}
-}
 
-ipcMain.on('send-screen-window-update', (event, args) => {
-    sendScreenWindowUpdate(args.screen, args.payload, args.logs, args.append, args.limit);
-});
-
-ipcMain.on('screen-dumps:remove', (_event, args) => {
-    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('screen-dumps:remove', args);
-});
-
-ipcMain.on('saved-dumps:remove', (event, args) => {
-    try {
-        if (mainWindow && !mainWindow.isDestroyed()) {
-            mainWindow.webContents.send('saved-dumps:remove', args);
-        }
-    } catch (e) {
-        console.warn('Failed to relay saved-dumps:remove', String(e));
+registerDumpHandlers({
+    getMainWindow: () => mainWindow,
+    dispatchDump,
+    decrementBadge: () => {
+        if (badgeCount > 0) badgeCount -= 1;
+        setBadgeCount(badgeCount);
+    },
+    incrementBadge: (reset?: boolean) => {
+        badgeCount = reset ? 0 : badgeCount + 1;
+        setBadgeCount(badgeCount);
     }
 });
 
-ipcMain.on('reload', () => {
-    mainWindow.webContents.send('xdebug-connector::disconnect');
-    setBadgeCount(0);
-    mainWindow.reload();
+registerWindowHandlers({
+    getMainWindow: () => mainWindow,
+    windowsMap,
+    isDev,
+    resetBadge: () => setBadgeCount(0),
+    setWindowOpacity,
+    accessibilityOpaque,
+    relaunchOptions
 });
 
-ipcMain.on('screen-window:show', (event, arg) => {
-    let screenWindow: BrowserWindow;
-    const screenExist = windowsMap.has(arg.screen);
+registerFileHandlers({
+    getMainWindow: () => mainWindow
+});
 
-    if (!screenExist) {
-        screenWindow = createScreenWindow(mainWindow, arg.screen);
-        if (arg.position.length > 0) {
-            !screenWindow.isDestroyed() && screenWindow.setPosition(arg.position.x, arg.position.y);
-        } else {
-            const { screen } = require('electron');
-            const displays = screen.getAllDisplays();
-            const externalDisplay = displays.find((d) => d.id !== screen.getPrimaryDisplay().id);
+registerAppHandlers({
+    getMainWindow: () => mainWindow,
+    mainDir: __dirname
+});
 
-            if (externalDisplay) {
-                const { x, y, width, height } = externalDisplay.bounds;
-                const windowWidth = SCREEN_WIDTH;
-                const windowHeight = SCREEN_HEIGHT;
-                const newX = x + (width - windowWidth) / 2;
-                const newY = y + (height - windowHeight) / 2;
-                !screenWindow.isDestroyed() &&
-                    screenWindow.setBounds({ x: newX, y: newY, width: windowWidth, height: windowHeight });
-            } else {
-                !screenWindow.isDestroyed() && screenWindow.center();
-            }
-        }
-    } else {
-        screenWindow = windowsMap.get(arg.screen);
-        if (!screenWindow || screenWindow.isDestroyed()) {
-            screenWindow = createScreenWindow(mainWindow, arg.screen);
-        }
-    }
-
-    if (!screenWindow.isDestroyed() && !screenWindow.isVisible()) {
-        screenWindow.show();
-    }
-
-    if (!screenWindow.isDestroyed() && isDev) {
-        screenWindow.webContents.openDevTools();
-    }
-
-    windowsMap.set(arg.screen, screenWindow);
-
-    const sendEnableMessage = () => {
-        if (!screenWindow.isDestroyed()) {
-            screenWindow.webContents.send('app:screen-window-enable', {
-                screen: arg.screen,
-                payload: arg.payload,
-                logs: arg.logs || {}
-            });
-        }
-    };
-
-    if (!screenWindow.isDestroyed()) {
-        screenExist ? sendEnableMessage() : screenWindow.webContents.once('did-finish-load', () => sendEnableMessage());
-    }
-
-    screenWindow.on('closed', () => {
-        windowsMap.delete(arg.screen);
-        try {
-            if (mainWindow && !mainWindow.isDestroyed()) {
-                mainWindow.webContents.send('screen-window:closed', arg.screen);
-            }
-        } catch (e) {}
-    });
+registerProjectHandlers({
+    getMainWindow: () => mainWindow
 });
 
 function showServerFailed(code: string, message: string, port: number): void {
@@ -500,7 +412,7 @@ function showServerFailed(code: string, message: string, port: number): void {
 
     if (code === 'EADDRINUSE') {
         detail = `Another program is already using port ${port}. Close it and restart LaraDumps.`;
-    } else if (code === 'EACCES' && process.platform === 'win32') {
+    } else if (code === 'EACCES' && isWindows) {
         detail = [
             `Port ${port} is inside a range reserved by Windows (WinNAT / Hyper-V).`,
             'List the reserved ranges with:\nnetsh interface ipv4 show excludedportrange protocol=tcp',
@@ -604,82 +516,6 @@ app.on('activate', (): void => {
     if (mainWindow && !mainWindow.isDestroyed() && !mainWindow.isVisible() && process.uptime() > 5) mainWindow.show();
 });
 
-ipcMain.on('main:get-ide-handler', (): void => {
-    const jsonFilePath = path.join(app.getAppPath(), './src/renderer/ide-handle-support.json');
-
-    fs.readFile(jsonFilePath, 'utf8', (err, data) => {
-        if (err) {
-            // eslint-disable-next-line no-console
-            console.error('An error occurred while reading the JSON file:', err);
-            return;
-        }
-
-        const parsedData = JSON.parse(data);
-
-        mainWindow.webContents.send('app:ide-handler', parsedData);
-    });
-});
-
-ipcMain.on('mail-preview::show-context-menu', (event) => {
-    const template = [
-        {
-            label: 'Inspect',
-            click: () => {
-                const win = BrowserWindow.fromWebContents(event.sender);
-                if (win) {
-                    win.webContents.openDevTools();
-                }
-            }
-        }
-    ];
-    const menu = Menu.buildFromTemplate(template);
-    menu.popup({ window: BrowserWindow.fromWebContents(event.sender) });
-});
-
-const zoomStore = new Store<{ zoomLevel?: number }>({ name: 'zoom' });
-
-function legacyZoomLevel(): number {
-    try {
-        return Number(
-            JSON.parse(fs.readFileSync(join(app.getPath('userData'), 'storage', 'zoomLevel.json'), 'utf-8')).value
-        );
-    } catch {
-        return 1.0;
-    }
-}
-
-ipcMain.on('main:update-zoom-level', (event, value): void => {
-    zoomStore.set('zoomLevel', Number(value));
-});
-
-ipcMain.on('get-icon', (event, args) => {
-    event.reply('icon', resolve(__dirname, 'icon.png'));
-});
-
-ipcMain.on('zoom-level', (): void => {
-    const zoomFactor = zoomStore.get('zoomLevel') ?? legacyZoomLevel();
-
-    mainWindow.webContents.send('zoom-level.reply', zoomFactor > 0 ? zoomFactor : 1.0);
-});
-
-function openExternalSafe(url: unknown): void {
-    if (!externalUrlAllowed(url)) {
-        console.warn('Blocked openExternal for', url);
-        return;
-    }
-
-    shell.openExternal(String(url)).catch((error) => console.error('openExternal failed:', error));
-}
-
-ipcMain.on('main:openLink', (event: Electron.IpcMainEvent, url: unknown): void => {
-    openExternalSafe(url);
-});
-
-ipcMain.on('main:revealAttachment', (event: Electron.IpcMainEvent, path: unknown): void => {
-    const file = attachmentPath(path);
-    if (file) shell.showItemInFolder(file);
-});
-
 app.on('web-contents-created', (_event, contents) => {
     contents.on('will-navigate', (event, url) => {
         const decision = navigationDecision(url, contents.getURL());
@@ -711,99 +547,6 @@ app.on('web-contents-created', (_event, contents) => {
     });
 });
 
-ipcMain.on('main:toggle-always-on-top', (event, arg) => {
-    setTimeout(() => mainWindow.setAlwaysOnTop(arg), 200);
-});
-
-ipcMain.on('main:set-traffic-lights-position', (event, position: unknown) => {
-    if (
-        process.platform !== 'darwin' ||
-        !mainWindow ||
-        mainWindow.isDestroyed() ||
-        event.sender !== mainWindow.webContents ||
-        !position ||
-        typeof position !== 'object'
-    ) {
-        return;
-    }
-
-    const { x, y } = position as { x?: unknown; y?: unknown };
-    if (
-        typeof x !== 'number' ||
-        typeof y !== 'number' ||
-        !Number.isFinite(x) ||
-        !Number.isFinite(y) ||
-        x < 0 ||
-        y < 0 ||
-        x > 100 ||
-        y > 100
-    ) {
-        return;
-    }
-
-    mainWindow.setWindowButtonPosition({ x, y });
-});
-
-ipcMain.on('main:set-window-opacity', (_event, value: number): void => {
-    setWindowOpacity(mainWindow, accessibilityOpaque() ? 100 : value);
-});
-
-ipcMain.on('main:is-always-on-top', (event): void => {
-    event.reply('main:is-always-on-top', { is_always_on_top: mainWindow.isAlwaysOnTop() });
-});
-
-ipcMain.on('main:relaunch-for-blur', (): void => {
-    const choice = dialog.showMessageBoxSync(mainWindow, {
-        type: 'question',
-        buttons: ['Restart now', 'Later'],
-        defaultId: 0,
-        cancelId: 1,
-        title: 'LaraDumps',
-        message: 'Window transparency change',
-        detail: 'LaraDumps needs to restart to apply the window transparency. Current dumps will be cleared.'
-    });
-
-    if (choice === 0) {
-        app.relaunch(relaunchOptions());
-        app.exit(0);
-    }
-});
-
-ipcMain.on('main:app-version', (event): void => {
-    event.reply('main:app-version.reply', { version: app.getVersion() });
-});
-
-ipcMain.on('main:show', (): void => {
-    mainWindow.show();
-});
-
-ipcMain.on('main:dialog', async (event, arg): void => {
-    const choice = dialog.showMessageBoxSync(mainWindow, {
-        type: 'question',
-        buttons: arg.buttons,
-        title: arg.title,
-        message: arg.message
-    });
-
-    await mainWindow.webContents.send('main:dialog-choice', choice);
-});
-
-ipcMain.on('main:check-upload', async (): Promise<void> => {
-    if (!isMac && (process.platform !== 'linux' || process.env.APPIMAGE)) {
-        try {
-            await autoUpdater.downloadUpdate();
-            return;
-        } catch (err) {
-            console.error('[AutoUpdater] Download failed:', err instanceof Error ? err.message : String(err));
-        }
-    }
-    await shell.openExternal('https://github.com/laradumps/app/releases/latest');
-});
-
-ipcMain.on('native-theme', () => {
-    mainWindow.webContents.send(nativeTheme.shouldUseDarkColors ? 'app:theme-dark' : 'app:theme-light');
-});
-
 let systemDark = nativeTheme.shouldUseDarkColors;
 nativeTheme.on('updated', () => {
     // Reduce Transparency / Increase Contrast toggled while running.
@@ -819,29 +562,3 @@ if (isMac) {
         if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('app:accent-color', accentColor());
     });
 }
-
-ipcMain.on('platform', (event, args) => {
-    event.reply('platform.reply', process.platform);
-});
-
-ipcMain.on('choose-file', async (event) => {
-    const result = await dialog.showOpenDialog({
-        properties: ['openFile']
-    });
-
-    if (!result.canceled && result.filePaths.length > 0) {
-        event.sender.send('choose-file-response', result.filePaths[0]);
-    }
-});
-
-ipcMain.on('main:project-setup', async (event, args) => {
-    await selectProjectDirectory(mainWindow, event, args);
-});
-
-ipcMain.handle('main:lens-plugins-list', async (_event, projectPath: string) => {
-    return listLensPlugins(projectPath);
-});
-
-ipcMain.handle('main:lens-plugins-install', async (_event, payload: { projectPath: string; plugins: string[] }) => {
-    return applyLensPlugins(payload?.projectPath ?? '', Array.isArray(payload?.plugins) ? payload.plugins : []);
-});
