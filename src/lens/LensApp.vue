@@ -33,7 +33,7 @@ import QueriesTab from './tabs/QueriesTab.vue';
 import AuthFlagsTab, { type GateRow } from './tabs/AuthFlagsTab.vue';
 import CacheTab, { type CacheRow } from './tabs/CacheTab.vue';
 import ArtisanTab, { type ArtisanRow } from './tabs/ArtisanTab.vue';
-import ContextMenu, { type MenuItem } from './ContextMenu.vue';
+import ContextMenu from './ContextMenu.vue';
 import BaselineControl from './BaselineControl.vue';
 import UpdateNotice from './UpdateNotice.vue';
 import CompareTab from './tabs/CompareTab.vue';
@@ -67,6 +67,7 @@ import { useLensPolling } from './composables/useLensPolling';
 import { useLensResize } from './composables/useLensResize';
 import { useLensBaselines } from './composables/useLensBaselines';
 import { useLensRecords } from './composables/useLensRecords';
+import { useLensMenus } from './composables/useLensMenus';
 import { queryStatsOf } from './query-stats';
 import { LENS_SVG } from './icon';
 import EmptyState from '@ui/components/EmptyState.vue';
@@ -1048,168 +1049,66 @@ const announce = async (label: Promise<string>) => {
     noticeTimer = setTimeout(() => (notice.value = ''), 2000);
 };
 
-const menu = ref<{ x: number; y: number; items: MenuItem[] } | null>(null);
-const requestItems = (r: RequestRecord): MenuItem[] => {
-    const index = requests.value.findIndex((x) => x.id === r.id);
-    return [
-        { label: 'Copy as Markdown', run: () => copy(requestMarkdown(r)) },
-        { label: 'Copy for AI', run: () => announce(copyForAi(r.id)) },
-        { label: 'Copy URL', run: () => copy(requestUrl(r)) },
-        { label: 'Copy lens:queries command', run: () => copy(`php artisan lens:queries ${r.id}`) },
-        ...(methodOf(r) === 'GET' && r.path.startsWith('/')
-            ? [{ label: 'Open URL in a new tab', run: () => window.open(requestUrl(r), '_blank', 'noopener') }]
-            : []),
-        'separator',
-        seen.value.has(r.id)
-            ? { label: 'Mark as unread', run: () => markRead([r.id], false) }
-            : { label: 'Mark as read', run: () => markRead([r.id]) },
-        'separator',
-        { label: 'Clear this request', run: () => clearRequests([r.id]) },
-        ...(index > 0
-            ? [
-                  {
-                      label: 'Clear older requests',
-                      run: () => clearRequests(requests.value.slice(0, index).map((x) => x.id))
-                  }
-              ]
-            : []),
-        { label: 'Clear all', run: clearAll, danger: true }
-    ];
-};
-const openRequestMenu = (id: string, x: number, y: number) => {
-    const r = requests.value.find((x) => x.id === id);
-    if (r) menu.value = { x, y, items: requestItems(r) };
-};
-const hiddenTabsWithData = computed(() =>
-    hiddenTabsWithCounts(
-        settings.value.hiddenTabs,
-        {
-            dumps: dumpsCount.value,
-            queries: queryStats.value.count,
-            logs: shownLogs.value.length,
-            jobs: shownJobs.value.length,
-            mail: tabCount('mail') ?? 0,
-            http: shownHttpCallsCount.value,
-            livewire: livewireOn.value ? livewireCount.value : 0,
-            inertia: inertiaOn.value ? shownInertia.value.length : 0,
-            brain: Object.keys(shownBrains.value).length,
-            cache: shownCache.value.length,
-            artisan: shownArtisan.value.length,
-            auth: shownGates.value.length
-        },
-        peekedTab.value
-    )
-);
-const hiddenTabsTooltip = computed(() => hiddenTabsWithData.value.map((t) => `${t.label} (${t.count})`).join(', '));
-const openHiddenTab = (id: HideableTab) => {
-    peekedTab.value = id;
-    if (id === 'cache') {
-        activeTab.value = 'queries';
-        queriesSubTab.value = 'cache';
-        return;
-    }
-    if (id === 'auth' || id === 'artisan' || id === 'brain') {
-        activeTab.value = 'inspect';
-        inspectSubTab.value = id;
-        return;
-    }
-    activeTab.value = id;
-};
-const openHiddenTabsMenu = (e: MouseEvent) => {
-    const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
-    menu.value = {
-        x: rect.left,
-        y: rect.bottom + 4,
-        items: [
-            ...hiddenTabsWithData.value.map((t) => ({
-                label: `${t.label} (${t.count})`,
-                run: () => openHiddenTab(t.id)
-            })),
-            'separator',
-            { label: 'Visible tabs settings…', run: () => selectTab('settings') }
-        ]
-    };
-};
-
-const openTabMenu = (e: MouseEvent, tab: string) => {
-    const items: MenuItem[] = [];
-    if (tab !== 'home' && tab !== 'settings') {
-        items.push({
-            label: settings.value.pinnedTab === tab ? 'Unpin default tab' : 'Open this tab by default on load',
-            run: () => togglePinnedTab(tab)
-        });
-    }
-    if (isRecordingTab(tab)) {
-        items.push({
-            label: `${mutedTabs.value.has(tab) ? 'Resume' : 'Pause'} ${TAB_LABELS[tab]}`,
-            run: () => toggleMute(tab)
-        });
-    }
-    items.push({ label: 'Visible tabs settings…', run: () => selectTab('settings') });
-    menu.value = { x: e.clientX, y: e.clientY, items };
-};
-
-const openMoreMenu = (e: MouseEvent) => {
-    const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
-    const items: MenuItem[] = [];
-    if (selectedRecord.value) {
-        const record = selectedRecord.value;
-        items.push(
-            { label: 'Copy summary as Markdown', run: () => copy(requestMarkdown(record)) },
-            { label: 'Copy for AI', run: () => announce(copyForAi(record.id)) },
-            { label: 'Copy artisan lens:queries', run: () => copy(`php artisan lens:queries ${record.id}`) },
-            'separator'
-        );
-    }
-    if (isRecordingTab(activeTab.value)) {
-        const tab = activeTab.value;
-        items.push({
-            label: `${mutedTabs.value.has(tab) ? 'Resume' : 'Pause'} ${TAB_LABELS[tab]}`,
-            run: () => toggleMute(tab)
-        });
-    }
-    items.push(
-        { label: lensPaused.value ? 'Resume Lens in this browser' : 'Pause Lens in this browser', run: togglePause },
-        { label: theme.value === 'dark' ? 'Switch to light theme' : 'Switch to dark theme', run: toggleTheme }
-    );
-    if (!inTab && !pageModal.value) {
-        items.push({ label: pinned.value ? 'Float over page' : 'Dock below page', run: togglePin });
-    }
-    if (wide.value && !lowDrawer.value) {
-        items.push({
-            label: panelOpen.value ? 'Hide requests list' : 'Show requests list',
-            run: () => (panelOpen.value = !panelOpen.value)
-        });
-    }
-    if (!inTab) items.push({ label: 'Open in a new tab', run: () => emit('expand') });
-    if (requests.value.length > 0) {
-        items.push('separator', { label: 'Clear all requests', run: clearAll, danger: true });
-    }
-    menu.value = { x: rect.right - 220, y: rect.bottom + 4, items };
-};
-const openBodyMenu = (e: MouseEvent) => {
-    const target = e.target as HTMLElement;
-    if (
-        target.closest('a, input, textarea, select, [contenteditable="true"]') ||
-        String(window.getSelection() ?? '').trim()
-    )
-        return;
-    e.preventDefault();
-    const tab = activeTab.value;
-    const items: MenuItem[] = [];
-    if (isRecordingTab(tab))
-        items.push({
-            label: `${mutedTabs.value.has(tab) ? 'Resume' : 'Pause'} ${TAB_LABELS[tab]}`,
-            run: () => toggleMute(tab)
-        });
-    items.push({
-        label: lensPaused.value ? 'Resume Lens in this browser' : 'Pause Lens in this browser',
-        run: togglePause
-    });
-    if (selectedRecord.value) items.push('separator', ...requestItems(selectedRecord.value));
-    else items.push('separator', { label: 'Clear all', run: clearAll, danger: true });
-    menu.value = { x: e.clientX, y: e.clientY, items };
-};
+const {
+    menu,
+    openRequestMenu,
+    hiddenTabsWithData,
+    hiddenTabsTooltip,
+    openHiddenTabsMenu,
+    openTabMenu,
+    openMoreMenu,
+    openBodyMenu
+} = useLensMenus({
+    requests,
+    seen,
+    settings,
+    peekedTab,
+    activeTab,
+    queriesSubTab,
+    inspectSubTab,
+    mutedTabs,
+    tabLabels: TAB_LABELS,
+    selectedRecord,
+    lensPaused,
+    theme,
+    inTab,
+    pageModal,
+    pinned,
+    wide,
+    lowDrawer,
+    panelOpen,
+    isGetMethod: (r) => methodOf(r) === 'GET',
+    isRecordingTab,
+    requestMarkdown,
+    requestUrl,
+    copy,
+    copyForAi,
+    announce,
+    markRead,
+    clearRequests,
+    clearAll,
+    getHiddenTabCounts: () => ({
+        dumps: dumpsCount.value,
+        queries: queryStats.value.count,
+        logs: shownLogs.value.length,
+        jobs: shownJobs.value.length,
+        mail: tabCount('mail') ?? 0,
+        http: shownHttpCallsCount.value,
+        livewire: livewireOn.value ? livewireCount.value : 0,
+        inertia: inertiaOn.value ? shownInertia.value.length : 0,
+        brain: Object.keys(shownBrains.value).length,
+        cache: shownCache.value.length,
+        artisan: shownArtisan.value.length,
+        auth: shownGates.value.length
+    }),
+    selectTab,
+    togglePinnedTab,
+    toggleMute,
+    togglePause,
+    toggleTheme,
+    togglePin,
+    onExpand: () => emit('expand')
+});
 
 const latestWithTab = computed(() => {
     const selected = selectedRequestId.value;
