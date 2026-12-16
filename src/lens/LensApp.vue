@@ -64,6 +64,7 @@ import {
     observerSavedNotice
 } from './settings';
 import { useLensTheme } from './composables/useLensTheme';
+import { useLensPolling } from './composables/useLensPolling';
 import { queryStatsOf } from './query-stats';
 import { LENS_SVG } from './icon';
 import EmptyState from '@ui/components/EmptyState.vue';
@@ -150,35 +151,11 @@ const {
     drop: dropRecordData
 } = useRecordData();
 
-const POLL_MS = 5000;
-const JOB_POLL_MS = 2000;
-const POLL_MAX_MS = 30000;
-let unmounted = false;
-let pollTimer: ReturnType<typeof setTimeout> | null = null;
-let pollDelay = POLL_MS;
-const pollBase = () => (waitingJobRequests().length ? JOB_POLL_MS : POLL_MS);
-const poll = async () => {
-    pollTimer = null;
-    if (!away() && (inTab || window.__laradumpsLens?.isOpen)) {
-        await fetchRecords(cursor.value);
-        pollDelay = pollBase();
-    } else {
-        pollDelay = Math.min(pollDelay * 2, POLL_MAX_MS);
-    }
-    if (!unmounted) pollTimer = setTimeout(poll, pollDelay);
-};
-const pollSoon = () => {
-    if (unmounted) return;
-    pollDelay = pollBase();
-    if (pollTimer) clearTimeout(pollTimer);
-    pollTimer = setTimeout(poll, pollDelay);
-};
-watch(
-    () => waitingJobRequests().length,
-    (count, before) => {
-        if (count > (before ?? 0)) pollSoon();
-    }
-);
+const { pollSoon, stopPolling } = useLensPolling({
+    waitingCount: () => waitingJobRequests().length,
+    isActive: () => !away() && (inTab || Boolean(window.__laradumpsLens?.isOpen)),
+    onTick: () => fetchRecords(cursor.value)
+});
 
 const api = createLensApi(props.boot);
 const { explainUrl } = api;
@@ -1696,8 +1673,7 @@ defineExpose({
 });
 
 onUnmounted(() => {
-    unmounted = true;
-    if (pollTimer) clearTimeout(pollTimer);
+    stopPolling();
     if (ajaxTimer) clearTimeout(ajaxTimer);
     if (followTimer) clearTimeout(followTimer);
     keepPush.disconnect();
