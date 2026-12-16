@@ -1,10 +1,6 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue';
 import hljs from 'highlight.js/lib/core';
-import tippy, { delegate } from 'tippy.js';
-import 'tippy.js/dist/tippy.css';
-import 'tippy.js/themes/light-border.css';
-import 'tippy.js/themes/light.css';
 import XDebugPropertyNode from '@/components/xdebug/XDebugPropertyNode.vue';
 import SvgXDebug from '@/components/svg/SvgXDebug.vue';
 import DumpLink from '@ui/dumps/DumpLink.vue';
@@ -46,6 +42,7 @@ const running = ref(false);
 const breakpoints = ref([]);
 const inspectorTab = ref('variables');
 const evalHistory = ref([]);
+const valueTip = ref(null);
 
 const paused = computed(() => currentFileName.value !== '');
 
@@ -126,6 +123,7 @@ const startSession = (fileuri) => {
 
 const resume = async (name) => {
     running.value = true;
+    valueTip.value = null;
     const response = await command(name);
     running.value = false;
 
@@ -170,6 +168,7 @@ const showFile = async (filename, line) => {
 
 const handleStop = () => {
     active = false;
+    valueTip.value = null;
     running.value = false;
     variables.value = [];
     lines.value = [];
@@ -314,7 +313,18 @@ const syncBreakpoints = () => {
 
 watch(breakpoints, syncBreakpoints, { deep: true });
 
-let tooltips = [];
+const showValueTip = (event) => {
+    const target = event.target.closest('[data-tip]');
+    if (!target) return (valueTip.value = null);
+
+    const bounds = root.value.getBoundingClientRect();
+    const { left, top } = target.getBoundingClientRect();
+    valueTip.value = {
+        text: target.dataset.tip,
+        left: `${Math.min(left - bounds.left, bounds.width - 328)}px`,
+        top: `${top - bounds.top}px`
+    };
+};
 
 onMounted(async () => {
     window.ipcRenderer.on('xdebug-response', handleResponse);
@@ -322,23 +332,6 @@ onMounted(async () => {
     window.ipcRenderer.on('send-command-error', handleCommandError);
     window.ipcRenderer.on('xdebug-breakpoints', setIdeBreakpoints);
     window.addEventListener('keydown', handleKeyboardEvent);
-
-    tooltips = [
-        ...tippy('.xdebug-controls [data-tippy-content]', {
-            theme: 'ld',
-            placement: 'bottom',
-            delay: [150, 0],
-            appendTo: () => document.body
-        }),
-        delegate(root.value, {
-            target: '.hljs [data-tippy-content]',
-            allowHTML: false,
-            theme: 'ld',
-            placement: 'top',
-            offset: [0, 6],
-            appendTo: () => document.body
-        })
-    ];
 
     setIdeBreakpoints(null, await window.ipcRenderer.invoke('xdebug:get-breakpoints'));
 });
@@ -349,7 +342,6 @@ onBeforeUnmount(() => {
     window.ipcRenderer.removeListener('send-command-error', handleCommandError);
     window.ipcRenderer.removeListener('xdebug-breakpoints', setIdeBreakpoints);
     window.removeEventListener('keydown', handleKeyboardEvent);
-    tooltips.forEach((tooltip) => tooltip.destroy());
 });
 </script>
 <template>
@@ -357,20 +349,28 @@ onBeforeUnmount(() => {
         ref="root"
         class="absolute inset-0 flex flex-col bg-base-100"
     >
+        <div
+            v-if="valueTip"
+            class="xdebug-value-tip tooltip tooltip-open tooltip-top tooltip-start pointer-events-none"
+            :style="{ left: valueTip.left, top: valueTip.top }"
+        >
+            <div class="tooltip-content"><span class="line-clamp-4">{{ valueTip.text }}</span></div>
+        </div>
+
         <div class="flex min-h-0 flex-1 flex-col">
             <!-- Xdebug Toolbar (40px, aligned with Queries & Logs) -->
             <div
                 class="xdebug-controls @container flex h-10 shrink-0 items-center gap-2.5 border-b border-base-content/10 px-3.5 text-xs"
             >
                 <div
-                    class="inline-flex h-7 items-stretch rounded-md border border-base-content/15 bg-base-content/[0.03] overflow-hidden"
+                    class="inline-flex h-7 items-stretch rounded-md border border-base-content/15 bg-base-content/[0.03]"
                 >
                     <button
                         type="button"
-                        class="xdebug-btn"
+                        class="xdebug-btn rounded-l-md tooltip tooltip-bottom tooltip-start"
                         @click="resume('run')"
                         :disabled="!paused || running"
-                        data-tippy-content="Continue (F5)"
+                        data-tip="Continue (F5)"
                     >
                         <IconContinue class="size-3.5 text-success" />
                         <span class="xdebug-btn-label @max-3xl:hidden">Continue</span>
@@ -379,10 +379,10 @@ onBeforeUnmount(() => {
 
                     <button
                         type="button"
-                        class="xdebug-btn border-l border-base-content/12"
+                        class="xdebug-btn border-l border-base-content/12 tooltip tooltip-bottom"
                         @click="resume('step_over')"
                         :disabled="!paused || running"
-                        data-tippy-content="Step Over (F8)"
+                        data-tip="Step Over (F8)"
                     >
                         <IconStepOver class="size-3.5 text-info" />
                         <span class="xdebug-btn-label @max-3xl:hidden">Step over</span>
@@ -391,10 +391,10 @@ onBeforeUnmount(() => {
 
                     <button
                         type="button"
-                        class="xdebug-btn border-l border-base-content/12"
+                        class="xdebug-btn border-l border-base-content/12 tooltip tooltip-bottom"
                         @click="resume('step_into')"
                         :disabled="!paused || running"
-                        data-tippy-content="Step Into (F7)"
+                        data-tip="Step Into (F7)"
                     >
                         <IconStepInto class="size-3.5 text-warning" />
                         <span class="xdebug-btn-label @max-3xl:hidden">Step into</span>
@@ -403,10 +403,10 @@ onBeforeUnmount(() => {
 
                     <button
                         type="button"
-                        class="xdebug-btn border-l border-base-content/12"
+                        class="xdebug-btn border-l border-base-content/12 rounded-r-md tooltip tooltip-bottom"
                         @click="stop"
                         :disabled="!paused || running"
-                        data-tippy-content="Stop (F2)"
+                        data-tip="Stop (F2)"
                     >
                         <IconStop class="size-3.5 text-error" />
                         <span class="xdebug-btn-label @max-3xl:hidden">Stop</span>
@@ -573,7 +573,12 @@ onBeforeUnmount(() => {
                                 >
                             </div>
 
-                            <div class="pane-code-container min-h-0 flex-1 overflow-auto py-1.5">
+                            <div
+                                class="pane-code-container min-h-0 flex-1 overflow-auto py-1.5"
+                                @mouseover="showValueTip"
+                                @mouseleave="valueTip = null"
+                                @scroll="valueTip = null"
+                            >
                                 <div
                                     v-for="(html, index) in highlightedLines"
                                     :key="`${index}-${currentFileName}`"
@@ -865,23 +870,28 @@ onBeforeUnmount(() => {
 }
 
 /* Theme-aware opaque tooltip */
-.tippy-box[data-theme~='ld'] {
-    background-color: var(--color-base-300);
-    color: var(--color-base-content);
+.xdebug-btn.tooltip,
+.xdebug-value-tip {
+    --tt-bg: var(--color-base-300);
+}
+
+.xdebug-btn.tooltip[data-tip]::before,
+.xdebug-value-tip > .tooltip-content {
+    @apply rounded-md text-ld-xs text-base-content;
     border: 1px solid color-mix(in oklab, var(--color-base-content) 14%, transparent);
-    border-radius: 6px;
-    font-size: 11px;
-    line-height: 1.4;
-    padding: 1px 3px;
     box-shadow: 0 8px 24px rgb(0 0 0 / 0.35);
-    word-break: break-all;
 }
 
-.tippy-box[data-theme~='ld'] > .tippy-arrow {
-    color: var(--color-base-300);
+.xdebug-btn.tooltip:disabled::before,
+.xdebug-btn.tooltip:disabled::after {
+    display: none;
 }
 
-.tippy-box[data-theme~='ld'] > .tippy-svg-arrow {
-    fill: var(--color-base-300);
+.xdebug-value-tip {
+    @apply absolute z-50;
+}
+
+.xdebug-value-tip > .tooltip-content {
+    @apply text-left break-all;
 }
 </style>

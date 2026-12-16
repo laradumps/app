@@ -75,7 +75,7 @@ export const markVariables = (html: string, variables: XDebugProperty[]): string
         const variable = known.get(name)!;
         const value = formatValue(variable);
         const classes = variable.type === 'uninitialized' ? 'opacity-60 line-through' : 'cursor-pointer font-normal';
-        const tooltip = value !== null ? ` data-tippy-content="${escapeMarkup(`${variable.type}: ${value}`)}"` : '';
+        const tooltip = value !== null ? ` data-tip="${escapeMarkup(`${variable.type}: ${value}`)}"` : '';
         const safe = escapeMarkup(name);
 
         return `<span class="highlight ${classes}" data-variable="${safe}"${tooltip}>${safe}</span>`;
