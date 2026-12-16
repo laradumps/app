@@ -17,7 +17,7 @@ const {
     targetVersion,
     releaseNotesHtml,
     hasReleaseNotes,
-    usesMacDmg,
+    isMac,
     showFloatingToast,
     initUpdater,
     downloadUpdate,
@@ -126,7 +126,7 @@ const onNotesClick = (event: MouseEvent) => {
                     </p>
 
                     <p
-                        v-if="status === 'ready' && usesMacDmg"
+                        v-if="status === 'ready' && isMac"
                         class="mt-1 text-[11px] leading-snug text-base-content/55"
                     >
                         {{ $t('settings.updates.mac_dmg_ready_hint') }}

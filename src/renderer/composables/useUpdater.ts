@@ -5,12 +5,7 @@ import { useSettingsStore } from '@ui/stores/settings';
 import { useToastStore } from '@ui/stores/toast';
 import { useSettingsSave } from '@/composables/useSettingsSave';
 import { appPlatform } from '../../shared/platform';
-import {
-    COMPOSER_DOWNGRADE_COMMAND,
-    isBetaChannelActive,
-    isPrereleaseVersion,
-    shouldUseDmgForMacUpdate
-} from '../../shared/update-channel';
+import { COMPOSER_DOWNGRADE_COMMAND, isBetaChannelActive, isPrereleaseVersion } from '../../shared/update-channel';
 import {
     buildUpdateDiagnostics,
     formatUpdateBytes,
@@ -58,8 +53,6 @@ export function useUpdater() {
     const releaseNotesHtml = computed(() => formatReleaseNotesHtml(updateInfo.value?.releaseNotes));
 
     const hasReleaseNotes = computed(() => releaseNotesHtml.value.length > 0);
-
-    const usesMacDmg = computed(() => isMac && shouldUseDmgForMacUpdate(targetVersion.value));
 
     const hasPendingUpdate = computed(() => status.value === 'available' || status.value === 'ready');
 
@@ -314,7 +307,6 @@ export function useUpdater() {
         targetVersion,
         releaseNotesHtml,
         hasReleaseNotes,
-        usesMacDmg,
         hasPendingUpdate,
         isBusy,
         showFloatingToast,

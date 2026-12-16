@@ -4,12 +4,7 @@ import fs from 'fs';
 import path from 'path';
 import { downloadFile } from './download-file';
 import { getSettings } from './settings';
-import {
-    selectDmgFile,
-    shouldUseDmgForMacUpdate,
-    updateChannelConfig,
-    type UpdateChannelConfig
-} from '../shared/update-channel';
+import { selectDmgFile, updateChannelConfig, type UpdateChannelConfig } from '../shared/update-channel';
 
 const updateFile = (url: string): string =>
     path.join(app.getPath('temp'), 'laradumps-update', path.basename(url.split('?')[0]));
@@ -146,7 +141,7 @@ export const init = async (window: BrowserWindow) => {
         console.log('[AutoUpdater] User requested download');
         silentCheck = false;
 
-        if (process.platform === 'darwin' && shouldUseDmgForMacUpdate(globalUpdateInfo?.version)) {
+        if (process.platform === 'darwin') {
             await downloadUpdateMacOS();
         } else if (process.platform === 'linux' && !process.env.APPIMAGE) {
             await shell.openExternal('https://github.com/laradumps/app/releases/latest');
@@ -165,8 +160,8 @@ export const init = async (window: BrowserWindow) => {
     ipcMain.on('main:install-update', async (): Promise<void> => {
         console.log('[AutoUpdater] User requested install');
 
-        if (process.platform === 'darwin' && shouldUseDmgForMacUpdate(globalUpdateInfo?.version)) {
-            const files = globalUpdateInfo.files || [];
+        if (process.platform === 'darwin') {
+            const files = globalUpdateInfo?.files || [];
             const dmgFile = selectDmgFile(files, process.arch);
 
             if (dmgFile) {

@@ -34,7 +34,7 @@ const {
     targetVersion,
     releaseNotesHtml,
     hasReleaseNotes,
-    usesMacDmg,
+    isMac,
     isBusy,
     checkForUpdates,
     toggleBetaChannel,
@@ -101,10 +101,10 @@ const subtitle = computed(() => {
             : t('settings.updates.checking_hint', { channel: channelLabel.value });
     }
     if (status.value === 'downloading') {
-        return usesMacDmg.value ? t('settings.updates.downloading_dmg_hint') : t('settings.updates.downloading_hint');
+        return isMac ? t('settings.updates.downloading_dmg_hint') : t('settings.updates.downloading_hint');
     }
     if (status.value === 'ready') {
-        return usesMacDmg.value ? t('settings.updates.mac_dmg_ready_hint') : t('settings.updates.ready_hint');
+        return isMac ? t('settings.updates.mac_dmg_ready_hint') : t('settings.updates.ready_hint');
     }
     if (status.value === 'available') {
         return t('settings.updates.available_hint');
