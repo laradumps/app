@@ -34,7 +34,6 @@
         "@heroicons/vue": "^2.2.0",
         "@modelcontextprotocol/sdk": "^1.32.2",
         "@noble/post-quantum": "^0.7.1",
-        "@tailwindcss/vite": "^4.3.5",
         "auto-launch": "^5.0.6",
         "chokidar": "^6.0.0",
         "dayjs": "^1.11.23",
@@ -62,6 +61,7 @@
         "zod": "^4.6.7"
     },
     "devDependencies": {
+        "@tailwindcss/vite": "^4.3.5",
         "@types/express": "^5.0.6",
         "@types/humanize-duration": "^3.27.4",
         "@types/node": "^26.6.6",
