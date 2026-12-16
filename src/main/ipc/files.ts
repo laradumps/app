@@ -1,6 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain, Menu, shell } from 'electron';
-import fs from 'fs';
-import path from 'path';
+import { BrowserWindow, dialog, ipcMain, shell } from 'electron';
 import { attachmentPath, externalUrlAllowed } from '../external-url';
 
 export function openExternalSafe(url: unknown): void {
@@ -17,36 +15,6 @@ export interface FileHandlersDeps {
 }
 
 export function registerFileHandlers(deps: FileHandlersDeps): void {
-    ipcMain.on('main:get-ide-handler', (): void => {
-        const jsonFilePath = path.join(app.getAppPath(), './src/renderer/ide-handle-support.json');
-
-        fs.readFile(jsonFilePath, 'utf8', (err, data) => {
-            if (err) {
-                console.error('An error occurred while reading the JSON file:', err);
-                return;
-            }
-
-            const parsedData = JSON.parse(data);
-            deps.getMainWindow().webContents.send('app:ide-handler', parsedData);
-        });
-    });
-
-    ipcMain.on('mail-preview::show-context-menu', (event) => {
-        const template = [
-            {
-                label: 'Inspect',
-                click: () => {
-                    const win = BrowserWindow.fromWebContents(event.sender);
-                    if (win) {
-                        win.webContents.openDevTools();
-                    }
-                }
-            }
-        ];
-        const menu = Menu.buildFromTemplate(template);
-        menu.popup({ window: BrowserWindow.fromWebContents(event.sender) ?? undefined });
-    });
-
     ipcMain.on('main:openLink', (_event: Electron.IpcMainEvent, url: unknown): void => {
         openExternalSafe(url);
     });

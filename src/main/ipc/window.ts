@@ -21,7 +21,6 @@ export interface WindowHandlersDeps {
     getMainWindow: () => BrowserWindow;
     windowsMap: Map<string, BrowserWindow>;
     isDev: boolean;
-    resetBadge: () => void;
     setWindowOpacity: (win: BrowserWindow, pct: number) => void;
     accessibilityOpaque: () => boolean;
     relaunchOptions: (args?: string[]) => { execPath?: string; args?: string[] } | undefined;
@@ -105,13 +104,6 @@ export function registerWindowHandlers(deps: WindowHandlersDeps): void {
                 }
             } catch {}
         });
-    });
-
-    ipcMain.on('reload', () => {
-        const mainWindow = deps.getMainWindow();
-        mainWindow.webContents.send('xdebug-connector::disconnect');
-        deps.resetBadge();
-        mainWindow.reload();
     });
 
     ipcMain.on('main:toggle-always-on-top', (_event, arg) => {

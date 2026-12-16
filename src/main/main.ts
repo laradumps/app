@@ -388,7 +388,6 @@ registerWindowHandlers({
     getMainWindow: () => mainWindow,
     windowsMap,
     isDev,
-    resetBadge: () => setBadgeCount(0),
     setWindowOpacity,
     accessibilityOpaque,
     relaunchOptions
@@ -399,8 +398,7 @@ registerFileHandlers({
 });
 
 registerAppHandlers({
-    getMainWindow: () => mainWindow,
-    mainDir: __dirname
+    getMainWindow: () => mainWindow
 });
 
 registerProjectHandlers({
