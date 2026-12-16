@@ -360,68 +360,65 @@ onBeforeUnmount(() => {
         <div class="flex min-h-0 flex-1 flex-col">
             <!-- Xdebug Toolbar (40px, aligned with Queries & Logs) -->
             <div
-                class="xdebug-controls @container flex h-10 shrink-0 items-center gap-2.5 border-b border-base-content/10 px-3.5 text-xs"
+                class="xdebug-controls flex h-10 shrink-0 items-center gap-2.5 border-b border-base-content/10 px-3.5 text-xs"
             >
                 <div
-                    class="inline-flex h-7 items-stretch rounded-md border border-base-content/15 bg-base-content/[0.03]"
+                    v-if="paused"
+                    class="inline-flex h-7 items-stretch gap-0.5"
                 >
                     <button
                         type="button"
-                        class="xdebug-btn rounded-l-md tooltip tooltip-bottom tooltip-start"
+                        class="xdebug-btn tooltip tooltip-bottom tooltip-start"
                         @click="resume('run')"
-                        :disabled="!paused || running"
+                        :disabled="running"
                         data-tip="Continue (F5)"
+                        aria-label="Continue (F5)"
                     >
                         <IconContinue class="size-3.5 text-success" />
-                        <span class="xdebug-btn-label @max-3xl:hidden">Continue</span>
-                        <kbd class="xdebug-kbd @max-3xl:hidden">F5</kbd>
                     </button>
 
                     <button
                         type="button"
-                        class="xdebug-btn border-l border-base-content/12 tooltip tooltip-bottom"
+                        class="xdebug-btn tooltip tooltip-bottom"
                         @click="resume('step_over')"
-                        :disabled="!paused || running"
+                        :disabled="running"
                         data-tip="Step Over (F8)"
+                        aria-label="Step Over (F8)"
                     >
                         <IconStepOver class="size-3.5 text-info" />
-                        <span class="xdebug-btn-label @max-3xl:hidden">Step over</span>
-                        <kbd class="xdebug-kbd @max-3xl:hidden">F8</kbd>
                     </button>
 
                     <button
                         type="button"
-                        class="xdebug-btn border-l border-base-content/12 tooltip tooltip-bottom"
+                        class="xdebug-btn tooltip tooltip-bottom"
                         @click="resume('step_into')"
-                        :disabled="!paused || running"
+                        :disabled="running"
                         data-tip="Step Into (F7)"
+                        aria-label="Step Into (F7)"
                     >
                         <IconStepInto class="size-3.5 text-warning" />
-                        <span class="xdebug-btn-label @max-3xl:hidden">Step into</span>
-                        <kbd class="xdebug-kbd @max-3xl:hidden">F7</kbd>
                     </button>
 
                     <button
                         type="button"
-                        class="xdebug-btn border-l border-base-content/12 rounded-r-md tooltip tooltip-bottom"
+                        class="xdebug-btn tooltip tooltip-bottom"
                         @click="stop"
-                        :disabled="!paused || running"
+                        :disabled="running"
                         data-tip="Stop (F2)"
+                        aria-label="Stop (F2)"
                     >
                         <IconStop class="size-3.5 text-error" />
-                        <span class="xdebug-btn-label @max-3xl:hidden">Stop</span>
-                        <kbd class="xdebug-kbd @max-3xl:hidden">F2</kbd>
                     </button>
                 </div>
 
                 <div
-                    class="inline-flex h-6 min-w-0 items-center gap-1.5 rounded-full border px-2.5 font-mono text-ld-xs"
+                    class="inline-flex h-6 min-w-0 items-center gap-1.5 rounded-full px-2.5 font-mono text-ld-xs"
                     :class="
                         running
-                            ? 'border-info/30 bg-info/12 text-info'
+                            ? 'bg-info/12 text-info'
                             : paused
-                              ? 'border-warning/30 bg-warning/12 text-warning'
-                              : 'border-success/25 bg-success/10 text-success'
+                              ? 'bg-warning/12 text-warning'
+                              : 'bg-success/10 text-success'
                     "
                     :title="`${xDebugStore.current.client_host}:${xDebugStore.current.client_port}`"
                 >
@@ -437,14 +434,14 @@ onBeforeUnmount(() => {
                 <div class="ml-auto flex shrink-0 items-center gap-1.5">
                     <button
                         type="button"
-                        class="inline-flex h-7 shrink-0 items-center whitespace-nowrap rounded-md border border-base-content/15 bg-base-content/[0.03] px-2.5 text-ld-xs font-medium text-base-content/70 hover:bg-base-content/[0.07] hover:text-base-content cursor-pointer transition-colors"
+                        class="inline-flex h-7 shrink-0 items-center whitespace-nowrap rounded-md px-2.5 text-ld-xs font-medium text-base-content/70 hover:bg-base-content/[0.07] hover:text-base-content cursor-pointer transition-colors"
                         @click="openSetupWizard"
                     >
                         Setup Wizard
                     </button>
                     <button
                         type="button"
-                        class="inline-flex h-7 shrink-0 items-center whitespace-nowrap rounded-md border border-base-content/15 bg-base-content/[0.03] px-2.5 text-ld-xs font-medium text-base-content/70 hover:border-error/35 hover:bg-error/10 hover:text-error cursor-pointer transition-colors"
+                        class="inline-flex h-7 shrink-0 items-center whitespace-nowrap rounded-md px-2.5 text-ld-xs font-medium text-base-content/70 hover:bg-error/10 hover:text-error cursor-pointer transition-colors"
                         @click="disconnect"
                     >
                         Disconnect
@@ -854,11 +851,7 @@ onBeforeUnmount(() => {
 }
 
 .xdebug-btn {
-    @apply inline-flex items-center justify-center gap-1.5 whitespace-nowrap px-2.5 text-ld-xs font-medium text-base-content/80 transition-colors cursor-pointer;
-}
-
-.xdebug-kbd {
-    @apply font-mono text-ld-2xs text-base-content/40;
+    @apply inline-flex items-center justify-center w-7 rounded-md transition-colors cursor-pointer;
 }
 
 .xdebug-btn:hover:not(:disabled) {
