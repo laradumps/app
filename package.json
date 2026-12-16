@@ -45,7 +45,6 @@
         "express": "^5.3.0",
         "highlight.js": "^11.12.0",
         "hotkeys-js": "^4.1.2",
-        "humanize-duration": "^3.35.1",
         "js-confetti": "^0.13.1",
         "js-yaml": "^5.5.0",
         "pinia": "^4.1.0",
@@ -62,7 +61,6 @@
     "devDependencies": {
         "@tailwindcss/vite": "^4.3.5",
         "@types/express": "^5.0.6",
-        "@types/humanize-duration": "^3.27.4",
         "@types/node": "^26.6.6",
         "@types/ssh2": "^1.15.6",
         "@types/xml2js": "^0.4.14",

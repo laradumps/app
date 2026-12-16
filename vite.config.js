@@ -39,7 +39,7 @@ export default defineConfig({
                         if (id.includes('highlight.js')) {
                             return 'vendor-highlight';
                         }
-                        if (id.includes('dayjs') || id.includes('humanize-duration') || id.includes('sql-formatter')) {
+                        if (id.includes('dayjs') || id.includes('sql-formatter')) {
                             return 'vendor-utils';
                         }
                     }

@@ -8,8 +8,8 @@ import { previewText } from '@ui/utils/dumpTree';
 import { matchesDumpSearch } from '@ui/utils/searchMatchers';
 import { oldestOverCap } from '@ui/utils/screenCap';
 import { mergeRepeat } from '@ui/utils/repeats';
+import { formatDuration } from '@ui/utils/duration';
 import dayjs from 'dayjs';
-import humanizeDuration from 'humanize-duration';
 
 let payloadCount = 0;
 
@@ -234,7 +234,7 @@ export const usePayloadStore = defineStore('payload', {
 
             const _end = dayjs.unix(Number(content.time_track.end_time));
             const _start = dayjs.unix(Number(exist.time_track?.time));
-            const elapsed = humanizeDuration(Math.abs(_end.diff(_start)));
+            const elapsed = formatDuration(_end.diff(_start));
 
             const apply = (item: Payload): Payload =>
                 markRaw({
