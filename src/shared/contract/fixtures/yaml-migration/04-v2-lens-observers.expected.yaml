@@ -1,0 +1,14 @@
+version: 4
+app:
+  host: 127.0.0.1
+  observers:
+    dump: true
+    brain: true
+lens:
+  enabled: true
+  observers:
+    cache: true
+    gate: true
+    commands: true
+    scheduled_commands: false
+    livewire: true

@@ -1,0 +1,9 @@
+version: 3
+app:
+  observers:
+    dump: false
+    brain: false
+lens:
+  observers:
+    cache: false
+    livewire: false

@@ -1,0 +1,15 @@
+version: 2
+app:
+  host: 127.0.0.1
+observers:
+  dump: true
+  gate:
+    enabled: true
+  cache: false
+  commands: true
+  scheduled_commands: false
+  livewire: false
+lens:
+  enabled: true
+  observers:
+    cache: true

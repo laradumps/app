@@ -1,0 +1,39 @@
+app:
+  dispatcher: curl
+  primary_host: 127.0.0.1
+  secondary_host: host.docker.internal
+  port: 9191
+  workdir: /var/www/html/
+  project_path: /Users/ana/shop/
+  wsl_config: wsl+Ubuntu/
+  separator: '/'
+config:
+  sleep: 0
+  macos_auto_launch: true
+  grouped_dumps: false
+  color_in_screen: true
+observers:
+  auto_invoke_app: true
+  enabled_in_testing: false
+  dump: true
+  queries: true
+  logs: false
+  mail: true
+logs:
+  info: true
+  vendor: false
+queries:
+  explain: true
+slow_queries:
+  threshold_in_ms: 300
+profiler:
+  auto_middleware: false
+  capture:
+    app: true
+code_snippet:
+  above: 7
+  below: 3
+lens:
+  enabled: false
+xdebug:
+  client_port: 9003

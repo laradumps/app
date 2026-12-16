@@ -10,6 +10,7 @@ import {
     lensEnabled,
     mergeSection,
     migrateYaml,
+    needsMigration,
     valueAt,
     withAppObservers
 } from './laradumps-yaml.ts';
@@ -63,7 +64,7 @@ test('yaml v1 to v4: same result as laradumps-core ConfigMigration', () => {
             raise_app: true,
             code_snippet: { above: 7, below: 3 }
         },
-        lens: { enabled: false, observers: { livewire: true } },
+        lens: { enabled: false, slow_query_ms: 300, observers: { livewire: true } },
         xdebug: { client_port: 9003 }
     });
     assert.equal(migrateYaml(v4), v4, 'v4 is left alone');
@@ -212,3 +213,26 @@ test(
             assert.equal(isOn(APP_OBSERVER_DEFAULTS[key]), isOn(value), key);
     }
 );
+
+const YAML_FIXTURES_DIR = new URL('./contract/fixtures/yaml-migration/', import.meta.url);
+
+test('yaml migration matches shared contract fixture pairs with laradumps-core', () => {
+    const inputs = fs
+        .readdirSync(YAML_FIXTURES_DIR)
+        .filter((name) => name.endsWith('.input.yaml'))
+        .sort();
+
+    assert.ok(inputs.length > 0);
+
+    for (const file of inputs) {
+        const name = file.replace(/\.input\.yaml$/, '');
+        const input = yaml.load(fs.readFileSync(new URL(file, YAML_FIXTURES_DIR), 'utf8')) as Record<string, any>;
+        const expected = yaml.load(
+            fs.readFileSync(new URL(`${name}.expected.yaml`, YAML_FIXTURES_DIR), 'utf8')
+        ) as Record<string, any>;
+
+        assert.deepEqual(migrateYaml(input), expected, `${name}: migrated result matches fixture`);
+        assert.equal(needsMigration(expected), false, `${name}: expected fixture needs no further migration`);
+        assert.equal(migrateYaml(expected), expected, `${name}: expected fixture is idempotent`);
+    }
+});

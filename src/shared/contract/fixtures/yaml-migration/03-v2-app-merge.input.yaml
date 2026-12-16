@@ -1,0 +1,16 @@
+version: 2
+app:
+  host: 127.0.0.1
+  observers:
+    dump: false
+observers:
+  in_testing: true
+  dump: true
+  slow_queries:
+    threshold_in_ms: 999
+  logs:
+    enabled: true
+    info: false
+lens:
+  enabled: true
+  slow_query_ms: 250

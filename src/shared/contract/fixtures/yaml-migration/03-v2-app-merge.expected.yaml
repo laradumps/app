@@ -1,0 +1,15 @@
+version: 4
+app:
+  host: 127.0.0.1
+  observers:
+    dump: false
+    logs:
+      enabled: true
+      info: false
+    brain: true
+  in_testing: true
+lens:
+  enabled: true
+  slow_query_ms: 250
+  observers:
+    livewire: true

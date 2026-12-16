@@ -1,0 +1,41 @@
+version: 4
+app:
+  dispatcher: curl
+  port: 9191
+  host: 127.0.0.1
+  fallback_host: host.docker.internal
+  in_testing: false
+  observers:
+    dump: true
+    logs:
+      enabled: false
+      info: true
+      vendor: false
+    mail: true
+    profiler:
+      enabled: false
+      auto_middleware: false
+      capture:
+        app: true
+    brain: true
+project:
+  path: /Users/ana/shop/
+  workdir: /var/www/html/
+  wsl: wsl+Ubuntu/
+  separator: '/'
+ui:
+  sleep: 0
+  auto_launch: true
+  grouped_dumps: false
+  color_in_screen: true
+  raise_app: true
+  code_snippet:
+    above: 7
+    below: 3
+lens:
+  enabled: false
+  slow_query_ms: 300
+  observers:
+    livewire: true
+xdebug:
+  client_port: 9003

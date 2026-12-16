@@ -90,6 +90,15 @@ export const section = (doc: Yaml, path: string): Yaml =>
 export function migrateYaml(doc: Yaml): Yaml {
     if (!needsMigration(doc)) return doc;
     const wasBelowV4 = isLegacyYaml(doc) || isOutdatedYaml(doc);
+    const slowNode = doc.slow_queries ?? doc.observers?.slow_queries;
+    const rawSlowMs = isMap(slowNode) ? slowNode.threshold_in_ms : null;
+    const parsedSlowMs =
+        typeof rawSlowMs === 'number'
+            ? rawSlowMs
+            : typeof rawSlowMs === 'string' && rawSlowMs.trim() !== ''
+              ? Number(rawSlowMs)
+              : NaN;
+    const slowThreshold = Number.isFinite(parsedSlowMs) && parsedSlowMs > 0 ? Math.trunc(parsedSlowMs) : null;
     const out: Yaml = structuredClone(doc);
 
     if (isLegacyYaml(doc)) {
@@ -112,7 +121,8 @@ export function migrateYaml(doc: Yaml): Yaml {
             const toggle = out.observers?.[name];
             delete out[name];
             if (isMap(toggle) || (toggle === undefined && !Object.keys(settings).length)) continue;
-            section(out, 'observers')[name] = { enabled: Boolean(toggle), ...settings };
+            const { enabled: _, ...rest } = settings;
+            section(out, 'observers')[name] = { enabled: Boolean(toggle), ...rest };
         }
 
         for (const name of DROPPED_OBSERVERS) delete out[name];
@@ -145,6 +155,13 @@ export function migrateYaml(doc: Yaml): Yaml {
     }
 
     delete out.observers;
+
+    if (slowThreshold !== null) {
+        const lens = section(out, 'lens');
+        if (lens.slow_query_ms == null) {
+            lens.slow_query_ms = slowThreshold;
+        }
+    }
 
     if (wasBelowV4) {
         section(out, 'app.observers').brain = true;

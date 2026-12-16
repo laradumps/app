@@ -1,0 +1,12 @@
+version: 2
+observers:
+  queries:
+    enabled: true
+  jobs: true
+  mail: false
+  http: true
+  brain: false
+  slow_queries:
+    enabled: true
+    threshold_in_ms: 450
+  logs: true
