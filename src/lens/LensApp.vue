@@ -65,6 +65,7 @@ import {
 } from './settings';
 import { useLensTheme } from './composables/useLensTheme';
 import { useLensPolling } from './composables/useLensPolling';
+import { useLensResize } from './composables/useLensResize';
 import { queryStatsOf } from './query-stats';
 import { LENS_SVG } from './icon';
 import EmptyState from '@ui/components/EmptyState.vue';
@@ -446,7 +447,6 @@ const cursor = ref<string | null>(null);
 const isExpired = ref(false);
 const pageFull = ref(false);
 const pageLimit = ref(false);
-const isDragging = ref(false);
 const root = ref<HTMLElement | null>(null);
 
 const { themeMode, resolvedPalette, theme, setThemeMode, toggleTheme } = useLensTheme();
@@ -1474,61 +1474,14 @@ const onBarDblClick = (event: MouseEvent) => {
     toggleBarCollapse();
 };
 
-// Resizing drawer
-const onMouseDownResize = (e: MouseEvent) => {
-    e.preventDefault();
-    isDragging.value = true;
-
-    const onMouseMove = (moveEvent: MouseEvent) => {
-        if (barOnly.value) unfold();
-        else if (collapsed.value) collapsed.value = false;
-        drawerHeight.value = Math.max(
-            BAR_HEIGHT,
-            Math.min(window.innerHeight - moveEvent.clientY, window.innerHeight * 0.85)
-        );
-    };
-
-    const onMouseUp = () => {
-        isDragging.value = false;
-        window.removeEventListener('mousemove', onMouseMove, true);
-        window.removeEventListener('mouseup', onMouseUp, true);
-        window.removeEventListener('blur', onMouseUp);
-        saveState();
-    };
-
-    window.addEventListener('mousemove', onMouseMove, true);
-    window.addEventListener('mouseup', onMouseUp, true);
-    window.addEventListener('blur', onMouseUp);
-};
-
-const resizingPanel = ref(false);
-const onMouseDownPanel = (e: MouseEvent) => {
-    e.preventDefault();
-    resizingPanel.value = true;
-    const startX = e.clientX;
-    const startWidth = panelWidth.value;
-
-    const onMouseMove = (moveEvent: MouseEvent) => {
-        panelWidth.value = clampPanel(startWidth - (moveEvent.clientX - startX));
-    };
-
-    const onMouseUp = () => {
-        resizingPanel.value = false;
-        window.removeEventListener('mousemove', onMouseMove, true);
-        window.removeEventListener('mouseup', onMouseUp, true);
-        window.removeEventListener('blur', onMouseUp);
-        saveState();
-    };
-
-    window.addEventListener('mousemove', onMouseMove, true);
-    window.addEventListener('mouseup', onMouseUp, true);
-    window.addEventListener('blur', onMouseUp);
-};
-
-const resetPanel = () => {
-    panelWidth.value = PANEL_WIDTH;
-    saveState();
-};
+const { isDragging, resizingPanel, onMouseDownResize, onMouseDownPanel, resetPanel } = useLensResize({
+    drawerHeight,
+    panelWidth,
+    barOnly,
+    collapsed,
+    unfold,
+    saveState
+});
 
 // Keyboard listener for Escape
 const picker = ref<InstanceType<typeof RequestPicker> | null>(null);
