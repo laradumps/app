@@ -93,6 +93,14 @@ import { noteUnseen } from './tab-alert';
 import { watchPageModal } from './page-modal';
 import { aiContext, copiedLabel, safePath, type AiItem } from './ai-context';
 import { pageRequestsOf, withPastRequest } from './past-requests';
+import {
+    BAR_HEIGHT,
+    clampInitialDrawerHeight,
+    clampPanel,
+    PANEL_WIDTH,
+    readStoredState,
+    useLensPersistence
+} from './composables/useLensPersistence';
 
 const props = withDefaults(
     defineProps<{
@@ -132,27 +140,6 @@ const liveApply = useLiveApply({
     },
     tabs: { queries: [queriesStore, timeStore] }
 });
-
-const STORAGE_KEY = 'laradumps.lens';
-const TABS = [
-    'home',
-    'timeline',
-    'logs',
-    'queries',
-    'jobs',
-    'mail',
-    'brain',
-    'http',
-    'livewire',
-    'inertia',
-    'cache',
-    'artisan',
-    'auth',
-    'compare',
-    'history',
-    'dumps',
-    'settings'
-] as const;
 
 const {
     brainStore,
@@ -200,14 +187,25 @@ watch(
 const api = createLensApi(props.boot);
 const { explainUrl } = api;
 
-// Load initial drawer state from localStorage safely
-const readStoredState = () => {
-    try {
-        const item = localStorage.getItem(STORAGE_KEY);
-        if (item) return JSON.parse(item);
-    } catch {}
-    return null;
-};
+const TABS = [
+    'home',
+    'timeline',
+    'logs',
+    'queries',
+    'jobs',
+    'mail',
+    'brain',
+    'http',
+    'livewire',
+    'inertia',
+    'cache',
+    'artisan',
+    'auth',
+    'compare',
+    'history',
+    'dumps',
+    'settings'
+] as const;
 
 const savedState = readStoredState();
 
@@ -383,8 +381,6 @@ const toggleHiddenTab = (tab: HideableTab) => {
 };
 const isRecordingTab = (tab: string): tab is HideableTab => tab in TAB_LABELS;
 
-const PANEL_WIDTH = 256;
-const clampPanel = (width: number) => Math.max(200, Math.min(width, Math.max(200, window.innerWidth * 0.5)));
 const panelWidth = ref<number>(clampPanel(Number(savedState?.panelWidth) || PANEL_WIDTH));
 const panelOpen = ref<boolean>(savedState?.panelOpen !== false);
 const requestScope = ref<RequestScope>(SCOPES.find((s) => s.key === savedState?.scope)?.key ?? 'http');
@@ -394,13 +390,7 @@ const onWide = () => (wide.value = wideQuery.matches);
 wideQuery.addEventListener('change', onWide);
 const showPanel = computed(() => wide.value && panelOpen.value);
 
-const BAR_HEIGHT = 36;
-
-const drawerHeight = ref<number>(
-    savedState?.height && savedState.height >= BAR_HEIGHT && savedState.height <= window.innerHeight * 0.85
-        ? savedState.height
-        : 340
-);
+const drawerHeight = ref<number>(clampInitialDrawerHeight(savedState?.height, window.innerHeight, BAR_HEIGHT));
 
 // Pinned pushes the page up instead of covering it, like Debugbar.
 const pinned = ref<boolean>(!inTab && savedState?.pinned === true);
@@ -422,8 +412,6 @@ const togglePin = () => {
     collapsed.value = pinned.value;
 };
 
-// On the bar, a tab opens the panel; on the open pinned panel, the active tab folds it back.
-const MUTE_COOKIE = 'laradumps_lens_mute';
 const TAB_LABELS: Record<string, string> = HIDEABLE_TAB_LABELS;
 const TAB_ICONS: Record<string, string> = {
     home: '<path d="M3 10.5L12 3l9 7.5" /><path d="M5 9.5V20h14V9.5" />',
@@ -454,28 +442,17 @@ const SCREEN_ICON_PRESETS: Record<string, string> = {
     clock: '<circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 3" />',
     table: '<rect x="3" y="4" width="18" height="16" rx="2" /><path d="M3 10h18M9 4v16" />'
 };
-const readMutedTabs = () => {
-    const raw =
-        document.cookie
-            .split('; ')
-            .find((c) => c.startsWith(`${MUTE_COOKIE}=`))
-            ?.slice(MUTE_COOKIE.length + 1) ?? '';
-    return new Set(
-        decodeURIComponent(raw)
-            .split(',')
-            .filter((tab) => tab in TAB_LABELS)
-    );
-};
-const mutedTabs = ref(readMutedTabs());
-const toggleMute = (tab: string) => {
-    const next = new Set(mutedTabs.value);
-    if (!next.delete(tab)) next.add(tab);
-    mutedTabs.value = next;
-    const value = encodeURIComponent([...next].join(','));
-    document.cookie = value
-        ? `${MUTE_COOKIE}=${value}; path=/; SameSite=Lax; max-age=31536000`
-        : `${MUTE_COOKIE}=; path=/; SameSite=Lax; max-age=0`;
-};
+const { mutedTabs, toggleMute, saveState } = useLensPersistence({
+    inTab,
+    activeTab,
+    drawerHeight,
+    pinned,
+    collapsed,
+    panelOpen,
+    panelWidth,
+    requestScope,
+    validTabs: TAB_LABELS
+});
 
 const togglePinnedTab = (tab: string) => {
     settings.value = { ...settings.value, pinnedTab: settings.value.pinnedTab === tab ? null : tab };
@@ -521,29 +498,6 @@ const setThemeMode = (mode: ThemeMode) => {
 const toggleTheme = () => setThemeMode(theme.value === 'dark' ? 'light' : 'dark');
 const onOsTheme = () => themeMode.value === 'system' && setThemeMode('system');
 osDark.addEventListener('change', onOsTheme);
-
-const saveState = () => {
-    if (inTab) return;
-    try {
-        localStorage.setItem(
-            STORAGE_KEY,
-            JSON.stringify({
-                open: true,
-                tab: activeTab.value,
-                height: drawerHeight.value,
-                pinned: pinned.value,
-                collapsed: collapsed.value,
-                panelOpen: panelOpen.value,
-                panelWidth: panelWidth.value,
-                scope: requestScope.value
-            })
-        );
-    } catch {}
-};
-
-watch([activeTab, drawerHeight, pinned, collapsed, panelOpen, requestScope], () => {
-    saveState();
-});
 
 // The saved height can outgrow a window made smaller later: clamp in CSS so the panel never leaves the screen.
 const barHeight = computed(() => (resolvedPalette.value === 'sixteen' ? 30 : BAR_HEIGHT));
