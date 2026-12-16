@@ -55,19 +55,15 @@ import {
     HIDEABLE_TAB_LABELS,
     hiddenTabsWithCounts,
     readSettings,
-    readThemeMode,
-    resolveColorScheme,
-    resolvePalette,
-    THEME_KEY,
     writeSettings,
     type HideableTab,
     type LensObserverKey,
     type LensObserversState,
     type LensStoreState,
     type LensPluginState,
-    observerSavedNotice,
-    type ThemeMode
+    observerSavedNotice
 } from './settings';
+import { useLensTheme } from './composables/useLensTheme';
 import { queryStatsOf } from './query-stats';
 import { LENS_SVG } from './icon';
 import EmptyState from '@ui/components/EmptyState.vue';
@@ -476,28 +472,7 @@ const pageLimit = ref(false);
 const isDragging = ref(false);
 const root = ref<HTMLElement | null>(null);
 
-const lensHost = document.querySelector('laradumps-lens');
-const osDark = window.matchMedia('(prefers-color-scheme: dark)');
-const themeMode = ref(readThemeMode());
-const resolvedPalette = ref(resolvePalette(themeMode.value, osDark.matches));
-const theme = ref(resolveColorScheme(resolvedPalette.value));
-lensHost?.setAttribute('data-theme', theme.value);
-lensHost?.setAttribute('data-palette', resolvedPalette.value);
-const setThemeMode = (mode: ThemeMode) => {
-    themeMode.value = mode;
-    const palette = resolvePalette(mode, osDark.matches);
-    resolvedPalette.value = palette;
-    theme.value = resolveColorScheme(palette);
-    lensHost?.setAttribute('data-theme', theme.value);
-    lensHost?.setAttribute('data-palette', palette);
-    try {
-        if (mode === 'system') localStorage.removeItem(THEME_KEY);
-        else localStorage.setItem(THEME_KEY, mode);
-    } catch {}
-};
-const toggleTheme = () => setThemeMode(theme.value === 'dark' ? 'light' : 'dark');
-const onOsTheme = () => themeMode.value === 'system' && setThemeMode('system');
-osDark.addEventListener('change', onOsTheme);
+const { themeMode, resolvedPalette, theme, setThemeMode, toggleTheme } = useLensTheme();
 
 // The saved height can outgrow a window made smaller later: clamp in CSS so the panel never leaves the screen.
 const barHeight = computed(() => (resolvedPalette.value === 'sixteen' ? 30 : BAR_HEIGHT));
@@ -1731,7 +1706,6 @@ onUnmounted(() => {
     window.removeEventListener('focus', onWindowFocus);
     document.removeEventListener('visibilitychange', onVisible);
     wideQuery.removeEventListener('change', onWide);
-    osDark.removeEventListener('change', onOsTheme);
 });
 </script>
 
