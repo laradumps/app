@@ -18,7 +18,7 @@ export default {
         tips: '팁',
         support: 'LaraDumps를 지원하세요!',
         buy_me_a_coffee: '커피 한 잔 사주세요',
-        give_us_start: '스타 주기',
+        give_us_stars: '스타 주기',
         contribute_code: '코드에 기여하고 성장을 도와주세요',
         install_php_extension: 'PHP 확장 설치',
         in_any_line_of_code: '코드 어느 줄에든',
@@ -77,9 +77,7 @@ export default {
         show_ssh_button: 'Show SSH Button',
         show_variable_type: 'Show variable type',
         dumps: 'Dumps',
-        laravel_queries: 'Laravel Queries',
         laravel_logs: 'Laravel Logs',
-        laravel_jobs: 'Laravel Jobs',
         shortcut_placeholder: 'type here ...',
         appearance: 'Appearance',
         grouped_by_time: 'Grouped by Time'

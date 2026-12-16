@@ -18,7 +18,7 @@ export default {
         tips: 'Dicas',
         support: 'Apoie o LaraDumps!',
         buy_me_a_coffee: 'Pague um café',
-        give_us_start: 'Dê estrelas no repositório',
+        give_us_stars: 'Dê estrelas no repositório',
         contribute_code: 'Contribua com código e ajude-nos a crescer',
         install_php_extension: 'Instalar a extensão PHP',
         in_any_line_of_code: 'em qualquer linha de código.',
@@ -151,6 +151,7 @@ export default {
         show_context: 'Mostrar contexto (Laravel)',
         laravel_docs: 'Documentação Laravel',
         show_badge_count: 'Mostrar contador no ícone (macOS, linux)',
+        show_dump_notifications: 'Mostrar notificações de dumps',
         show_pause_button: 'Mostrar botão de pausar',
         show_ssh_button: 'Mostrar botão SSH',
         server_token: 'Token do servidor',
@@ -165,6 +166,8 @@ export default {
         show_variable_type: 'Mostrar tipo da variável',
         dumps: 'Dumps',
         laravel_logs: 'Laravel Logs',
+        tail_log_max_size: 'Tamanho máximo do Tail Log (MB)',
+        tail_log_max_size_hint: 'Quanto ler a partir do final do arquivo de log',
         memory_guard: 'Reciclagem automática de memória',
         memory_guard_hint: 'Descarta dados antigos automaticamente quando a memória cresce demais',
         memory_soft_mb: 'Reciclar em (MB)',
@@ -392,6 +395,12 @@ export default {
     app: {
         inactive_banner: 'Pausado: os dados recebidos NÃO são capturados e serão perdidos até você retomar.'
     },
+    install_success: 'Configuração concluída',
+    install_success_message: 'O projeto foi configurado com sucesso.',
+    install_failed: 'Falha na configuração',
+    install_failed_message: 'Ocorreu um erro durante a configuração do projeto.',
+    retry: 'Tentar novamente',
+    finish: 'Concluir',
     profiler: {
         yaml_configuration: 'Configuração YAML',
         enable_profiling: 'Ativar Profiling',

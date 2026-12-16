@@ -18,7 +18,7 @@ export default {
         tips: '提示',
         support: '支持 LaraDumps!',
         buy_me_a_coffee: '请我喝杯咖啡',
-        give_us_start: '给我们点亮星星',
+        give_us_stars: '给我们点亮星星',
         contribute_code: '贡献代码并帮助我们成长',
         install_php_extension: '安装 PHP 扩展',
         in_any_line_of_code: '在任何一行代码中',
@@ -77,9 +77,7 @@ export default {
         show_ssh_button: '显示 SSH 按钮',
         show_variable_type: '显示变量类型',
         dumps: 'Dumps',
-        laravel_queries: 'Laravel 查询',
         laravel_logs: 'Laravel 日志',
-        laravel_jobs: 'Laravel 任务',
         shortcut_placeholder: '在此输入...',
         appearance: '外观',
         grouped_by_time: '按时间分组'

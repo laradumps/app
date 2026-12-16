@@ -18,7 +18,7 @@ export default {
         tips: 'Tips',
         support: 'Support LaraDumps!',
         buy_me_a_coffee: 'Buy me a coffee',
-        give_us_start: 'Give us stars',
+        give_us_stars: 'Give us stars',
         contribute_code: 'Contribute code and help us grow',
         install_php_extension: 'Install PHP extension',
         in_any_line_of_code: 'in any line of code',
@@ -77,9 +77,7 @@ export default {
         show_ssh_button: 'Show SSH Button',
         show_variable_type: 'Show variable type',
         dumps: 'Dumps',
-        laravel_queries: 'Laravel Queries',
         laravel_logs: 'Laravel Logs',
-        laravel_jobs: 'Laravel Jobs',
         shortcut_placeholder: 'type here ...',
         appearance: 'Appearance',
         grouped_by_time: 'Grouped by Time'
