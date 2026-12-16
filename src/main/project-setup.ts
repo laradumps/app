@@ -3,7 +3,6 @@ import path from 'path';
 import os from 'os';
 import fs from 'fs';
 import { exec, execSync } from 'child_process';
-import isWsl from 'is-wsl';
 import { Logger } from './logger/logger';
 import { IpcLogDriver } from './logger/ipc-log-driver';
 import { ConsoleLogDriver } from './logger/console-log-driver';
@@ -120,10 +119,6 @@ const runCommand = (command: string, cwd: string): Promise<string> => {
     });
 };
 
-const isWSL = (): boolean => {
-    return isWsl;
-};
-
 const isDdevRunning = async (projectPath: string): Promise<boolean> => {
     const ddevDir = path.join(projectPath, '.ddev');
     if (!fs.existsSync(ddevDir)) return false;
@@ -167,7 +162,7 @@ const getComposerCandidates = async (projectPath: string): Promise<string[]> => 
         candidates.push(`php "${composerPhar}"`);
     }
 
-    if (isWindows && !isWSL()) {
+    if (isWindows) {
         candidates.push('composer.bat');
     } else {
         candidates.push('composer');
