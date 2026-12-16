@@ -14,6 +14,7 @@ import {
     findWindowsXdebugDll,
     normalizeWslDistro,
     parsePhpProbeOutput,
+    planXdebugSetup,
     rankDockerPhpServices,
     runXdebugAutoSetup,
     upsertEnvVars,
@@ -773,4 +774,95 @@ test('characterization: Docker Compose starts stopped service, updates .env and 
     assert.equal(updatedYaml.project.workdir, '/var/www/html/');
     assert.equal(updatedYaml.project.path, `${projectPath}/`);
     assert.ok(mock.commands.some((c) => c.bin === 'docker' && c.args.includes('--force-recreate')));
+});
+
+test('planXdebugSetup returns planned actions without writing files or running commands', () => {
+    const scanDir = '/opt/homebrew/etc/php/8.4/conf.d';
+    const mock = createMockRuntime({
+        platform: 'darwin',
+        dirs: { [scanDir]: [] },
+        writeErrorFor: () => {
+            throw new Error('planXdebugSetup must not write files');
+        },
+        onCommand: () => {
+            throw new Error('planXdebugSetup must not execute commands');
+        }
+    });
+
+    const macPlan = planXdebugSetup(
+        {
+            kind: 'local',
+            label: 'Local PHP · PHP 8.4.5',
+            phpBin: 'php',
+            phpVersion: '8.4.5',
+            installed: false,
+            xdebugVersion: null,
+            mode: '',
+            clientHost: '',
+            clientPort: 9003,
+            startWithRequest: '',
+            loadedIni: '/opt/homebrew/etc/php/8.4/php.ini',
+            scanDir,
+            status: 'not_installed',
+            issues: [],
+            expectedClientHost: '127.0.0.1',
+            expectedClientPort: 9003,
+            projectPath: '/Users/dev/app',
+            os: 'darwin'
+        },
+        { expectedPort: 9003, runtime: mock.runtime }
+    );
+
+    assert.equal(macPlan.installStrategy, 'macos-pecl-brew');
+    assert.equal(macPlan.restartStrategy, 'none');
+    assert.deepEqual(macPlan.targetFiles, [`${scanDir}/99-laradumps-xdebug.ini`]);
+    assert.deepEqual(
+        macPlan.actions.map((a) => a.kind),
+        ['install', 'write-ini']
+    );
+    assert.equal(mock.writes.length, 0);
+    assert.equal(mock.commands.length, 0);
+
+    const dockerPlan = planXdebugSetup(
+        {
+            kind: 'docker',
+            label: 'Docker (laravel.test) · PHP 8.4.5',
+            phpBin: 'php',
+            phpVersion: '8.4.5',
+            installed: true,
+            xdebugVersion: '3.5.3',
+            mode: 'off',
+            clientHost: 'localhost',
+            clientPort: 9003,
+            startWithRequest: 'default',
+            loadedIni: '/usr/local/etc/php/php.ini',
+            scanDir: '/usr/local/etc/php/conf.d',
+            fpmScanDir: '/usr/local/etc/php/fpm/conf.d',
+            containerWorkdir: '/var/www/html',
+            dockerService: 'laravel.test',
+            dockerEnvKeys: { modeKey: 'SAIL_XDEBUG_MODE' },
+            status: 'needs_config',
+            issues: [],
+            expectedClientHost: 'host.docker.internal',
+            expectedClientPort: 9003,
+            projectPath: '/Users/dev/sail-app',
+            os: 'linux'
+        },
+        {
+            expectedPort: 9003,
+            runtime: {
+                ...mock.runtime,
+                existsSync: (p) => p.endsWith('laradumps.yaml') || p.endsWith('.env')
+            }
+        }
+    );
+
+    assert.equal(dockerPlan.installStrategy, 'skip');
+    assert.equal(dockerPlan.restartStrategy, 'docker');
+    assert.deepEqual(
+        dockerPlan.actions.map((a) => a.kind),
+        ['update-env', 'update-yaml', 'write-ini', 'write-ini', 'restart']
+    );
+    assert.equal(mock.writes.length, 0);
+    assert.equal(mock.commands.length, 0);
 });
