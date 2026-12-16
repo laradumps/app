@@ -39,7 +39,6 @@ import UpdateNotice from './UpdateNotice.vue';
 import CompareTab from './tabs/CompareTab.vue';
 import TimelineTab from './tabs/TimelineTab.vue';
 import HistoryTab from './tabs/HistoryTab.vue';
-import { compare, keyOf, runOf, type Baseline, type Comparison } from './compare';
 import LivewireTab, { type LivewireRow } from './tabs/LivewireTab.vue';
 import InertiaTab from './tabs/InertiaTab.vue';
 import HomeTab from './tabs/HomeTab.vue';
@@ -66,6 +65,7 @@ import {
 import { useLensTheme } from './composables/useLensTheme';
 import { useLensPolling } from './composables/useLensPolling';
 import { useLensResize } from './composables/useLensResize';
+import { useLensBaselines } from './composables/useLensBaselines';
 import { queryStatsOf } from './query-stats';
 import { LENS_SVG } from './icon';
 import EmptyState from '@ui/components/EmptyState.vue';
@@ -784,61 +784,26 @@ const openTab = (tab: (typeof TABS)[number]) => {
     activeTab.value = tab;
 };
 
-// Queries run by the jobs a request queued live on each job's own record; listed under the request so the pair reads together.
 const selectedRecord = computed(() => requests.value.find((r) => r.id === selectedRequestId.value) ?? null);
 const lensUrl = api.url;
 const lensJson = api.json;
-const baselines = ref<Baseline[]>([]);
-const setBaselines = (data: { baselines?: Baseline[] } | null) => {
-    if (Array.isArray(data?.baselines)) baselines.value = data.baselines;
-};
-const loadBaselines = async () => setBaselines(await lensJson('/baselines'));
-const selectedKey = computed(() => keyOf(selectedRecord.value));
-const selectedBaseline = computed(() => baselines.value.find((b) => b.key === selectedKey.value) ?? null);
-const comparison = computed<Comparison | null>(() => {
-    const record = selectedRecord.value;
-    const baseline = selectedBaseline.value;
-    if (!record || !baseline || baseline.record_id === record.id || !loaded.value.has(record.id)) return null;
-    return compare(baseline, runOf(record, forRequest(queriesStore.payload)));
-});
-const saveBaseline = async (name?: string) => {
-    if (!selectedRecord.value) return;
-    const trimmed = name?.trim();
-    const saved = await lensJson('/baselines', {
-        method: 'POST',
-        body: JSON.stringify({ record: selectedRecord.value.id, ...(trimmed ? { name: trimmed } : {}) })
-    });
-    setBaselines(saved);
-    if (trimmed && selectedKey.value) {
-        const created = Array.isArray(saved?.baselines)
-            ? saved.baselines.find((b: Baseline) => b.key === selectedKey.value)
-            : null;
-        if (created && created.name !== trimmed) {
-            setBaselines(
-                await lensJson('/baselines', {
-                    method: 'PATCH',
-                    body: JSON.stringify({ key: selectedKey.value, name: trimmed })
-                })
-            );
-        }
-    }
-};
-const renameBaseline = async (key: string, name: string) =>
-    setBaselines(await lensJson('/baselines', { method: 'PATCH', body: JSON.stringify({ key, name }) }));
-const removeBaseline = async (key: string) =>
-    setBaselines(await lensJson('/baselines', { method: 'DELETE' }, `&key=${encodeURIComponent(key)}`));
-const copyComparison = async (cmp: Comparison) => {
-    const data = await lensJson(`/compare/${encodeURIComponent(cmp.run.record_id)}`);
-    if (typeof data?.markdown !== 'string') return false;
-    try {
-        await navigator.clipboard.writeText(data.markdown);
-        return true;
-    } catch {
-        return false;
-    }
-};
-watch(comparison, (cmp) => {
-    if (!cmp && activeTab.value === 'compare' && !selectedBaseline.value) activeTab.value = 'home';
+const {
+    baselines,
+    setBaselines,
+    loadBaselines,
+    selectedKey,
+    selectedBaseline,
+    comparison,
+    saveBaseline,
+    renameBaseline,
+    removeBaseline,
+    copyComparison
+} = useLensBaselines({
+    selectedRecord,
+    loaded,
+    queriesForSelected: () => forRequest(queriesStore.payload),
+    activeTab,
+    lensJson
 });
 const selectedJob = computed(() =>
     selectedRecord.value?.kind === 'job'
