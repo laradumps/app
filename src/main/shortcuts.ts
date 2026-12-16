@@ -29,7 +29,7 @@ export function buildShortcutList(shortcuts: Shortcuts): ShortcutListItem[] {
 
 function isShortcutKey(shortcuts: Shortcuts, candidate: string | undefined): candidate is keyof Shortcuts {
     if (!candidate) return false;
-    return candidate in shortcuts || candidate in DEFAULT_SHORTCUT_LABELS;
+    return Object.hasOwn(shortcuts, candidate) || Object.hasOwn(DEFAULT_SHORTCUT_LABELS, candidate);
 }
 
 function resolveShortcutKey(shortcuts: Shortcuts, payload: ShortcutUpdatePayload): keyof Shortcuts | undefined {

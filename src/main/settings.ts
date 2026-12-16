@@ -1,5 +1,5 @@
 import { DEFAULT_SETTINGS } from '../shared/settings/defaults';
-import { Settings, Shortcut, Shortcuts } from '../shared/settings/types';
+import { Settings, Shortcut } from '../shared/settings/types';
 import { applyShortcutUpdate, buildShortcutList, ShortcutUpdatePayload } from './shortcuts';
 import { app, ipcMain } from 'electron';
 import { DEFAULT_SERVER_TOKEN } from './server-auth';
@@ -55,13 +55,11 @@ export const init = async () => {
     ipcMain.on('local-shortcut:get', (event) => {
         event.reply('app:local-shortcut::list', buildShortcutList(getSettings().shortcuts));
     });
-    ipcMain.on('local-shortcut:set', async (event, payload: ShortcutUpdatePayload) => {
+    ipcMain.on('local-shortcut:set', async (_event, payload: ShortcutUpdatePayload) => {
         const current = getSettings();
         const { updated, changed } = applyShortcutUpdate(current.shortcuts, payload);
         if (!changed) return;
-        unregisterShortcuts(current.shortcuts);
         await setSettings({ ...current, shortcuts: updated });
-        initShortcuts(event);
     });
 };
 
@@ -78,19 +76,17 @@ export const setSettings = async (data: Settings) => {
     fs.writeFileSync(settingsPath, JSON.stringify(data));
 };
 
-const unregisterShortcuts = (shortcuts: Shortcuts) => {
+let registeredKeys: string[] = [];
+
+const unregisterShortcuts = () => {
     const electronLocalShortcut = require('electron-localshortcut');
 
-    for (const key in shortcuts) {
-        const shortcut: Shortcut = shortcuts[key as keyof Shortcuts];
-
-        console.log('unregistering ' + key);
-        electronLocalShortcut.unregister(shortcut.keys);
-    }
+    for (const keys of registeredKeys) electronLocalShortcut.unregister(keys);
+    registeredKeys = [];
 };
 
 const clearShortcuts = (event) => {
-    unregisterShortcuts(getSettings().shortcuts);
+    unregisterShortcuts();
 
     event.reply('app:local-shortcut-clear');
 };
@@ -98,14 +94,19 @@ const clearShortcuts = (event) => {
 export const initShortcuts = (event) => {
     const electronLocalShortcut = require('electron-localshortcut');
 
+    unregisterShortcuts();
+
     for (let key in getSettings().shortcuts) {
         const shortcut: Shortcut = getSettings().shortcuts[key];
 
-        electronLocalShortcut.register(shortcut.keys, (): void => {
-            // eslint-disable-next-line no-console
-            console.log('executing ' + key);
-            event.reply('app:local-shortcut-execute::' + key);
-        });
+        try {
+            electronLocalShortcut.register(shortcut.keys, (): void => {
+                event.reply('app:local-shortcut-execute::' + key);
+            });
+            registeredKeys.push(shortcut.keys);
+        } catch (error) {
+            console.error('invalid shortcut ' + key, error);
+        }
     }
 };
 let cached: Settings | null = null;

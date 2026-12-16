@@ -86,4 +86,9 @@ test('applyShortcutUpdate ignores unknown or empty payloads', () => {
         updated: initial,
         changed: false
     });
+
+    assert.deepEqual(applyShortcutUpdate(initial, { key: 'constructor', keys: 'Ctrl+X' }), {
+        updated: initial,
+        changed: false
+    });
 });
