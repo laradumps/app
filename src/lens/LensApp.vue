@@ -66,6 +66,7 @@ import { useLensTheme } from './composables/useLensTheme';
 import { useLensPolling } from './composables/useLensPolling';
 import { useLensResize } from './composables/useLensResize';
 import { useLensBaselines } from './composables/useLensBaselines';
+import { useLensRecords } from './composables/useLensRecords';
 import { queryStatsOf } from './query-stats';
 import { LENS_SVG } from './icon';
 import EmptyState from '@ui/components/EmptyState.vue';
@@ -81,13 +82,11 @@ import { keyTarget } from '@ui/utils/keyTarget';
 import { useClearedIds, useLensPause, useReadState } from './request-state';
 import { useRecordData } from './record-data';
 import type { Payload } from '@ui/types/Payload';
-import { toInternal } from '../shared/contract-map';
 import BrainView from './components/BrainView.vue';
 import LensDumps from './components/LensDumps.vue';
 import MailView from './components/MailView.vue';
 import type { BrainWorkflow } from './stores/brains';
 import { pairHttpCalls } from './http-calls';
-import { noteUnseen } from './tab-alert';
 import { watchPageModal } from './page-modal';
 import { aiContext, copiedLabel, safePath, type AiItem } from './ai-context';
 import { pageRequestsOf, withPastRequest } from './past-requests';
@@ -439,10 +438,8 @@ const selectTab = (tab: (typeof TABS)[number]) => {
 
 const requests = ref<RequestRecord[]>([]);
 const loaded = ref(new Set<string>());
-const loading = new Map<string, Promise<void>>();
 const selectedRequestId = ref<string | null>(null);
 provide('laradumps.lens.request', selectedRequestId);
-let defaultPicked = false;
 const cursor = ref<string | null>(null);
 const isExpired = ref(false);
 const pageFull = ref(false);
@@ -1250,168 +1247,49 @@ const reloadPage = () => window.location.reload();
 const AJAX_TRIES = 3;
 let ajaxTimer: ReturnType<typeof setTimeout> | null = null;
 
-const project = ref<Record<string, unknown>>({});
-
-const ingestRecord = (rec: RequestRecord) => {
-    if (rec.kind === 'limit') {
-        pageLimit.value = true;
-        return;
-    }
-    if (cleared.has(rec.id)) return;
-    const existingIndex = requests.value.findIndex((r) => r.id === rec.id);
-    if (existingIndex >= 0) {
-        requests.value[existingIndex] = rec;
-    } else {
-        requests.value.push(rec);
-        if (inTab && settings.value.tabAlert) noteUnseen(rec);
-    }
-
-    if (!Array.isArray(rec.payloads)) return;
-    if (loaded.value.has(rec.id)) return;
-    loaded.value = new Set(loaded.value).add(rec.id);
-
-    const frame = { project: project.value };
-    const at = new Date((Number(rec.started_at) || Date.now() / 1000) * 1000);
-    for (const payload of rec.payloads.flatMap((item: any) => toInternal(item, frame))) {
-        payload.request_id = rec.id;
-        payload.date_time ??= at;
-        try {
-            if (!keep(payload)) liveApply({ type: payload.type, content: payload });
-        } catch (err) {
-            console.warn('LaraDumps Lens: skipped a payload', err);
-        }
-    }
-};
-
-// Fetch records from backend
-let followTimer: ReturnType<typeof setTimeout> | null = null;
-const followNewest = () => {
-    if (followTimer) clearTimeout(followTimer);
-    followTimer = setTimeout(() => {
-        followTimer = null;
-        const newest = newestRequestId();
-        if (canFollow(newest)) showWhenLoaded(newest, () => canFollow(newest) && showRequest(newest));
-    }, 400);
-};
-
-const ready = ref(false);
-watchEffect(() => {
-    if (fetched.value && (!selectedRequestId.value || loaded.value.has(selectedRequestId.value))) ready.value = true;
+const {
+    project,
+    ready,
+    ingestRecord,
+    fetchRecords,
+    neededRecords,
+    loadRecords,
+    showWhenLoaded,
+    followNewest
+} = useLensRecords({
+    bootRequest: props.boot.request,
+    inTab,
+    tabAlertEnabled: () => Boolean(settings.value.tabAlert),
+    requests,
+    loaded,
+    selectedRequestId,
+    cursor,
+    isExpired,
+    pageFull,
+    pageLimit,
+    fetched,
+    followLatest,
+    activeTab,
+    cleared,
+    backendIds,
+    plugins,
+    legacyLivewireOn,
+    livewireOn,
+    inertiaOn,
+    observers,
+    store,
+    configDiff,
+    laravel,
+    setSlowQueryMs,
+    keep,
+    liveApply,
+    waitingJobRequests,
+    applyJobUpdates,
+    newestRequestId,
+    canFollow,
+    showRequest,
+    api
 });
-
-let backendCursor: string | null = null;
-
-const fetchRecords = async (sinceId: string | null = null): Promise<boolean> => {
-    if (isExpired.value) return false;
-
-    try {
-        const res = await api.page({ since: sinceId, jobs: waitingJobRequests(), backend: backendCursor });
-
-        if (res.status === 404) {
-            isExpired.value = true;
-            return false;
-        }
-
-        if (!res.ok) {
-            return false;
-        }
-
-        const data = await res.json();
-        if (data && Array.isArray(data.requests)) {
-            const newRequests: RequestRecord[] = data.requests;
-            if (data.project && typeof data.project === 'object') project.value = data.project;
-            if (typeof data.laravel === 'string') laravel.value = data.laravel;
-            if (Array.isArray(data.plugins)) {
-                plugins.value = data.plugins as LensPluginState[];
-            }
-            if (typeof data.livewire === 'boolean') {
-                legacyLivewireOn.value = data.livewire;
-            }
-            if (!livewireOn.value && activeTab.value === 'livewire') activeTab.value = 'home';
-            if (!inertiaOn.value && activeTab.value === 'inertia') activeTab.value = 'home';
-            if (data.observers && typeof data.observers === 'object') {
-                observers.value = data.observers as LensObserversState;
-            }
-            if (data.store && typeof data.store === 'object') store.value = data.store as LensStoreState;
-            if (data.slow_query_ms !== undefined) setSlowQueryMs(data.slow_query_ms);
-            if (data.config_diff && typeof data.config_diff === 'object') {
-                configDiff.value = data.config_diff as ConfigDiff;
-            }
-
-            for (const rec of newRequests) ingestRecord(rec);
-            if (Array.isArray(data.backend) && data.backend.length) {
-                for (const rec of data.backend as RequestRecord[]) {
-                    backendIds.add(rec.id);
-                    ingestRecord(rec);
-                }
-                backendCursor = data.backend[data.backend.length - 1].id;
-            }
-
-            if (data.cursor) {
-                cursor.value = data.cursor;
-            }
-            pageFull.value = data.truncated === true;
-
-            if (data.job_updates && typeof data.job_updates === 'object') {
-                applyJobUpdates(
-                    data.job_updates,
-                    (rec) => !requests.value.some((r) => r.id === rec.id) && ingestRecord(rec)
-                );
-            }
-
-            const newest = newestRequestId();
-            if (!defaultPicked && requests.value.length > 0) {
-                defaultPicked = true;
-                const page = requests.value.find((r) => r.id === props.boot.request);
-                showRequest(
-                    followLatest.value && newest ? newest : (page ?? requests.value[requests.value.length - 1]).id
-                );
-            } else if (canFollow(newest)) {
-                followNewest();
-            }
-
-            return newRequests.length > 0 || (Array.isArray(data.backend) && data.backend.length > 0);
-        }
-    } catch (err) {
-        // Network or parse error
-    }
-    return false;
-};
-
-const neededRecords = computed(() => {
-    const selected = selectedRequestId.value;
-    const all = !selected || (followLatest.value && activeTab.value === 'home');
-    return requests.value
-        .filter(
-            (r) => !loaded.value.has(r.id) && !loading.has(r.id) && (all || r.id === selected || r.parent === selected)
-        )
-        .map((r) => r.id);
-});
-const loadRecords = async (ids: string[]) => {
-    for (let i = 0; i < ids.length; i += 50) {
-        const chunk = ids.slice(i, i + 50);
-        const batch = api.records(chunk).then(
-            (recs) => recs.forEach(ingestRecord),
-            () => {}
-        );
-        chunk.forEach((id) => loading.set(id, batch));
-        await batch;
-        chunk.forEach((id) => loading.delete(id));
-    }
-};
-let showToken = 0;
-const showWhenLoaded = (id: string | null, show: () => void) => {
-    const token = ++showToken;
-    const missing = id
-        ? requests.value.filter((r) => (r.id === id || r.parent === id) && !loaded.value.has(r.id)).map((r) => r.id)
-        : [];
-    if (!missing.length) return show();
-    const fresh = missing.filter((m) => !loading.has(m));
-    Promise.all([fresh.length && loadRecords(fresh), ...missing.map((m) => loading.get(m))]).then(
-        () => token === showToken && show()
-    );
-};
-watch(neededRecords, (ids) => ids.length && loadRecords(ids));
 
 // Pinned folds down to its bar; floating closes.
 const hide = () => {
@@ -1593,7 +1471,6 @@ defineExpose({
 onUnmounted(() => {
     stopPolling();
     if (ajaxTimer) clearTimeout(ajaxTimer);
-    if (followTimer) clearTimeout(followTimer);
     keepPush.disconnect();
     modalWatch?.stop();
     keyTarget().removeEventListener('keydown', onKeyDown as EventListener);
