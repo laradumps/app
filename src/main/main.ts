@@ -41,6 +41,7 @@ import * as electronStore from './storage';
 import * as electronAutoUpdate from './auto-update';
 import * as electronTray from './tray';
 import * as electronAutoLaunch from './auto-launch';
+import { setWindowShortcut } from './window-shortcuts';
 import * as settings from './settings';
 import * as xdebug from './xdebug';
 import * as mcpManager from './mcp-manager';
@@ -158,8 +159,6 @@ let badgeCount = 0;
 let blurActive = false;
 const windowsMap = new Map();
 
-const electronLocalShortcut = require('electron-localshortcut');
-
 function setWindowOpacity(win: BrowserWindow, pct: number): void {
     if (!win || win.isDestroyed()) return;
     win.setOpacity(Math.min(1, Math.max(0.3, (pct ?? 100) / 100)));
@@ -181,8 +180,7 @@ const onSomeDisplay = (x: number, y: number): boolean =>
         .some(({ workArea: a }) => x >= a.x && y >= a.y && x < a.x + a.width && y < a.y + a.height);
 
 /** System accent (RRGGBBAA) for focus, selection and the macOS skin; Windows uses it for the Fluent skin. */
-const accentColor = (): string | undefined =>
-    isWindows || isMac ? systemPreferences.getAccentColor() : undefined;
+const accentColor = (): string | undefined => (isWindows || isMac ? systemPreferences.getAccentColor() : undefined);
 
 function createWindow(): BrowserWindow {
     const browserWindowOptions: BrowserWindowConstructorOptions = {
@@ -219,9 +217,7 @@ function createWindow(): BrowserWindow {
     }
 
     blurActive =
-        !!settings.getSettings().window_blur &&
-        (isMac || isWindows) &&
-        !nativeTheme.prefersReducedTransparency;
+        !!settings.getSettings().window_blur && (isMac || isWindows) && !nativeTheme.prefersReducedTransparency;
     if (blurActive) {
         browserWindowOptions.backgroundColor = '#00000000';
         if (isMac) {
@@ -304,7 +300,7 @@ function createWindow(): BrowserWindow {
 
     void electronAutoUpdate.init(window);
 
-    electronLocalShortcut.register('CommandOrControl+Shift+X', (): void => {
+    setWindowShortcut('xdebug_disconnect', 'CommandOrControl+Shift+X', (): void => {
         mainWindow.webContents.send('xdebug-connector::disconnect');
         mainWindow.reload();
     });

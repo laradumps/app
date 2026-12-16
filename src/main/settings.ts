@@ -3,6 +3,7 @@ import { Settings, Shortcut } from '../shared/settings/types';
 import { applyShortcutUpdate, buildShortcutList, ShortcutUpdatePayload } from './shortcuts';
 import { app, ipcMain } from 'electron';
 import { DEFAULT_SERVER_TOKEN } from './server-auth';
+import { removeWindowShortcut, setWindowShortcut } from './window-shortcuts';
 import * as fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -76,14 +77,7 @@ export const setSettings = async (data: Settings) => {
     fs.writeFileSync(settingsPath, JSON.stringify(data));
 };
 
-let registeredKeys: string[] = [];
-
-const unregisterShortcuts = () => {
-    const electronLocalShortcut = require('electron-localshortcut');
-
-    for (const keys of registeredKeys) electronLocalShortcut.unregister(keys);
-    registeredKeys = [];
-};
+const unregisterShortcuts = () => Object.keys(getSettings().shortcuts).forEach(removeWindowShortcut);
 
 const clearShortcuts = (event) => {
     unregisterShortcuts();
@@ -92,18 +86,15 @@ const clearShortcuts = (event) => {
 };
 
 export const initShortcuts = (event) => {
-    const electronLocalShortcut = require('electron-localshortcut');
-
     unregisterShortcuts();
 
     for (let key in getSettings().shortcuts) {
         const shortcut: Shortcut = getSettings().shortcuts[key];
 
         try {
-            electronLocalShortcut.register(shortcut.keys, (): void => {
+            setWindowShortcut(key, shortcut.keys, (): void => {
                 event.reply('app:local-shortcut-execute::' + key);
             });
-            registeredKeys.push(shortcut.keys);
         } catch (error) {
             console.error('invalid shortcut ' + key, error);
         }
