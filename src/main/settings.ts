@@ -1,5 +1,6 @@
 import { DEFAULT_SETTINGS } from '../shared/settings/defaults';
-import { Settings, Shortcut } from '../shared/settings/types';
+import { Settings, Shortcut, Shortcuts } from '../shared/settings/types';
+import { applyShortcutUpdate, buildShortcutList, ShortcutUpdatePayload } from './shortcuts';
 import { app, ipcMain } from 'electron';
 import { DEFAULT_SERVER_TOKEN } from './server-auth';
 import * as fs from 'node:fs';
@@ -51,6 +52,17 @@ export const init = async () => {
     });
     ipcMain.on('settings.init-shortcuts', initShortcuts);
     ipcMain.on('settings.clear-shortcuts', clearShortcuts);
+    ipcMain.on('local-shortcut:get', (event) => {
+        event.reply('app:local-shortcut::list', buildShortcutList(getSettings().shortcuts));
+    });
+    ipcMain.on('local-shortcut:set', async (event, payload: ShortcutUpdatePayload) => {
+        const current = getSettings();
+        const { updated, changed } = applyShortcutUpdate(current.shortcuts, payload);
+        if (!changed) return;
+        unregisterShortcuts(current.shortcuts);
+        await setSettings({ ...current, shortcuts: updated });
+        initShortcuts(event);
+    });
 };
 
 let token = '';
@@ -66,15 +78,19 @@ export const setSettings = async (data: Settings) => {
     fs.writeFileSync(settingsPath, JSON.stringify(data));
 };
 
-const clearShortcuts = (event) => {
+const unregisterShortcuts = (shortcuts: Shortcuts) => {
     const electronLocalShortcut = require('electron-localshortcut');
 
-    for (let key in getSettings().shortcuts) {
-        const shortcut: Shortcut = getSettings().shortcuts[key];
+    for (const key in shortcuts) {
+        const shortcut: Shortcut = shortcuts[key as keyof Shortcuts];
 
         console.log('unregistering ' + key);
         electronLocalShortcut.unregister(shortcut.keys);
     }
+};
+
+const clearShortcuts = (event) => {
+    unregisterShortcuts(getSettings().shortcuts);
 
     event.reply('app:local-shortcut-clear');
 };
