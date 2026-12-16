@@ -1,8 +1,8 @@
 import { autoUpdater, UpdateInfo } from 'electron-updater';
 import { BrowserWindow, ipcMain, app, shell } from 'electron';
-import { download } from 'electron-dl';
 import fs from 'fs';
 import path from 'path';
+import { downloadFile } from './download-file';
 import { getSettings } from './settings';
 import {
     selectDmgFile,
@@ -11,7 +11,8 @@ import {
     type UpdateChannelConfig
 } from '../shared/update-channel';
 
-const updateDir = (): string => path.join(app.getPath('temp'), 'laradumps-update');
+const updateFile = (url: string): string =>
+    path.join(app.getPath('temp'), 'laradumps-update', path.basename(url.split('?')[0]));
 const UPDATE_CHECK_INTERVAL_MS = 4 * 60 * 60 * 1000;
 
 let globalUpdateInfo: UpdateInfo;
@@ -165,13 +166,11 @@ export const init = async (window: BrowserWindow) => {
         console.log('[AutoUpdater] User requested install');
 
         if (process.platform === 'darwin' && shouldUseDmgForMacUpdate(globalUpdateInfo?.version)) {
-            const downloadPath = updateDir();
             const files = globalUpdateInfo.files || [];
             const dmgFile = selectDmgFile(files, process.arch);
 
             if (dmgFile) {
-                const fileName = path.basename(dmgFile.url.split('?')[0]);
-                const dmgPath = path.join(downloadPath, fileName);
+                const dmgPath = updateFile(dmgFile.url);
                 if (fs.existsSync(dmgPath)) {
                     await shell.openPath(dmgPath);
                     setTimeout(() => app.quit(), 1000);
@@ -203,25 +202,18 @@ const downloadUpdateMacOS = async (): Promise<void> => {
     console.log('[AutoUpdater] Downloading from:', downloadURL);
 
     try {
-        await download(mainWindow, downloadURL, {
-            directory: updateDir(),
-            overwrite: true,
-            onProgress: (progress) => {
-                mainWindow.webContents.send('autoUpdater:download-progress', {
-                    percent: progress.percent * 100,
-                    transferredBytes: progress.transferredBytes,
-                    totalBytes: progress.totalBytes
-                });
-            },
-            onCompleted: () => {
-                console.log('[AutoUpdater] Download completed');
-                updateDownloaded = true;
-                mainWindow.webContents.send('autoUpdater:update-downloaded', globalUpdateInfo);
-            }
+        await downloadFile(mainWindow.webContents.session, downloadURL, updateFile(dmgFile.url), (progress) => {
+            mainWindow.setProgressBar(progress.percent / 100);
+            mainWindow.webContents.send('autoUpdater:download-progress', progress);
         });
+        console.log('[AutoUpdater] Download completed');
+        updateDownloaded = true;
+        mainWindow.webContents.send('autoUpdater:update-downloaded', globalUpdateInfo);
     } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
         console.error('[AutoUpdater] Download error:', message);
         mainWindow.webContents.send('autoUpdater:error', message);
+    } finally {
+        if (!mainWindow.isDestroyed()) mainWindow.setProgressBar(-1);
     }
 };
