@@ -7,6 +7,7 @@ import * as Helper from '@ui/utils/helpers';
 import { previewText } from '@ui/utils/dumpTree';
 import { matchesDumpSearch } from '@ui/utils/searchMatchers';
 import { oldestOverCap } from '@ui/utils/screenCap';
+import { mergeRepeat } from '@ui/utils/repeats';
 import dayjs from 'dayjs';
 import humanizeDuration from 'humanize-duration';
 
@@ -65,7 +66,54 @@ export const usePayloadStore = defineStore('payload', {
         findPayloadIndex(id: string): number {
             return this.filteredPayload.findIndex((payload) => payload.id === id);
         },
-        add(object: Payload, activeScreen?: string, limit = 500) {
+        mergeRepeat(object: Payload): boolean {
+            const screen = object.to_screen?.screen_name;
+            const index = this.payload.findLastIndex(
+                (payload) => payload.fp === object.fp && payload.to_screen?.screen_name === screen
+            );
+            if (index === -1) return false;
+
+            const previous = this.payload[index];
+            const merged = markRaw({
+                ...previous,
+                date_time: object.date_time,
+                sent_at: object.sent_at ?? previous.sent_at,
+                repeat: mergeRepeat(
+                    previous.repeat,
+                    previous.date_time,
+                    previous.request_id,
+                    object.date_time,
+                    object.repeat_n ?? 1,
+                    object.request_id
+                )
+            }) as Payload & Record<string, unknown>;
+            delete merged._formatted_date_time;
+            delete merged._formatted_minute;
+
+            this.payload.splice(index, 1);
+            this.payload.push(merged);
+
+            const filteredIndex = this.findPayloadIndex(previous.id);
+            if (filteredIndex !== -1) {
+                this.filteredPayload.splice(filteredIndex, 1);
+                this.filteredPayload.push(merged);
+            }
+            return true;
+        },
+        add(object: Payload, activeScreen?: string, limit = 500): boolean {
+            if (object.fp && this.mergeRepeat(object)) return true;
+
+            if ((object.repeat_n ?? 1) > 1) {
+                object.repeat = mergeRepeat(
+                    undefined,
+                    object.date_time,
+                    object.request_id,
+                    object.date_time,
+                    object.repeat_n! - 1,
+                    object.request_id
+                );
+            }
+
             if (!object.index) {
                 object.index = String(++payloadCount);
             }
@@ -85,6 +133,7 @@ export const usePayloadStore = defineStore('payload', {
             if (rawObject.type !== 'screen' && activeScreen && rawObject.to_screen?.screen_name === activeScreen) {
                 this.filteredPayload.push(rawObject);
             }
+            return false;
         },
         get(screen: string): Payload[] {
             return this.byScreen.get(screen) ?? (NO_PAYLOADS as Payload[]);

@@ -45,6 +45,15 @@ export function toInternal(item: EnvelopeV5, frame: Pick<FrameV5, 'project' | 't
         return out;
     }
 
+    if (item.type === 'repeat') {
+        const body = (item.body ?? {}) as { fp?: unknown; n?: unknown };
+        if (typeof body.fp !== 'string' || body.fp === '') return [];
+        const n = typeof body.n === 'number' && Number.isInteger(body.n) && body.n > 0 ? body.n : 1;
+        const repeat: Record<string, any> = { id: item.id, type: 'repeat', repeat: { fp: body.fp, n }, request_id: item.trace ?? frame.trace ?? '' };
+        if (item.at !== undefined) repeat.sent_at = item.at / 1000;
+        return [repeat];
+    }
+
     const job = item.job ?? frame.job ?? null;
     const type = fromWire(item.type, item.body);
     const message: Record<string, any> = {
@@ -69,6 +78,7 @@ export function toInternal(item: EnvelopeV5, frame: Pick<FrameV5, 'project' | 't
     if (ui.color) message.color = ui.color;
     if (item.truncated === true || (item.body as { truncated?: unknown } | null)?.truncated === true) message.truncated = true;
     if (item.at !== undefined) message.sent_at = item.at / 1000;
+    if (item.fp) message.fp = item.fp;
 
     return [message];
 }

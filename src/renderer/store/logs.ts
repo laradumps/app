@@ -3,6 +3,7 @@ import { defineStore } from 'pinia';
 import { CodeSnippet, Payload } from '@ui/types/Payload';
 import { IdeHandle } from '@ui/types/IdeHandle';
 import { useSettingsStore } from '@ui/stores/settings';
+import { mergeRepeat, type RepeatInfo } from '@ui/utils/repeats';
 
 export type Log = {
     log_id: string;
@@ -22,6 +23,9 @@ export type Log = {
         environment: string;
     };
     channel?: string;
+    fp?: string;
+    request_id?: string;
+    repeat?: RepeatInfo;
 };
 
 type State = {
@@ -90,6 +94,10 @@ export const useLogStore = defineStore('logStore', {
                 return;
             }
 
+            if (content.fp && this._mergeRepeat(content)) {
+                return;
+            }
+
             const rawId = content.log_application.context[1];
             const log_id = `log_${rawId}`;
 
@@ -106,6 +114,30 @@ export const useLogStore = defineStore('logStore', {
                     trim(this.incoming, this.pageSize * MAX_BUFFERED_PAGES);
                 }
             }
+        },
+        _mergeRepeat(content: Payload): boolean {
+            for (const bucket of [this.logs, this.incoming]) {
+                const previous = Object.values(bucket).find((log) => log.fp === content.fp);
+                if (!previous) continue;
+
+                const at = new Date();
+                bucket[previous.log_id] = markRaw({
+                    ...previous,
+                    created_at: at,
+                    request_id: content.request_id || previous.request_id,
+                    repeat: mergeRepeat(
+                        previous.repeat,
+                        previous.created_at,
+                        previous.request_id,
+                        at,
+                        content.repeat_n ?? 1,
+                        content.request_id
+                    )
+                });
+                if (bucket === this.logs) this.store();
+                return true;
+            }
+            return false;
         },
         _bucketForNewLog(): Record<string, Log> {
             return Object.keys(this.logs).length >= this.pageSize ? this.incoming : this.logs;
@@ -157,7 +189,20 @@ export const useLogStore = defineStore('logStore', {
                 queries: log_application.queries || [],
                 requests: log_application.request || [],
                 related_job: payload.related_job || undefined,
-                app: log_application.app || undefined
+                app: log_application.app || undefined,
+                ...(payload.fp ? { fp: payload.fp, request_id: payload.request_id || '' } : {}),
+                ...((payload.repeat_n ?? 1) > 1
+                    ? {
+                          repeat: mergeRepeat(
+                              undefined,
+                              new Date(),
+                              payload.request_id,
+                              new Date(),
+                              payload.repeat_n! - 1,
+                              payload.request_id
+                          )
+                      }
+                    : {})
             });
         },
         _parseColor(level: string) {

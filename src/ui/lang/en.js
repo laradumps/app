@@ -368,6 +368,15 @@ export default {
         hide_vendor: 'Hide vendor frame | Hide {n} vendor frames'
     },
     filter_levels: 'Filter Levels',
+    repeats: {
+        title: 'Occurrences',
+        times: 'times',
+        first: 'first',
+        last: 'last',
+        requests: 'requests',
+        first_content: 'Content and context of the first occurrence.',
+        badge: '{n} times since {time}'
+    },
     tail_log: {
         select_log_file: 'Select log file',
         log_files: 'Log files',

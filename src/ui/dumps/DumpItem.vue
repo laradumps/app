@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import DumpLink from '@ui/dumps/DumpLink.vue';
+import RepeatBadge from '@ui/repeats/RepeatBadge.vue';
 import { keyTarget } from '@ui/utils/keyTarget';
 import { varLabel } from '@ui/utils/helpers';
 import DumpJson from '@ui/dumps/DumpJson.vue';
@@ -444,6 +445,7 @@ onUnmounted(() => {
                         class="shrink-0 px-1.5 rounded bg-warning/15 text-warning text-ld-2xs font-medium uppercase tracking-wide"
                         >truncated</span
                     >
+                    <RepeatBadge :repeat="payload.repeat" />
                     <DumpLink
                         v-if="payload.ide_handle?.real_path"
                         :ide-handler="payload.ide_handle"

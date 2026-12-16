@@ -52,6 +52,7 @@ export const Envelope = z.object({
     ui: Ui.optional(),
     ctx: z.record(z.string(), z.unknown()).optional(),
     truncated: z.boolean().optional(),
+    fp: text(64).optional(),
     /** Code around `src`, only where the app cannot read the file itself (remote servers, jobs, logs). */
     snippet: z.array(z.unknown()).optional(),
     body: z.unknown()

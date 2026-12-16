@@ -1,5 +1,6 @@
 import { ipcMain, type BrowserWindow } from 'electron';
 import { contractEvents, frameToInternal } from '../shared/contract.ts';
+import { RepeatMemory, localFingerprint } from '../shared/repeats.ts';
 import express from 'express';
 import { randomUUID } from 'crypto';
 import type { Server } from 'http';
@@ -30,6 +31,7 @@ let lastLegacyNotice = 0;
 let lastOutdatedNotice = 0;
 
 const queue: DumpMessage[] = [];
+const repeats = new RepeatMemory();
 
 const enqueue = (item: DumpMessage) => {
     queue.push(item);
@@ -79,6 +81,11 @@ export function ingestDump(body: Record<string, any> | null | undefined, at?: Da
     if (!body || typeof body.type !== 'string' || body.type === '') return;
 
     body.date_time = at ?? new Date();
+    if (body.fp) repeats.remember(body);
+    else {
+        const fp = localFingerprint(body);
+        if (fp) body.fp = fp;
+    }
     const arg: DumpMessage = { type: body.type, content: body };
     notifyDump(arg);
 
@@ -256,8 +263,19 @@ app.post('/v5/ingest', (req, res) => {
     const { messages, errors } = frameToInternal(req.body);
     if (errors.some((error) => error.index === -1)) return res.status(422).send({ accepted: 0, errors });
 
-    for (const message of messages) ingestDump(message);
-    return res.status(errors.length ? 422 : 200).send({ accepted: messages.length, errors });
+    const missing: string[] = [];
+    for (const message of messages) {
+        if (message.type !== 'repeat') {
+            ingestDump(message);
+            continue;
+        }
+        const full = repeats.resolve(message);
+        if (full) ingestDump(full);
+        else missing.push(message.repeat.fp);
+    }
+    return res
+        .status(errors.length ? 422 : 200)
+        .send({ accepted: messages.length, errors, repeat: true, ...(missing.length ? { missing } : {}) });
 });
 
 app.use((req, res, next) => {

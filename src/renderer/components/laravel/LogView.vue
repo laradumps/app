@@ -31,6 +31,8 @@ import IconPause from '@/components/Icons/IconPause.vue';
 import { usePauseLogsStore } from '@/store/pauses';
 import DumpQuery from '@ui/dumps/DumpQuery.vue';
 import DumpLink from '@ui/dumps/DumpLink.vue';
+import RepeatBadge from '@ui/repeats/RepeatBadge.vue';
+import RepeatOccurrences from '@ui/repeats/RepeatOccurrences.vue';
 import CodeSnippetPanel from '@/components/laravel/CodeSnippet.vue';
 import { copyLogToMarkdown } from '@/utils/logToMarkdown';
 import { isDumpTree } from '@ui/utils/dumpTree';
@@ -774,9 +776,13 @@ const toolButton = (active: boolean) => [
                                 </div>
                             </div>
 
-                            <span class="font-mono text-ld-xs text-base-content/40 tabular-nums whitespace-nowrap">{{
-                                dayjs(log.created_at).format('HH:mm:ss')
-                            }}</span>
+                            <span
+                                class="flex items-center gap-2 font-mono text-ld-xs text-base-content/40 tabular-nums whitespace-nowrap"
+                                ><RepeatBadge
+                                    :repeat="log.repeat"
+                                    :tone="BUCKET_BADGE[levelBucket(log.level)]"
+                                />{{ dayjs(log.created_at).format('HH:mm:ss') }}</span
+                            >
                         </div>
 
                         <div
@@ -786,7 +792,7 @@ const toolButton = (active: boolean) => [
                             <div
                                 class="grid gap-2.5"
                                 :class="
-                                    contextOf(log) || hasRequest(log)
+                                    log.repeat || contextOf(log) || hasRequest(log)
                                         ? 'grid-cols-1 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]'
                                         : 'grid-cols-1'
                                 "
@@ -825,144 +831,157 @@ const toolButton = (active: boolean) => [
                                 </div>
 
                                 <div
-                                    v-if="contextOf(log) || hasRequest(log)"
-                                    class="min-w-0 max-h-80 overflow-auto px-3 py-2.5 rounded-lg border border-base-content/10 bg-base-200/80"
+                                    v-if="log.repeat || contextOf(log) || hasRequest(log)"
+                                    class="min-w-0 flex flex-col gap-2.5"
                                 >
-                                    <div class="flex items-center justify-between gap-2 mb-2">
-                                        <span
-                                            class="text-ld-2xs font-semibold uppercase tracking-wider text-base-content/40"
-                                            >Details</span
-                                        >
-                                        <div class="flex items-center gap-1">
-                                            <button
-                                                v-if="contextOf(log)"
-                                                type="button"
-                                                class="px-2 py-0.5 rounded-ld-sm border text-ld-xs font-medium cursor-pointer transition-colors"
-                                                :class="
-                                                    activeDetailTab(log) === 'context'
-                                                        ? 'border-base-content/20 bg-base-content/10 text-base-content'
-                                                        : 'border-base-content/10 text-base-content/55 hover:text-base-content'
-                                                "
-                                                @click="setDetailTab(log.log_id, 'context')"
-                                            >
-                                                {{ $t('tail_log.context') }}
-                                            </button>
-                                            <button
-                                                v-if="hasRequest(log)"
-                                                type="button"
-                                                class="px-2 py-0.5 rounded-ld-sm border text-ld-xs font-medium cursor-pointer transition-colors"
-                                                :class="
-                                                    activeDetailTab(log) === 'request'
-                                                        ? 'border-base-content/20 bg-base-content/10 text-base-content'
-                                                        : 'border-base-content/10 text-base-content/55 hover:text-base-content'
-                                                "
-                                                @click="setDetailTab(log.log_id, 'request')"
-                                            >
-                                                Request
-                                            </button>
-                                        </div>
-                                    </div>
-
+                                    <RepeatOccurrences
+                                        v-if="log.repeat"
+                                        :repeat="log.repeat"
+                                        :last="log.created_at"
+                                        :bar="BUCKET_DOT[levelBucket(log.level)]"
+                                    />
                                     <div
-                                        v-if="contextOf(log) && activeDetailTab(log) === 'context'"
-                                        class="text-xs font-mono"
-                                        :aria-label="$t('tail_log.context')"
+                                        v-if="contextOf(log) || hasRequest(log)"
+                                        class="min-w-0 max-h-80 overflow-auto px-3 py-2.5 rounded-lg border border-base-content/10 bg-base-200/80"
                                     >
-                                        <div v-safe-html="contextOf(log)"></div>
-                                    </div>
-
-                                    <div
-                                        v-else-if="hasRequest(log) && activeDetailTab(log) === 'request'"
-                                        class="space-y-3 text-xs"
-                                    >
-                                        <div
-                                            v-if="Object.keys(log.requests?.routeContext || {}).length > 0"
-                                            class="space-y-1"
-                                        >
+                                        <div class="flex items-center justify-between gap-2 mb-2">
                                             <span
                                                 class="text-ld-2xs font-semibold uppercase tracking-wider text-base-content/40"
-                                                >Routing</span
+                                                >Details</span
                                             >
-                                            <div class="space-y-1 font-mono text-ld-xs">
-                                                <div
-                                                    v-if="log.requests.routeContext?.routeName"
-                                                    class="flex justify-between gap-2 px-2 py-1 rounded bg-base-content/[0.04]"
+                                            <div class="flex items-center gap-1">
+                                                <button
+                                                    v-if="contextOf(log)"
+                                                    type="button"
+                                                    class="px-2 py-0.5 rounded-ld-sm border text-ld-xs font-medium cursor-pointer transition-colors"
+                                                    :class="
+                                                        activeDetailTab(log) === 'context'
+                                                            ? 'border-base-content/20 bg-base-content/10 text-base-content'
+                                                            : 'border-base-content/10 text-base-content/55 hover:text-base-content'
+                                                    "
+                                                    @click="setDetailTab(log.log_id, 'context')"
                                                 >
-                                                    <span class="text-base-content/45">route</span>
-                                                    <span class="text-base-content text-right break-all">{{
-                                                        log.requests.routeContext.routeName
-                                                    }}</span>
-                                                </div>
-                                                <div
-                                                    v-if="log.requests.routeContext?.controller"
-                                                    class="flex justify-between gap-2 px-2 py-1 rounded bg-base-content/[0.04]"
+                                                    {{ $t('tail_log.context') }}
+                                                </button>
+                                                <button
+                                                    v-if="hasRequest(log)"
+                                                    type="button"
+                                                    class="px-2 py-0.5 rounded-ld-sm border text-ld-xs font-medium cursor-pointer transition-colors"
+                                                    :class="
+                                                        activeDetailTab(log) === 'request'
+                                                            ? 'border-base-content/20 bg-base-content/10 text-base-content'
+                                                            : 'border-base-content/10 text-base-content/55 hover:text-base-content'
+                                                    "
+                                                    @click="setDetailTab(log.log_id, 'request')"
                                                 >
-                                                    <span class="text-base-content/45">controller</span>
-                                                    <span class="text-base-content text-right break-all">{{
-                                                        log.requests.routeContext.controller
-                                                    }}</span>
-                                                </div>
-                                                <div
-                                                    v-if="log.requests.routeContext?.middleware"
-                                                    class="flex justify-between gap-2 px-2 py-1 rounded bg-base-content/[0.04]"
-                                                >
-                                                    <span class="text-base-content/45">middleware</span>
-                                                    <span class="text-base-content text-right break-all">{{
-                                                        log.requests.routeContext.middleware
-                                                    }}</span>
-                                                </div>
+                                                    Request
+                                                </button>
                                             </div>
                                         </div>
 
                                         <div
-                                            v-if="log.requests.headers && Object.keys(log.requests.headers).length > 0"
-                                            class="space-y-1"
+                                            v-if="contextOf(log) && activeDetailTab(log) === 'context'"
+                                            class="text-xs font-mono"
+                                            :aria-label="$t('tail_log.context')"
                                         >
-                                            <span
-                                                class="text-ld-2xs font-semibold uppercase tracking-wider text-base-content/40"
-                                                >Headers</span
-                                            >
-                                            <div class="space-y-1 font-mono text-ld-xs">
-                                                <div
-                                                    v-for="(value, key) in log.requests.headers"
-                                                    :key="key"
-                                                    class="flex justify-between gap-2 px-2 py-1 rounded bg-base-content/[0.04]"
-                                                >
-                                                    <span class="text-base-content/45 shrink-0">{{ key }}</span>
-                                                    <span class="text-base-content text-right break-all">{{
-                                                        value
-                                                    }}</span>
-                                                </div>
-                                            </div>
+                                            <div v-safe-html="contextOf(log)"></div>
                                         </div>
 
                                         <div
-                                            v-if="log.requests.body"
-                                            class="space-y-1"
+                                            v-else-if="hasRequest(log) && activeDetailTab(log) === 'request'"
+                                            class="space-y-3 text-xs"
                                         >
-                                            <span
-                                                class="text-ld-2xs font-semibold uppercase tracking-wider text-base-content/40"
-                                                >Body</span
-                                            >
-                                            <pre
-                                                class="overflow-x-auto rounded bg-base-content/[0.04] px-2.5 py-1.5 font-mono text-ld-xs text-base-content"
-                                            ><code>{{ log.requests.body }}</code></pre>
-                                        </div>
-
-                                        <div
-                                            v-if="log.queries && log.queries.length > 0"
-                                            class="space-y-1.5"
-                                        >
-                                            <span
-                                                class="text-ld-2xs font-semibold uppercase tracking-wider text-base-content/40"
-                                                >Queries</span
-                                            >
                                             <div
-                                                v-for="(query, queryIndex) in log.queries"
-                                                :key="queryIndex"
-                                                class="rounded bg-base-content/[0.04] p-2"
+                                                v-if="Object.keys(log.requests?.routeContext || {}).length > 0"
+                                                class="space-y-1"
                                             >
-                                                <DumpQuery :query="query" />
+                                                <span
+                                                    class="text-ld-2xs font-semibold uppercase tracking-wider text-base-content/40"
+                                                    >Routing</span
+                                                >
+                                                <div class="space-y-1 font-mono text-ld-xs">
+                                                    <div
+                                                        v-if="log.requests.routeContext?.routeName"
+                                                        class="flex justify-between gap-2 px-2 py-1 rounded bg-base-content/[0.04]"
+                                                    >
+                                                        <span class="text-base-content/45">route</span>
+                                                        <span class="text-base-content text-right break-all">{{
+                                                            log.requests.routeContext.routeName
+                                                        }}</span>
+                                                    </div>
+                                                    <div
+                                                        v-if="log.requests.routeContext?.controller"
+                                                        class="flex justify-between gap-2 px-2 py-1 rounded bg-base-content/[0.04]"
+                                                    >
+                                                        <span class="text-base-content/45">controller</span>
+                                                        <span class="text-base-content text-right break-all">{{
+                                                            log.requests.routeContext.controller
+                                                        }}</span>
+                                                    </div>
+                                                    <div
+                                                        v-if="log.requests.routeContext?.middleware"
+                                                        class="flex justify-between gap-2 px-2 py-1 rounded bg-base-content/[0.04]"
+                                                    >
+                                                        <span class="text-base-content/45">middleware</span>
+                                                        <span class="text-base-content text-right break-all">{{
+                                                            log.requests.routeContext.middleware
+                                                        }}</span>
+                                                    </div>
+                                                </div>
+                                            </div>
+
+                                            <div
+                                                v-if="
+                                                    log.requests.headers && Object.keys(log.requests.headers).length > 0
+                                                "
+                                                class="space-y-1"
+                                            >
+                                                <span
+                                                    class="text-ld-2xs font-semibold uppercase tracking-wider text-base-content/40"
+                                                    >Headers</span
+                                                >
+                                                <div class="space-y-1 font-mono text-ld-xs">
+                                                    <div
+                                                        v-for="(value, key) in log.requests.headers"
+                                                        :key="key"
+                                                        class="flex justify-between gap-2 px-2 py-1 rounded bg-base-content/[0.04]"
+                                                    >
+                                                        <span class="text-base-content/45 shrink-0">{{ key }}</span>
+                                                        <span class="text-base-content text-right break-all">{{
+                                                            value
+                                                        }}</span>
+                                                    </div>
+                                                </div>
+                                            </div>
+
+                                            <div
+                                                v-if="log.requests.body"
+                                                class="space-y-1"
+                                            >
+                                                <span
+                                                    class="text-ld-2xs font-semibold uppercase tracking-wider text-base-content/40"
+                                                    >Body</span
+                                                >
+                                                <pre
+                                                    class="overflow-x-auto rounded bg-base-content/[0.04] px-2.5 py-1.5 font-mono text-ld-xs text-base-content"
+                                                ><code>{{ log.requests.body }}</code></pre>
+                                            </div>
+
+                                            <div
+                                                v-if="log.queries && log.queries.length > 0"
+                                                class="space-y-1.5"
+                                            >
+                                                <span
+                                                    class="text-ld-2xs font-semibold uppercase tracking-wider text-base-content/40"
+                                                    >Queries</span
+                                                >
+                                                <div
+                                                    v-for="(query, queryIndex) in log.queries"
+                                                    :key="queryIndex"
+                                                    class="rounded bg-base-content/[0.04] p-2"
+                                                >
+                                                    <DumpQuery :query="query" />
+                                                </div>
                                             </div>
                                         </div>
                                     </div>

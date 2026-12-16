@@ -1,3 +1,4 @@
+import type { RepeatInfo } from '@ui/utils/repeats';
 import type { DumpTree } from '@ui/utils/dumpTree';
 import { IdeHandle } from '@ui/types/IdeHandle';
 
@@ -169,6 +170,9 @@ export interface Payload {
     xdebug: any; // todo
     date_time: Date;
     truncated?: boolean;
+    fp?: string;
+    repeat_n?: number;
+    repeat?: RepeatInfo;
     application_path: string;
     dump?: DumpPayload;
     dump_group?: GroupedDumpPayload;

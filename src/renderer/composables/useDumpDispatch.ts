@@ -86,12 +86,12 @@ export function useDumpDispatch(nav: ScreenNavigation) {
         content.projectInfo = currentProjectStore.projectInfo;
 
         const limit = settingsStore.settings.limit_dumps || 500;
-        payloadStore.add(content, screenStore.screen, limit);
+        const merged = payloadStore.add(content, screenStore.screen, limit);
 
         maximizeApp(content.auto_invoke_app);
 
         const targetScreen = content.to_screen?.screen_name;
-        if (targetScreen) {
+        if (targetScreen && !merged) {
             const newWindow = content.to_screen.new_window;
 
             if (newWindow) {
