@@ -4,7 +4,6 @@ import { createApp, ref, type App } from 'vue';
 import { createPinia } from 'pinia';
 import hljs from 'highlight.js/lib/core';
 import php from 'highlight.js/lib/languages/php';
-import hljsVuePlugin from '@highlightjs/vue-plugin';
 import { vSafeHtml } from '@ui/utils/sanitizeHtml';
 import clipboard from '@ui/plugins/clipboard';
 import { i18n } from './i18n';
@@ -137,7 +136,6 @@ function openDrawer(boot: LensBoot) {
     // Payloads carry no date_time, and the request list already groups them.
     settings.grouped_by_time = false;
     app.use(i18n);
-    app.use(hljsVuePlugin);
     app.use(clipboard);
     app.directive('safe-html', vSafeHtml);
     app.provide('lensDrawerOpen', drawerOpen);

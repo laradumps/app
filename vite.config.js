@@ -36,11 +36,8 @@ export default defineConfig({
                         ) {
                             return 'vendor-vue';
                         }
-                        if (id.includes('highlight.js') || id.includes('@highlightjs')) {
+                        if (id.includes('highlight.js')) {
                             return 'vendor-highlight';
-                        }
-                        if (id.includes('chart.js')) {
-                            return 'vendor-chart';
                         }
                         if (id.includes('dayjs') || id.includes('humanize-duration') || id.includes('sql-formatter')) {
                             return 'vendor-utils';
