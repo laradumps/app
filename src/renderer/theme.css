@@ -959,10 +959,12 @@ html[data-fluent]:not([data-theme^='ld-']) #navbar-views [data-ld-part='tab-labe
 html[data-fluent]:not([data-theme^='ld-']) #navbar-views .ld-tab.is-active {
     box-shadow: none !important;
     background-color: var(--win-layer);
-    color: var(--color-base-content) !important;
 }
 html[data-fluent] :where(#navbar-views) .ld-tab.is-active {
     color: var(--color-base-content);
+}
+html[data-fluent]:not([data-theme^='ld-']) #navbar-views .ld-tab.is-active {
+    color: var(--color-base-content) !important;
 }
 html[data-fluent] :where(#navbar-views) .ld-tab.is-active * {
     color: inherit;
@@ -1552,7 +1554,7 @@ html[data-mac-native] .ld-mac-group > button {
     height: 28px;
     padding-inline: 7px;
     border-radius: 6px;
-    font-size: 12px;
+    font-size: var(--mac-text-control);
     font-weight: 500;
     color: color-mix(in oklab, var(--color-base-content) 68%, transparent);
     background: transparent;
@@ -1623,7 +1625,10 @@ html[data-mac-native] .ld-mac-search input::placeholder {
 html[data-mac-native] .ld-mac-kbd {
     padding-inline: 2px;
     border-radius: 4px;
-    font: 500 11px / 16px var(--font-mono);
+    font-family: var(--font-mono);
+    font-size: var(--mac-text-secondary);
+    font-weight: 500;
+    line-height: 16px;
     color: color-mix(in oklab, currentColor 60%, transparent);
     background: transparent;
 }
