@@ -16,7 +16,9 @@ export async function fetchData(endpoint: string, data?: any) {
         const response = await fetch(`${API_BASE}/${endpoint}`, options);
 
         if (!response.ok) {
-            return { error: `Failed to fetch ${endpoint}: ${response.statusText}` };
+            const body = await response.json().catch(() => null);
+            const detail = typeof body?.error === 'string' ? body.error : response.statusText;
+            return { error: `Failed to fetch ${endpoint}: ${detail}` };
         }
 
         return await response.json();

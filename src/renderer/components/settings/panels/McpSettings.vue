@@ -22,6 +22,8 @@ const tools = [
     { name: 'get_dumps', description: 'All dumps.' },
     { name: 'get_project_info', description: 'The current project.' },
     { name: 'search_dumps', description: 'Search dumps and logs.' },
+    { name: 'lens_requests', description: 'Requests Lens recorded, with N+1, slow and error flags.' },
+    { name: 'lens_request', description: 'One Lens request: queries by shape, errors, jobs, HTTP calls, timeline.' },
     { name: 'analyze_last_exception', description: 'Prompt: analyze the latest exception or error log.' },
     { name: 'summarize_logs', description: 'Prompt: summarize recent application logs.' }
 ];

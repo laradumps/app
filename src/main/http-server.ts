@@ -7,6 +7,8 @@ import type { Server } from 'http';
 import { isAllowed, TOKEN_HEADER } from './server-auth';
 import { applyLimit, slimForMcp } from './http-utils';
 import { LOCK_ID, PauseLocks } from './pause-locks.ts';
+import { readLensStore } from './lens-files.ts';
+import { findLensRecord, lensDigest, lensRows, LENS_RECORD_ID } from '../shared/lens-mcp.ts';
 
 const PORT = 9191;
 const QUERY_TIMEOUT_MS = 5000;
@@ -397,6 +399,66 @@ app.post('/api/mcp/clear-dumps', (req, res) =>
 app.post('/api/mcp/toggle-env', (req, res) =>
     runAction(res, 'action:toggle-env', { env: req.body?.env, action: req.body?.action }, 'Store not initialized')
 );
+
+// Lens: the requests the Laravel package recorded, read from the selected project's store on disk.
+const LENS_EMPTY =
+    'Lens has no requests for this project. It records while APP_DEBUG=true and keeps each page 10 minutes after its last request.';
+
+const lensRecords = async (res) => {
+    const result = await queryRenderer('project-info');
+    if (sendDown(res, result)) return null;
+    if (result.body?.disabled) {
+        res.status(503).send({ error: 'MCP is turned off in LaraDumps settings' });
+        return null;
+    }
+    const projectPath = result.body?.data?.path;
+    if (typeof projectPath !== 'string' || projectPath === '') {
+        res.status(404).send({ error: 'No project is selected in LaraDumps' });
+        return null;
+    }
+    const read = readLensStore(projectPath);
+    if (!read.exists || read.records.length === 0) {
+        res.status(404).send({ error: LENS_EMPTY, store: read.dir });
+        return null;
+    }
+    return { projectPath, records: read.records };
+};
+
+app.get('/api/mcp/lens/requests', async (req, res) => {
+    try {
+        const store = await lensRecords(res);
+        if (!store) return;
+        const rows = lensRows(store.records, {
+            issues: req.query.issues === 'true' || req.query.issues === '1',
+            route: typeof req.query.route === 'string' ? req.query.route.slice(0, 200) : undefined,
+            kind: typeof req.query.kind === 'string' ? req.query.kind.slice(0, 20) : undefined,
+            limit: parseInt(String(req.query.limit ?? ''), 10) || undefined
+        });
+        res.send({ total: store.records.length, rows });
+    } catch (e) {
+        console.error('[MCP Lens Error]', e);
+        res.status(500).send({ error: String(e) });
+    }
+});
+
+app.get('/api/mcp/lens/requests/:id', async (req, res) => {
+    try {
+        const id = String(req.params.id);
+        if (id !== 'latest' && !LENS_RECORD_ID.test(id)) return res.status(400).send({ error: 'Invalid request id' });
+        const store = await lensRecords(res);
+        if (!store) return;
+        const record = findLensRecord(store.records, id);
+        if (!record) {
+            return res.status(404).send({
+                error: `No request ${id}. Lens keeps each page 10 minutes after its last request: list them with lens_requests.`
+            });
+        }
+        res.send({ id: record.id, markdown: lensDigest(record, { bases: [store.projectPath] }) });
+    } catch (e) {
+        console.error('[MCP Lens Error]', e);
+        res.status(500).send({ error: String(e) });
+    }
+});
 
 ipcMain.on('renderer:ready', (event) => {
     const win = getWindow();
