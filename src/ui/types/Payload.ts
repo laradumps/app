@@ -180,6 +180,7 @@ export interface Payload {
     queries?: QueriesPayload;
     query?: QueryPayload;
     time_track?: TimeTrackPayload;
+    pause?: { lock: string; timeout?: number };
     html?: string;
     mail: MailPayload;
     color?: string;

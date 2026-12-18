@@ -9,6 +9,7 @@ import DumpModel from '@ui/dumps/DumpModel.vue';
 import DumpTable from '@ui/dumps/DumpTable.vue';
 import DumpHTML from '@ui/dumps/DumpHTML.vue';
 import DumpTimeTrack from '@ui/dumps/DumpTimeTrack.vue';
+import DumpPause from '@ui/dumps/DumpPause.vue';
 import DumpContains from '@ui/dumps/DumpContains.vue';
 import DumpMailable from '@ui/dumps/DumpMailable.vue';
 import DumpIsJson from '@ui/dumps/DumpIsJson.vue';
@@ -667,6 +668,12 @@ onUnmounted(() => {
                     <!-- Time Track -->
                     <DumpTimeTrack
                         v-else-if="payload.type === 'time_track' && payload.time_track"
+                        :payload="payload"
+                    />
+
+                    <!-- ds()->pause(): Continue releases the PHP side -->
+                    <DumpPause
+                        v-else-if="payload.type === 'pause' && payload.pause"
                         :payload="payload"
                     />
 

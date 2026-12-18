@@ -255,6 +255,7 @@ export function useDumpDispatch(nav: ScreenNavigation) {
         validate: handleValidate,
         dump_group: handleDump,
         time_track: handleTimeTrack,
+        pause: passthroughHandler,
         profiler: handleProfile,
         'tail-log:entries': nav.handleTailEntries,
         'tail-log:reset': nav.handleTailReset,

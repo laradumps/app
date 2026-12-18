@@ -6,6 +6,7 @@ import { randomUUID } from 'crypto';
 import type { Server } from 'http';
 import { isAllowed, TOKEN_HEADER } from './server-auth';
 import { applyLimit, slimForMcp } from './http-utils';
+import { LOCK_ID, PauseLocks } from './pause-locks.ts';
 
 const PORT = 9191;
 const QUERY_TIMEOUT_MS = 5000;
@@ -32,6 +33,7 @@ let lastOutdatedNotice = 0;
 
 const queue: DumpMessage[] = [];
 const repeats = new RepeatMemory();
+const pauseLocks = new PauseLocks();
 
 const enqueue = (item: DumpMessage) => {
     queue.push(item);
@@ -265,6 +267,8 @@ app.post('/v5/ingest', (req, res) => {
 
     const missing: string[] = [];
     for (const message of messages) {
+        // ds()->pause(): hold the lock before the card shows, so the first poll already finds it.
+        if (message.type === 'pause') pauseLocks.add(message.pause?.lock, message.pause?.timeout);
         if (message.type !== 'repeat') {
             ingestDump(message);
             continue;
@@ -277,6 +281,22 @@ app.post('/v5/ingest', (req, res) => {
         .status(errors.length ? 422 : 200)
         .send({ accepted: messages.length, errors, repeat: true, ...(missing.length ? { missing } : {}) });
 });
+
+// ds()->pause() polls this until the user presses Continue or the pause times out.
+app.get('/v5/locks/:id', (req, res) => {
+    const id = String(req.params.id);
+    if (!LOCK_ID.test(id)) return res.status(400).send({ error: 'Invalid lock id' });
+    res.send({ active: pauseLocks.isActive(id) });
+});
+
+ipcMain.handle('pause.continue', (_event, args: { lock?: unknown; all?: unknown }) => {
+    if (args?.all === true) return { released: pauseLocks.releaseAll() };
+    return { released: pauseLocks.release(args?.lock) ? 1 : 0 };
+});
+
+ipcMain.handle('pause.state', (_event, args: { lock?: unknown }) => ({
+    active: typeof args?.lock === 'string' && pauseLocks.isActive(args.lock)
+}));
 
 app.use((req, res, next) => {
     console.log(`[HTTP Server] ${req.method} ${req.path}`);
@@ -418,6 +438,7 @@ export const startHttpServer = (options: {
 export const serverStatus = () => ({ listening: Boolean(server?.listening), error: listenError });
 
 export const closeHttpServer = () => {
+    pauseLocks.releaseAll();
     if (!server) return;
     const current = server;
     server = null;

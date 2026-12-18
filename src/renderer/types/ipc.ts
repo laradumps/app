@@ -33,6 +33,7 @@ export interface IpcReceiveEvents {
     json_validate: { content: Payload };
     validate: { content: Payload };
     time_track: { content: Payload };
+    pause: { content: Payload };
     brain: { content: Payload };
     profiler: { content: Payload };
 

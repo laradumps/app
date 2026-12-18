@@ -3,7 +3,7 @@ export type StatusRow = { label: string; detail: string; tone: Tone };
 export type StatusClickAction = 'reveal-dump' | 'toggle-lens' | 'reveal';
 export type XdebugMode = 'off' | 'debug' | 'arming' | 'disarming' | 'failed';
 
-const USER_DUMP_TYPES = ['dump', 'dump_group', 'html', 'json', 'json_validate', 'mailable', 'model', 'query', 'table', 'time_track', 'validate'];
+const USER_DUMP_TYPES = ['dump', 'dump_group', 'html', 'json', 'json_validate', 'mailable', 'model', 'pause', 'query', 'table', 'time_track', 'validate'];
 const UPDATE_TYPES = ['clear', 'color', 'context', 'label', 'screen'];
 
 export const isUserDump = (type: string): boolean => USER_DUMP_TYPES.includes(type);

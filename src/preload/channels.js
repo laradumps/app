@@ -74,6 +74,8 @@ export const SEND = [
 ];
 
 export const INVOKE = [
+    'pause.continue',
+    'pause.state',
     'get-mcp-server-path',
     'mcp:get-logs-buffer',
     'read-file',
@@ -166,6 +168,7 @@ export const RECEIVE = [
     'tail-log:meta',
     'tail-log:reset',
     'time_track',
+    'pause',
     'validate',
     'xdebug',
     'xdebug:mode',

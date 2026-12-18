@@ -25,6 +25,7 @@ export const DUMP_TYPES: Record<string, DumpType> = {
     mail: { screen: 'mail' },
     mailable: {},
     model: {},
+    pause: {},
     profiler: { screen: 'profiler' },
     queries: { screen: 'queries' },
     query: {},
