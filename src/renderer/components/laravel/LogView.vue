@@ -527,7 +527,7 @@ const toolButton = (active: boolean) => [
                 <div
                     role="group"
                     :aria-label="$t('level')"
-                    class="inline-flex items-center h-6 p-0.5 gap-0.5 rounded-ld-sm border border-base-content/12 bg-base-content/[0.02] shrink-0"
+                    class="inline-flex items-center h-6 p-0.5 gap-0.5 shrink-0"
                 >
                     <button
                         type="button"
