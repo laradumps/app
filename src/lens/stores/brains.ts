@@ -80,7 +80,8 @@ export const useBrainStore = defineStore('brainStore', {
             }
 
             const brain = this.brains[runWorkflowId];
-            brain.updatedAt = new Date().toISOString();
+            const at = payload.date_time ? new Date(payload.date_time) : new Date();
+            brain.updatedAt = (Number.isNaN(at.getTime()) ? new Date() : at).toISOString();
 
             if (!brain.startedAt && status === 'processing') {
                 brain.startedAt = brain.updatedAt;

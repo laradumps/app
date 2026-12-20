@@ -263,7 +263,11 @@ const filterChips = computed(() => {
                     <strong class="font-semibold text-(--lens-strong) tabular-nums">{{ stats.total }}</strong>
                     {{ stats.total === 1 ? 'call' : 'calls' }}
                 </span>
-                <span class="font-mono tabular-nums">{{ formatHttpMs(stats.totalMs) }}</span>
+                <span
+                    v-if="stats.totalMs"
+                    class="font-mono tabular-nums"
+                    >{{ formatHttpMs(stats.totalMs) }}</span
+                >
                 <span
                     v-if="stats.totalBytes"
                     class="font-mono tabular-nums"
@@ -438,6 +442,7 @@ const filterChips = computed(() => {
                                 >{{ formatHttpBytes(call.responseSize) }}</span
                             >
                             <span
+                                v-if="call.status === null || call.durationMs !== null || call.webhook"
                                 class="font-medium"
                                 :class="speedClass(call.durationMs)"
                                 >{{
@@ -446,7 +451,7 @@ const filterChips = computed(() => {
                             >
                             <span
                                 v-if="call.at !== null"
-                                class="hidden md:inline text-faint"
+                                class="hidden sm:inline text-faint"
                                 >{{ logTime(call.at) }}</span
                             >
                         </div>
@@ -768,7 +773,10 @@ const filterChips = computed(() => {
 
                     <template v-else>
                         <div class="space-y-2.5 text-xs">
-                            <div class="rounded-md bg-(--lens-inset) p-3 space-y-2">
+                            <div
+                                v-if="selectedCall.status === null || selectedCall.durationMs !== null"
+                                class="rounded-md bg-(--lens-inset) p-3 space-y-2"
+                            >
                                 <div class="flex items-center justify-between">
                                     <span class="text-muted">Duration breakdown</span>
                                     <span class="font-mono font-semibold text-(--lens-strong) tabular-nums">{{
@@ -893,6 +901,7 @@ const filterChips = computed(() => {
                                 >{{ formatHttpBytes(call.responseSize) }}</span
                             >
                             <span
+                                v-if="call.status === null || call.durationMs !== null"
                                 class="font-medium"
                                 :class="speedClass(call.durationMs)"
                                 >{{ formatHttpMs(call.durationMs) }}</span
