@@ -13,6 +13,7 @@ import {
 } from 'vue';
 import { useI18n } from 'vue-i18n';
 import AmbientBackdrop from '@/components/app/AmbientBackdrop.vue';
+import SurveyInvite from '@/components/app/SurveyInvite.vue';
 import { emptyHeroTopOffset } from '@/utils/emptyHeroOffset';
 import { emptyExample, emptyMacTitle, exampleTokens } from '@ui/empty-examples';
 import { useNativeSkin } from '@ui/composables/useWindowsNative';
@@ -180,6 +181,10 @@ watch(
                 ></span>
                 {{ pauseStore.is_paused ? t('welcome.paused') : t('welcome.listening', { address: '127.0.0.1:9191' }) }}
             </p>
+            <SurveyInvite
+                v-if="screen === 'home'"
+                class="mt-6 select-text"
+            />
         </div>
     </div>
     <div
@@ -242,6 +247,10 @@ watch(
 
             <h1 class="mt-6 text-base font-semibold text-base-content/65 select-none">{{ title }}</h1>
             <p class="mt-1 text-sm text-base-content/40 select-none">{{ t('empty_message') }}</p>
+            <SurveyInvite
+                v-if="screen === 'home'"
+                class="mt-6"
+            />
         </div>
     </div>
 </template>

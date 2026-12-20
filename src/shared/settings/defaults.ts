@@ -69,5 +69,6 @@ export const DEFAULT_SETTINGS: Settings = {
     window_blur_opacity: 0,
     window_opacity: 100,
     show_dump_notifications: false,
+    survey_invite_dismissed: 0,
     server_token: ''
 };
