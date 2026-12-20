@@ -309,8 +309,9 @@ const openMoreMenu = async (event: Event) => {
             ...(project ? [{ label: 'Environments', submenu: environmentItems() }] : []),
             { id: 'saved', label: 'Saved Dumps', enabled: savedStore.count > 0 },
             { id: 'clear-all', label: 'Clear All Screens' },
-            { separator: true },
-            { id: 'settings', label: 'Settings…', accelerator: macNative.value ? 'Cmd+,' : 'Ctrl+,' }
+            ...(macNative.value
+                ? [{ separator: true }, { id: 'settings', label: 'Settings…', accelerator: 'Cmd+,' }]
+                : [])
         ]
     });
     if (!picked) return;
@@ -1005,7 +1006,10 @@ onUnmounted(() => window.removeEventListener('resize', updateHiddenUnseen));
             </div>
         </Teleport>
 
-        <Teleport defer to="#context-menu-portal">
+        <Teleport
+            defer
+            to="#context-menu-portal"
+        >
             <EnvironmentDropdown
                 :environments="availableEnvironments"
                 :visible="showEnvironmentDropdown"
@@ -1014,7 +1018,10 @@ onUnmounted(() => window.removeEventListener('resize', updateHiddenUnseen));
             />
         </Teleport>
 
-        <Teleport defer to="#context-menu-portal">
+        <Teleport
+            defer
+            to="#context-menu-portal"
+        >
             <div
                 v-if="contextMenu.visible"
                 class="screen-context-menu fixed z-99999 bg-base-200 shadow-lg border border-base-content/10 rounded-xl p-1 min-w-40"
