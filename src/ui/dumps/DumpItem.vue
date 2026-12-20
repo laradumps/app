@@ -829,7 +829,10 @@ onUnmounted(() => {
                     </div>
 
                     <!-- Context menu -->
-                    <teleport defer to="#context-menu-portal">
+                    <teleport
+                        defer
+                        to="#context-menu-portal"
+                    >
                         <div
                             v-if="openOptions && payload.type !== 'table'"
                             class="fixed z-[99999] bg-base-200 text-base-content rounded-md shadow-lg border border-base-content/10"

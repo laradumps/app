@@ -15,7 +15,17 @@ import {
 } from '../../shared/settings/code-font';
 
 export const LIGHT_THEMES = ['laradumps-light', 'light', 'nord', 'winter', 'corporate', 'retro'];
-export const DARK_THEMES = ['laradumps', 'dark', 'dracula', 'dim', 'night', 'synthwave', 'tokyonight', 'laravel13', 'aurora'];
+export const DARK_THEMES = [
+    'laradumps',
+    'dark',
+    'dracula',
+    'dim',
+    'night',
+    'synthwave',
+    'tokyonight',
+    'laravel13',
+    'aurora'
+];
 
 const themeColors = {
     system: 'System',

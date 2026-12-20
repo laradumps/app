@@ -12,7 +12,8 @@ const columns = computed<string[]>(() => props.payload.table?.columns ?? []);
 const allRows = computed<unknown[][]>(() => props.payload.table?.rows ?? []);
 const isGrid = computed(() => columns.value.length > 0);
 
-const text = (cell: unknown): string => (typeof cell === 'object' && cell !== null ? JSON.stringify(cell) : String(cell ?? ''));
+const text = (cell: unknown): string =>
+    typeof cell === 'object' && cell !== null ? JSON.stringify(cell) : String(cell ?? '');
 
 const rows = computed(() => {
     const filter = search.value.trim().toLowerCase();
