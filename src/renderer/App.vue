@@ -202,17 +202,15 @@ onMounted(() => {
         });
     });
 
-    window.ipcRenderer.on('app:theme-dark', () => {
-        settingsStore.settings.theme = 'dim';
-        document.documentElement.setAttribute('data-theme', 'light');
-        settingsStore.update();
-    });
+    const applySystemTheme = (dark: boolean) => {
+        if (settingsStore.settings.theme !== 'system') return;
+        document.documentElement.setAttribute('data-theme', dark ? 'laradumps' : 'laradumps-light');
+    };
 
-    window.ipcRenderer.on('app:theme-light', () => {
-        settingsStore.settings.theme = 'light';
-        document.documentElement.setAttribute('data-theme', 'light');
-        settingsStore.update();
-    });
+    window.ipcRenderer.on('app:theme-dark', () => applySystemTheme(true));
+    window.ipcRenderer.on('app:theme-light', () => applySystemTheme(false));
+
+    if (settingsStore.settings.theme === 'system') window.ipcRenderer.send('native-theme');
 
     const urlParams = new URLSearchParams(window.location.search);
 

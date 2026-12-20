@@ -27,6 +27,7 @@ import {
     ExclamationTriangleIcon,
     ChevronDownIcon
 } from '@heroicons/vue/24/outline';
+import { PauseIcon } from '@heroicons/vue/20/solid';
 import { usePayloadStore } from '@ui/stores/payload';
 import VueJsonPretty from 'vue-json-pretty';
 import { useSavedDumpsStore } from '@ui/stores/saved-dumps';
@@ -290,9 +291,13 @@ const sourceName = computed(
             ?.replace(/\.php$/, '') || undefined
 );
 
+const pauseActive = ref(false);
+
 const DOT = { error: 'bg-error', info: 'bg-info', warning: 'bg-warning', success: 'bg-success' };
 
 const TAG = { error: 'text-error', info: 'text-info', warning: 'text-warning', success: 'text-success' };
+
+const TAG_BG = { error: 'bg-error/10', info: 'bg-info/10', warning: 'bg-warning/10', success: 'bg-success/10' };
 
 const getLabel = computed(() => {
     if (
@@ -385,7 +390,7 @@ onUnmounted(() => {
     <div :id="`ld-anchor-${payload.id}`">
         <div
             @mouseenter="decrementBadgeCount"
-            :class="isCleanDump ? 'px-4 py-3' : 'pl-10 pr-4 pt-2 pb-1'"
+            :class="isCleanDump ? ['px-4 py-3', pauseActive && 'bg-primary/[0.06]'] : 'pl-10 pr-4 pt-2 pb-1'"
             data-ld-part="dump"
             :data-ld-kind="payload.type"
             :data-ld-tone="tone ?? undefined"
@@ -406,16 +411,37 @@ onUnmounted(() => {
                 select();
             "
         >
+            <PauseIcon
+                v-if="!isCleanDump && pauseActive"
+                aria-hidden="true"
+                class="absolute left-3.5 top-[0.625rem] size-3.5 text-warning animate-pulse"
+            />
             <span
-                v-if="!isCleanDump"
+                v-else-if="!isCleanDump && tone"
                 aria-hidden="true"
                 class="absolute left-4 top-[0.8125rem] size-[0.5625rem] rounded-full"
-                :class="tone ? DOT[tone] : 'bg-base-content/25'"
+                :class="DOT[tone]"
             ></span>
+            <span
+                v-if="isCleanDump && (pauseActive || tone)"
+                aria-hidden="true"
+                class="absolute left-4 top-3 z-[1] w-4 h-5 flex items-center justify-center"
+            >
+                <PauseIcon
+                    v-if="pauseActive"
+                    class="size-3.5 text-primary animate-pulse"
+                />
+                <span
+                    v-else
+                    class="size-2 rounded-full"
+                    :class="DOT[tone!]"
+                ></span>
+            </span>
 
             <div
                 data-ld-part="dump-header"
-                class="collapse-title p-0! min-h-0! flex flex-col gap-1.5 cursor-default"
+                class="collapse-title p-0! min-h-0! flex flex-col cursor-default"
+                :class="isCleanDump ? 'gap-2' : 'gap-1.5'"
             >
                 <div
                     data-ld-part="dump-meta"
@@ -423,18 +449,12 @@ onUnmounted(() => {
                     class="flex items-center gap-2 min-w-0 text-base-content/50"
                     :class="
                         isCleanDump
-                            ? 'pr-0 text-xs min-h-[1.375rem]'
+                            ? 'order-last pl-6 pr-0 text-xs min-h-[1.375rem]'
                             : nativeSkin && open
                               ? 'pr-0 text-xs'
                               : 'pr-24 text-xs'
                     "
                 >
-                    <span
-                        v-if="isCleanDump"
-                        aria-hidden="true"
-                        class="relative z-[1] shrink-0 size-2 rounded-full"
-                        :class="tone ? DOT[tone] : 'bg-base-content/30'"
-                    ></span>
                     <span
                         v-if="!isCleanDump && !settingsStore.settings.grouped_by_time"
                         class="shrink-0 font-medium tabular-nums text-base-content/55"
@@ -446,7 +466,10 @@ onUnmounted(() => {
                         class="shrink-0 px-1.5 rounded bg-warning/15 text-warning text-ld-2xs font-medium uppercase tracking-wide"
                         >truncated</span
                     >
-                    <RepeatBadge :repeat="payload.repeat" />
+                    <RepeatBadge
+                        v-if="!isCleanDump"
+                        :repeat="payload.repeat"
+                    />
                     <DumpLink
                         v-if="payload.ide_handle?.real_path"
                         :ide-handler="payload.ide_handle"
@@ -454,31 +477,30 @@ onUnmounted(() => {
                         :line-only="fileInHeader"
                         class="hover:text-primary"
                         :class="[
-                            isCleanDump ? 'font-sans font-medium text-base-content/90' : '',
+                            isCleanDump
+                                ? 'font-sans text-base-content/70 underline decoration-base-content/20 underline-offset-[3px]'
+                                : '',
                             !open && collapsedPreview ? 'shrink-0 max-w-[14rem]' : 'min-w-0'
                         ]"
                     />
                     <span
-                        v-if="getLabel !== payload.type"
+                        v-if="getLabel !== payload.type && !(isCleanDump && open)"
                         class="min-w-0 truncate font-mono font-semibold"
                         :title="getLabel"
                         :class="tone ? TAG[tone] : 'text-base-content/75'"
                         >{{ getLabel }}</span
                     >
                     <span
-                        v-if="isCleanDump && payload.type === 'dump' && dumpVar"
+                        v-if="isCleanDump && !open && payload.type === 'dump' && dumpVar"
                         class="min-w-0 truncate font-mono text-base-content/45"
                         :title="dumpVar"
                         >{{ dumpVar }}</span
                     >
                     <span
-                        v-if="open && shouldDisplayBadge"
-                        class="shrink-0 size-1.5 rounded-full bg-warning"
-                    ></span>
-                    <span
                         v-if="!open && collapsedPreview"
                         data-ld-part="dump-collapsed-preview"
-                        class="min-w-0 flex-1 truncate font-mono text-base-content/40"
+                        class="min-w-0 flex-1 truncate font-mono"
+                        :class="isCleanDump ? '-order-1 text-base-content/70' : 'text-base-content/40'"
                         >{{ collapsedPreview }}</span
                     >
                     <span
@@ -504,37 +526,28 @@ onUnmounted(() => {
                         >
                             <span>{{ burstCollapsed ? `+${(burstCount ?? 1) - 1}` : `×${burstCount}` }}</span>
                         </button>
+                        <RepeatBadge :repeat="payload.repeat" />
                         <span
-                            v-if="payload.dump?.variable_type"
-                            data-ld-part="dump-type"
-                            class="ld-mac-meta-type text-ld-2xs uppercase tracking-wide text-base-content/35"
-                            >{{ payload.dump.variable_type }}</span
-                        >
-                        <span
-                            class="ld-mac-meta-time font-mono tabular-nums text-ld-xs transition-opacity"
-                            :class="
+                            class="ld-mac-meta-time font-sans tabular-nums text-ld-xs"
+                            :class="[
                                 burstRole === 'middle' || burstRole === 'last'
-                                    ? 'text-base-content/25 group-hover/item:text-base-content/55'
-                                    : 'text-base-content/45'
-                            "
-                            :title="dayjs(payload.date_time).format('YYYY-MM-DD HH:mm:ss')"
+                                    ? 'text-base-content/35'
+                                    : 'text-base-content/60',
+                                !pauseActive && 'group-hover/item:hidden group-focus-within/item:hidden'
+                            ]"
+                            :title="dayjs(payload.date_time).format('YYYY-MM-DD HH:mm:ss.SSS')"
                             >{{ dayjs(payload.date_time).format('HH:mm:ss') }}</span
                         >
                         <span
+                            v-if="!pauseActive"
                             data-ld-part="dump-actions"
-                            class="ld-mac-meta-actions group/actions items-center gap-1"
-                            :class="
-                                open
-                                    ? 'hidden group-hover/item:inline-flex group-focus-within/item:inline-flex'
-                                    : 'inline-flex'
-                            "
+                            class="ld-mac-meta-actions group/actions items-center gap-0.5 hidden group-hover/item:inline-flex group-focus-within/item:inline-flex"
                         >
                             <button
                                 type="button"
                                 :aria-label="$t('copy')"
                                 :title="valueNode ? $t('copy_hint') : $t('copy')"
-                                class="inline-flex items-center h-[1.375rem] px-2 rounded-ld-sm border border-base-content/12 bg-base-content/[0.04] text-ld-xs font-sans font-medium text-base-content/75 hover:bg-base-content/10 hover:text-base-content cursor-pointer transition-colors"
-                                :class="quietWhenCollapsed"
+                                class="inline-flex items-center h-[1.375rem] px-2 rounded-ld-sm text-ld-xs font-sans font-medium text-base-content/70 hover:bg-base-content/10 hover:text-base-content cursor-pointer transition-colors"
                                 @click="deleteDump(payload.id, $event.shiftKey ? 'php' : 'json')"
                             >
                                 {{ $t('copy') }}
@@ -544,14 +557,11 @@ onUnmounted(() => {
                                 type="button"
                                 :aria-label="isSaved || inSavedWindow ? $t('remove_from_saved') : $t('save_dump')"
                                 :title="isSaved || inSavedWindow ? $t('remove_from_saved') : $t('save_dump')"
-                                class="inline-flex items-center h-[1.375rem] px-2 rounded-ld-sm border text-ld-xs font-sans font-medium cursor-pointer transition-colors"
+                                class="inline-flex items-center h-[1.375rem] px-2 rounded-ld-sm text-ld-xs font-sans font-medium cursor-pointer transition-colors"
                                 :class="
                                     isSaved
-                                        ? 'border-primary/35 bg-primary/12 text-primary hover:bg-primary/20'
-                                        : [
-                                              'border-base-content/12 bg-base-content/[0.04] text-base-content/75 hover:bg-base-content/10 hover:text-base-content',
-                                              quietWhenCollapsed
-                                          ]
+                                        ? 'text-primary hover:bg-primary/15'
+                                        : 'text-base-content/70 hover:bg-base-content/10 hover:text-base-content'
                                 "
                                 @click="isSaved || inSavedWindow ? onRemoveFromSaved() : onSaveDump()"
                             >
@@ -562,7 +572,7 @@ onUnmounted(() => {
                                 :aria-label="open ? $t('collapse_dump') : $t('expand_dump')"
                                 :title="open ? $t('collapse_dump') : $t('expand_dump')"
                                 :aria-expanded="open"
-                                class="grid place-items-center size-[1.375rem] rounded-ld-sm border border-base-content/10 text-base-content/55 hover:bg-base-content/10 hover:text-base-content cursor-pointer transition-colors"
+                                class="grid place-items-center size-[1.375rem] rounded-ld-sm text-base-content/60 hover:bg-base-content/10 hover:text-base-content cursor-pointer transition-colors"
                                 @click="open = !open"
                             >
                                 <ChevronDownIcon
@@ -576,8 +586,7 @@ onUnmounted(() => {
                                 data-ld-part="dump-delete"
                                 :aria-label="$t('delete')"
                                 :title="$t('delete')"
-                                class="grid place-items-center size-[1.375rem] rounded-ld-sm border border-base-content/10 text-base-content/50 hover:border-error/30 hover:bg-error/10 hover:text-error cursor-pointer transition-colors"
-                                :class="quietWhenCollapsed"
+                                class="grid place-items-center size-[1.375rem] rounded-ld-sm text-base-content/60 hover:bg-error/10 hover:text-error cursor-pointer transition-colors"
                                 @click="removeDump()"
                             >
                                 <TrashIcon class="size-3" />
@@ -608,13 +617,33 @@ onUnmounted(() => {
                 </div>
 
                 <div
+                    v-if="isCleanDump && open && (getLabel !== payload.type || (payload.type === 'dump' && dumpVar))"
+                    data-ld-part="dump-tags"
+                    class="pl-6 flex flex-wrap gap-1.5"
+                >
+                    <span
+                        v-if="getLabel !== payload.type"
+                        class="max-w-full truncate px-2 rounded-full text-ld-2xs leading-[18px] font-medium"
+                        :class="tone ? [TAG[tone], TAG_BG[tone]] : 'bg-base-content/[0.06] text-base-content/70'"
+                        :title="getLabel"
+                        >{{ getLabel }}</span
+                    >
+                    <span
+                        v-if="payload.type === 'dump' && dumpVar"
+                        class="max-w-full truncate px-2 rounded-full text-ld-2xs leading-[18px] font-mono bg-base-content/[0.06] text-base-content/70"
+                        :title="dumpVar"
+                        >{{ dumpVar }}</span
+                    >
+                </div>
+
+                <div
                     ref="contentRef"
                     data-ld-part="dump-body"
                     v-show="open"
                     class="ld-dump-card flex flex-col gap-1.5 min-w-0 overflow-hidden"
                     :class="
                         isCleanDump
-                            ? 'pl-4 pt-1 pb-0 bg-transparent rounded-none'
+                            ? 'pl-6 pt-0 pb-0 bg-transparent rounded-none'
                             : 'px-3 py-2.5 rounded-lg bg-base-content/[0.03] group-hover/item:bg-base-content/[0.05] transition-colors'
                     "
                 >
@@ -675,6 +704,7 @@ onUnmounted(() => {
                     <DumpPause
                         v-else-if="payload.type === 'pause' && payload.pause"
                         :payload="payload"
+                        @active="pauseActive = $event"
                     />
 
                     <!-- JSON -->
@@ -799,7 +829,7 @@ onUnmounted(() => {
                     </div>
 
                     <!-- Context menu -->
-                    <teleport to="#context-menu-portal">
+                    <teleport defer to="#context-menu-portal">
                         <div
                             v-if="openOptions && payload.type !== 'table'"
                             class="fixed z-[99999] bg-base-200 text-base-content rounded-md shadow-lg border border-base-content/10"

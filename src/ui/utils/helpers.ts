@@ -53,6 +53,7 @@ const strContains = (content: string, searchString: string, searchSettings: Sear
 
 const varLabel = (name: unknown): string | null => {
     if (typeof name !== 'string' || name === '' || /^arg\d+$/.test(name)) return null;
+    if (/^(?:[\['"\d-]|(?:true|false|null)$)/i.test(name.trim())) return null;
     return name;
 };
 

@@ -221,6 +221,78 @@
     --noise: 0;
 }
 
+@plugin "daisyui/theme" {
+    name: 'laradumps';
+    themecontroller: false;
+    default: false;
+    prefersdark: false;
+    color-scheme: 'dark';
+    --color-base-100: #0d0d0c;
+    --color-base-200: #121210;
+    --color-base-300: #1e1e1b;
+    --color-base-content: #f2f2ee;
+    --color-primary: #f5b70a;
+    --color-primary-content: #171715;
+    --color-secondary: #ffc933;
+    --color-secondary-content: #171715;
+    --color-accent: #f7c631;
+    --color-accent-content: #171715;
+    --color-neutral: #171715;
+    --color-neutral-content: #aeada6;
+    --color-info: #38bdf8;
+    --color-info-content: #0d0d0c;
+    --color-success: #4ade80;
+    --color-success-content: #0d0d0c;
+    --color-warning: #fcd34d;
+    --color-warning-content: #0d0d0c;
+    --color-error: #ef4444;
+    --color-error-content: #ffffff;
+    --radius-selector: 0.5rem;
+    --radius-field: 0.5rem;
+    --radius-box: 0.5rem;
+    --size-selector: 0.25rem;
+    --size-field: 0.25rem;
+    --border: 1px;
+    --depth: 0;
+    --noise: 0;
+}
+
+@plugin "daisyui/theme" {
+    name: 'laradumps-light';
+    themecontroller: false;
+    default: false;
+    prefersdark: false;
+    color-scheme: 'light';
+    --color-base-100: #ffffff;
+    --color-base-200: #f9f9f8;
+    --color-base-300: #f0f0ed;
+    --color-base-content: #171715;
+    --color-primary: #f5b70a;
+    --color-primary-content: #171715;
+    --color-secondary: #e0a500;
+    --color-secondary-content: #171715;
+    --color-accent: #945f00;
+    --color-accent-content: #ffffff;
+    --color-neutral: #171715;
+    --color-neutral-content: #f9f9f8;
+    --color-info: #0ea5e9;
+    --color-info-content: #ffffff;
+    --color-success: #22c55e;
+    --color-success-content: #ffffff;
+    --color-warning: #d97706;
+    --color-warning-content: #ffffff;
+    --color-error: #ef4444;
+    --color-error-content: #ffffff;
+    --radius-selector: 0.5rem;
+    --radius-field: 0.5rem;
+    --radius-box: 0.5rem;
+    --size-selector: 0.25rem;
+    --size-field: 0.25rem;
+    --border: 1px;
+    --depth: 0;
+    --noise: 0;
+}
+
 @layer base {
     button:not(:disabled),
     [role='button']:not(:disabled) {
@@ -1402,7 +1474,7 @@ html:is([data-mac-native], [data-fluent])
     [data-ld-part='dump'][data-ld-clean]:is([data-ld-burst='first'], [data-ld-burst='middle'])::after {
     content: '';
     position: absolute;
-    left: 2.25rem;
+    left: 2.5rem;
     right: 1rem;
     bottom: 0;
     height: 1px;
@@ -1413,11 +1485,12 @@ html:is([data-mac-native], [data-fluent]) [data-ld-part='dump'][data-ld-clean]:h
     background-color: color-mix(in oklab, var(--color-base-content) 2.5%, transparent);
 }
 html:is([data-mac-native], [data-fluent]) [data-ld-part='dump'][data-ld-clean][data-ld-selected='true'] {
-    background-color: color-mix(in oklab, var(--ld-accent, var(--color-primary)) 7%, transparent);
-    box-shadow: inset 2px 0 0 var(--ld-accent, var(--color-primary));
+    background-color: color-mix(in oklab, var(--color-primary) 11%, transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--color-primary) 35%, transparent);
 }
 html:is([data-mac-native], [data-fluent])[data-inactive] [data-ld-part='dump'][data-ld-clean][data-ld-selected='true'] {
-    box-shadow: inset 2px 0 0 color-mix(in oklab, var(--color-base-content) 30%, transparent);
+    background-color: color-mix(in oklab, var(--color-base-content) 5%, transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--color-base-content) 15%, transparent);
 }
 html:is([data-mac-native], [data-fluent]) [data-ld-part='dump'][data-ld-clean] [data-ld-part='dump-meta'] a span {
     letter-spacing: normal;

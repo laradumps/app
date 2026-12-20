@@ -11,4 +11,12 @@ test('varLabel keeps variable prefixes and plain constants, hides positional fal
     assert.equal(varLabel('arg3'), null);
     assert.equal(varLabel(''), null);
     assert.equal(varLabel(undefined), null);
+    assert.equal(varLabel("['id' => 42"), null);
+    assert.equal(varLabel("'plain'"), null);
+    assert.equal(varLabel('"plain"'), null);
+    assert.equal(varLabel('1042'), null);
+    assert.equal(varLabel('-1'), null);
+    assert.equal(varLabel('true'), null);
+    assert.equal(varLabel('NULL'), null);
+    assert.equal(varLabel('trueValue'), 'trueValue');
 });

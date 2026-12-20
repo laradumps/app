@@ -24,7 +24,7 @@ const rows = computed(() => {
 <template>
     <div class="w-full flex flex-col gap-3">
         <div
-            v-if="isGrid"
+            v-if="isGrid && allRows.length > 10"
             class="flex justify-end mt-1"
         >
             <label class="flex justify-end! input input-bordered input-sm gap-2 max-w-[18.75rem]">
@@ -44,7 +44,7 @@ const rows = computed(() => {
         >
             <table
                 :id="`table-${payload.id}`"
-                class="table w-full text-base-content mt-0!"
+                class="table table-sm w-full text-base-content mt-0!"
             >
                 <thead
                     v-if="isGrid"
@@ -81,7 +81,7 @@ const rows = computed(() => {
                     </tr>
                 </tbody>
                 <tfoot
-                    v-if="isGrid"
+                    v-if="isGrid && allRows.length > 10"
                     class="sticky bottom-0 z-10 bg-base-200 text-base-content/70"
                 >
                     <tr>

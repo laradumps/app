@@ -14,11 +14,13 @@ import {
     resolveUiFontStack
 } from '../../shared/settings/code-font';
 
-export const LIGHT_THEMES = ['light', 'nord', 'winter', 'corporate', 'retro'];
-export const DARK_THEMES = ['dark', 'dracula', 'dim', 'night', 'synthwave', 'tokyonight', 'laravel13', 'aurora'];
+export const LIGHT_THEMES = ['laradumps-light', 'light', 'nord', 'winter', 'corporate', 'retro'];
+export const DARK_THEMES = ['laradumps', 'dark', 'dracula', 'dim', 'night', 'synthwave', 'tokyonight', 'laravel13', 'aurora'];
 
 const themeColors = {
     system: 'System',
+    laradumps: 'LaraDumps',
+    'laradumps-light': 'LaraDumps Light',
     light: 'Light',
     nord: 'Nord',
     winter: 'Winter',

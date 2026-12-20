@@ -4,7 +4,7 @@ import { Settings } from './types';
 
 export const DEFAULT_SETTINGS: Settings = {
     version: '',
-    theme: 'dark',
+    theme: 'laradumps',
     language: 'en',
     check_for_updates: 'auto_download',
     beta_channel: false,

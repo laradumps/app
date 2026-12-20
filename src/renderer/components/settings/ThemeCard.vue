@@ -31,7 +31,7 @@ const style = computed(() => {
     };
 });
 
-const halves = computed(() => (props.dataTheme === 'system' ? ['light', 'dark'] : [props.dataTheme]));
+const halves = computed(() => (props.dataTheme === 'system' ? ['laradumps-light', 'laradumps'] : [props.dataTheme]));
 </script>
 
 <template>
