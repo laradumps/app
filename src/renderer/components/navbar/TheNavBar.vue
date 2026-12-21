@@ -284,6 +284,11 @@ onUnmounted(() => {
                     />
                 </button>
             </div>
+            <div
+                v-if="macNative"
+                id="ld-mac-add-tab"
+                class="ld-mac-group empty:hidden!"
+            ></div>
         </div>
     </div>
 </template>

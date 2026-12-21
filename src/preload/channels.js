@@ -87,6 +87,9 @@ export const INVOKE = [
     'storage.validate-project',
     'storage.yaml-backups-count',
     'storage.restore-yaml-backups',
+    'main:project-pick',
+    'main:project-install',
+    'main:project-test-dump',
     'main:lens-plugins-list',
     'main:lens-plugins-install'
 ];
@@ -141,6 +144,7 @@ export const RECEIVE = [
     'profiler',
     'project-directory-selected',
     'project-setup-logs',
+    'project-install-progress',
     'query',
     'queries',
     'saved-dumps:remove',

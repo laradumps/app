@@ -25,12 +25,14 @@ import { useThemeLayout } from '@ui/composables/useThemeLayout';
 import { useMacNative } from '@/composables/useMacNative';
 import { modKey, useNativeSkin } from '@ui/composables/useWindowsNative';
 import { sidebarCollapsed } from '@/composables/useSidebarState';
+import { useOnboardingStore } from '@/store/onboarding';
 
 const screenStore = useScreenStore();
 const payloadStore = usePayloadStore();
 const settingsStore = useSettingsStore();
 const xDebugStore = useXDebug();
 const splitPanesStore = useSplitPanesStore();
+const onboarding = useOnboardingStore();
 const currentProjectStore = useCurrentProject();
 const localeStore = useI18nStore();
 const { locale } = useI18n({ useScope: 'global' });
@@ -129,6 +131,8 @@ onMounted(() => {
     registerListeners();
     window.addEventListener('keydown', onTabKeys);
 });
+
+const shownScreen = computed(() => (onboarding.active ? 'home' : screenStore.screen));
 
 const group = (items) => groupByTime(items, 'second');
 
@@ -238,7 +242,7 @@ provide('sharedBackdrop', {
                 class="contents"
             >
                 <div
-                    v-if="splitPanesStore.splitConfig?.active"
+                    v-if="splitPanesStore.splitConfig?.active && !onboarding.active"
                     :data-ld-split="splitPanesStore.splitConfig.orientation"
                     class="absolute inset-0 isolate flex flex-col overflow-hidden"
                 >
@@ -337,7 +341,7 @@ provide('sharedBackdrop', {
                         :class="isVerticalLayout ? 'flex-row' : 'flex-col'"
                     >
                         <div
-                            v-show="!isVerticalLayout || !sidebarCollapsed"
+                            v-show="!isVerticalLayout || (!sidebarCollapsed && !onboarding.active)"
                             :data-ld-part="isVerticalLayout ? 'sidebar' : undefined"
                             :class="
                                 isVerticalLayout
@@ -370,7 +374,7 @@ provide('sharedBackdrop', {
                                 :class="isKnownScreen(screenStore.screen) ? 'overflow-hidden' : 'overflow-y-auto'"
                             >
                                 <ScreenContent
-                                    :screen-name="screenStore.screen"
+                                    :screen-name="shownScreen"
                                     mode="normal"
                                     :yaml-config="yamlConfig"
                                     extra-class="w-full h-full min-h-0 text-base"

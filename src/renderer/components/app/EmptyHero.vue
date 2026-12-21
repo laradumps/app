@@ -19,6 +19,7 @@ import { emptyExample, emptyMacTitle, exampleTokens } from '@ui/empty-examples';
 import { useNativeSkin } from '@ui/composables/useWindowsNative';
 import { useThemeLayout } from '@ui/composables/useThemeLayout';
 import { usePausePayloadStore } from '@/store/pauses';
+import { useOnboardingStore } from '@/store/onboarding';
 import logo from '../../../img/icon.png';
 
 const props = defineProps<{ screen: string }>();
@@ -44,6 +45,7 @@ const { t } = useI18n();
 const { isTerminal } = useThemeLayout();
 const nativeSkin = useNativeSkin();
 const pauseStore = usePausePayloadStore();
+const onboarding = useOnboardingStore();
 
 const heroRef = ref<HTMLElement | null>(null);
 const innerRef = ref<HTMLElement | null>(null);
@@ -169,6 +171,14 @@ watch(
             <p class="mt-1 text-[13px] leading-5 text-base-content/40">
                 {{ screen === 'home' ? t('welcome.ready_subtitle') : t('empty_message') }}
             </p>
+            <button
+                v-if="screen === 'home' && onboarding.canSetUp"
+                type="button"
+                class="btn btn-sm mt-4"
+                @click="onboarding.start()"
+            >
+                {{ t('onboarding.set_up') }}
+            </button>
             <p
                 v-if="screen === 'home'"
                 class="mt-5 inline-flex items-center gap-1.5 font-mono text-ld-xs"
@@ -247,6 +257,14 @@ watch(
 
             <h1 class="mt-6 text-base font-semibold text-base-content/65 select-none">{{ title }}</h1>
             <p class="mt-1 text-sm text-base-content/40 select-none">{{ t('empty_message') }}</p>
+            <button
+                v-if="screen === 'home' && onboarding.canSetUp"
+                type="button"
+                class="btn btn-sm mt-4"
+                @click="onboarding.start()"
+            >
+                {{ t('onboarding.set_up') }}
+            </button>
             <SurveyInvite
                 v-if="screen === 'home'"
                 class="mt-6"

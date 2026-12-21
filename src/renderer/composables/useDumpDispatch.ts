@@ -9,6 +9,7 @@ import { useProfileStore } from '@/store/profile';
 import { useCurrentProject } from '@ui/stores/current-project';
 import { useSplitPanesStore } from '@/store/split-panes';
 import { useToastStore } from '@ui/stores/toast';
+import { useOnboardingStore } from '@/store/onboarding';
 import {
     usePausePayloadStore,
     usePauseLogsStore,
@@ -52,6 +53,7 @@ export function useDumpDispatch(nav: ScreenNavigation) {
     const currentProjectStore = useCurrentProject();
     const splitPanesStore = useSplitPanesStore();
     const toastStore = useToastStore();
+    const onboarding = useOnboardingStore();
     const pausePayloadStore = usePausePayloadStore();
     const pauseLogsStore = usePauseLogsStore();
     const pauseProfileStore = usePauseProfileStore();
@@ -74,6 +76,8 @@ export function useDumpDispatch(nav: ScreenNavigation) {
             toastStore.show('Received a malformed payload. Please update the app and laradumps-core.', 'error');
             return;
         }
+
+        if (onboarding.intercept(content)) return;
 
         if (content.to_screen && typeof content.to_screen.screen_name == 'string') {
             nav.addScreen(content.to_screen);

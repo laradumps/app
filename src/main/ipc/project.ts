@@ -1,5 +1,12 @@
 import { BrowserWindow, ipcMain } from 'electron';
-import { applyLensPlugins, listLensPlugins, selectProjectDirectory } from '../project-setup';
+import {
+    applyLensPlugins,
+    installPickedProject,
+    listLensPlugins,
+    pickProject,
+    selectProjectDirectory,
+    sendTestDump
+} from '../project-setup';
 
 export interface ProjectHandlersDeps {
     getMainWindow: () => BrowserWindow;
@@ -9,6 +16,14 @@ export function registerProjectHandlers(deps: ProjectHandlersDeps): void {
     ipcMain.on('main:project-setup', async (event, args) => {
         await selectProjectDirectory(deps.getMainWindow(), event, args);
     });
+
+    ipcMain.handle('main:project-pick', () => pickProject(deps.getMainWindow()));
+
+    ipcMain.handle('main:project-install', (_event, projectPath: string) =>
+        installPickedProject(deps.getMainWindow(), projectPath)
+    );
+
+    ipcMain.handle('main:project-test-dump', (_event, projectPath: string) => sendTestDump(projectPath));
 
     ipcMain.handle('main:lens-plugins-list', async (_event, projectPath: string) => {
         return listLensPlugins(projectPath);

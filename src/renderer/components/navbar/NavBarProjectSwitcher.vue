@@ -6,6 +6,7 @@ import type { IpcRendererEvent } from 'electron';
 import ProjectInstall from '@/components/navbar/ProjectInstall.vue';
 import { projectTitle, useProjectSwitching, type Project } from '@/composables/useProjectSwitching';
 import { useThemeLayout } from '@ui/composables/useThemeLayout';
+import { useOnboardingStore } from '@/store/onboarding';
 import { useWindowsNative } from '@ui/composables/useWindowsNative';
 
 const props = withDefaults(defineProps<{ variant?: 'footer' | 'title'; subtitle?: string }>(), {
@@ -14,6 +15,7 @@ const props = withDefaults(defineProps<{ variant?: 'footer' | 'title'; subtitle?
 });
 
 const { layout } = useThemeLayout();
+const onboarding = useOnboardingStore();
 const { t } = useI18n();
 
 const IPC_EVENTS = {
@@ -47,6 +49,7 @@ const {
         if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
     },
     onAdded: async () => {
+        if (onboarding.active) return;
         const { default: JSConfetti } = await import('js-confetti');
         new JSConfetti().addConfetti();
         onProjectAdded();

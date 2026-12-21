@@ -1,5 +1,7 @@
 import { Payload } from '@ui/types/Payload';
 import type { Environment } from '../../main/storage';
+import type { InstallStep } from '../../main/project-checks';
+import type { WizardStep } from '../../main/xdebug-setup';
 
 interface ScreenWindowPayload {
     screen: string;
@@ -47,7 +49,13 @@ export interface IpcReceiveEvents {
     'xdebug-connected': void;
     'xdebug-disconnected': void;
 
+    'xdebug:setup-progress': WizardStep[];
+
+    // Onboarding
+    'project-install-progress': { step?: InstallStep; state?: 'running' | 'done'; command?: string; log?: string };
+
     // Storage channels
+    'storage.get.reply': Record<string, string>;
     'storage.get-environments.reply': Environment[];
     'storage.get-yaml.reply': Record<string, any>;
     'storage.update-section.reply': { section: string; values: any; data?: Record<string, any>; error?: string };
