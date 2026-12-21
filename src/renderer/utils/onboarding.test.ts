@@ -1,13 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import {
-    firstDumpCode,
-    isWelcomeDump,
-    pluginsChanged,
-    pluginsToEnable,
-    shouldOnboard,
-    tinkerCommand
-} from './onboarding.ts';
+import { isWelcomeDump, pluginsChanged, pluginsToEnable, shouldOnboard, tinkerCommand } from './onboarding.ts';
 
 const plugin = (id: string, installed: boolean, enabled: boolean) => ({
     id,
@@ -42,8 +35,4 @@ test('commands follow the environment that ran the setup', () => {
     assert.equal(tinkerCommand('php'), `php artisan tinker --execute="ds('Hello');"`);
     assert.equal(tinkerCommand('ddev'), `ddev artisan tinker --execute="ds('Hello');"`);
     assert.equal(tinkerCommand('sail'), `./vendor/bin/sail artisan tinker --execute="ds('Hello');"`);
-});
-
-test('a quote in the folder name does not break the snippet', () => {
-    assert.equal(firstDumpCode("it's"), `ds('Hello from its');`);
 });

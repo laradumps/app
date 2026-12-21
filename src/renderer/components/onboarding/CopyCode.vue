@@ -12,7 +12,7 @@ const tokens = computed(() => exampleTokens(props.code));
 <template>
     <div
         class="flex items-center gap-2.5 rounded-field border border-base-content/12 bg-base-100 font-mono"
-        :class="big ? 'py-3 pl-4 pr-2.5 text-lg' : 'py-1 pl-3 pr-1 text-xs'"
+        :class="big ? 'py-2 pl-3.5 pr-2 text-sm' : 'py-1 pl-3 pr-1 text-xs'"
     >
         <span class="min-w-0 flex-1 select-text [overflow-wrap:anywhere]"
             ><span

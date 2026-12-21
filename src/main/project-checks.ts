@@ -39,9 +39,10 @@ export const hasOutdatedPackage = (projectPath: string): boolean => {
     try {
         const file = path.join(projectPath, 'vendor', 'composer', 'installed.json');
         const { packages } = JSON.parse(fs.readFileSync(file, 'utf8')) as {
-            packages: { name: string; version: string }[];
+            packages: { name: string; version: string; dist?: { type?: string } }[];
         };
-        return !supportsApp(packages.find(({ name }) => name === 'laradumps/laradumps-core')?.version);
+        const core = packages.find(({ name }) => name === 'laradumps/laradumps-core');
+        return core?.dist?.type !== 'path' && !supportsApp(core?.version);
     } catch (_e) {
         return false;
     }

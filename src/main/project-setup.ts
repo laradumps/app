@@ -260,10 +260,10 @@ class InstallError extends Error {
 
 type InstallProgress = (step: InstallStep, state: 'running' | 'done', command?: string) => void;
 
-const requirePackage = async (projectPath: string, logger: Logger, onProgress: InstallProgress): Promise<void> => {
+const requirePackage = async (projectPath: string, logger: Logger, onProgress: InstallProgress): Promise<boolean> => {
     if (isLaraDumpsAlreadyInstalled(projectPath) && !hasOutdatedPackage(projectPath)) {
         logger.info('LaraDumps is already installed in this project. Skipping composer require.');
-        return;
+        return false;
     }
 
     const errors: string[] = [];
@@ -280,7 +280,7 @@ const requirePackage = async (projectPath: string, logger: Logger, onProgress: I
         try {
             await runCommand(command, projectPath);
             logger.info(`Composer require successful via: ${cmd}`);
-            return;
+            return true;
         } catch (e) {
             const msg = (e as Error)?.message || String(e);
             errors.push(`${cmd}: ${msg}`);
@@ -302,23 +302,27 @@ const requirePackage = async (projectPath: string, logger: Logger, onProgress: I
 
 const runInstall = async (projectPath: string, logger: Logger, onProgress: InstallProgress): Promise<Runner> => {
     onProgress('package', 'running');
-    await requirePackage(projectPath, logger, onProgress);
+    const installedNow = await requirePackage(projectPath, logger, onProgress);
     onProgress('package', 'done');
 
     onProgress('config', 'running');
     const configPath = path.join(projectPath, 'laradumps.yaml');
+    const keepConfig = !installedNow && fs.existsSync(configPath);
     logger.info(
-        fs.existsSync(configPath)
-            ? `Moving existing laradumps.yaml aside until ds:init succeeds: ${configPath}`
-            : `No existing laradumps.yaml found.`
+        keepConfig
+            ? `Keeping the existing laradumps.yaml: ${configPath}`
+            : fs.existsSync(configPath)
+              ? `Moving existing laradumps.yaml aside until ds:init succeeds: ${configPath}`
+              : `No existing laradumps.yaml found.`
     );
     logger.info(`Running ds:init command: artisan ds:init ${projectPath}`);
 
     let runner: Runner = 'php';
+    const init = async () => {
+        runner = await installLaraDumps(projectPath, logger);
+    };
     try {
-        await withFileMovedAside(configPath, async () => {
-            runner = await installLaraDumps(projectPath, logger);
-        });
+        await (keepConfig ? init() : withFileMovedAside(configPath, init));
     } catch (e) {
         throw new InstallError('config', 'failed', failureDetail(e), (e as Error)?.message || String(e));
     }

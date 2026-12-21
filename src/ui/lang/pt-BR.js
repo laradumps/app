@@ -381,6 +381,9 @@ export default {
             composer_missing_hint: 'Instale o Composer e tente de novo, ou rode o comando no terminal.',
             config_idle: 'Não criado',
             config_replace: 'Será substituído',
+            config_keep: 'Será mantido',
+            config_hint_keep: 'Suas configurações ficam como estão.',
+            config_kept: 'Mantido',
             config_running: 'Criando o arquivo',
             config_ok: 'Criado',
             config_failed: 'Não foi possível criar o arquivo',
@@ -448,7 +451,6 @@ export default {
             title: 'Envie seu primeiro dump',
             subtitle_laravel: 'Cole esta linha em uma rota ou controller e abra a página.',
             subtitle_php: 'Cole esta linha em um arquivo PHP, depois do autoload do Composer, e rode.',
-            my_app: 'meu app',
             terminal: 'Ou use o terminal',
             terminal_hint: 'Rode na pasta do projeto, sem mudar código.',
             waiting: 'Aguardando em {address}'

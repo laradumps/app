@@ -1,23 +1,19 @@
 <script setup lang="ts">
-import { computed } from 'vue';
-import { useI18n } from 'vue-i18n';
 import { CommandLineIcon } from '@heroicons/vue/24/outline';
 import { useOnboardingStore } from '@/store/onboarding';
 import { usePausePayloadStore } from '@/store/pauses';
-import { firstDumpCode, tinkerCommand } from '@/utils/onboarding';
+import { tinkerCommand } from '@/utils/onboarding';
 import CopyCode from './CopyCode.vue';
 import OnboardingRow from './OnboardingRow.vue';
 
 const onboarding = useOnboardingStore();
 const pauseStore = usePausePayloadStore();
-const { t } = useI18n();
-const code = computed(() => firstDumpCode(onboarding.project?.name ?? t('onboarding.dump.my_app')));
 </script>
 
 <template>
     <div>
         <CopyCode
-            :code="code"
+            code="ds('Hello');"
             big
         />
         <div

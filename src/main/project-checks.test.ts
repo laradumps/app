@@ -65,6 +65,13 @@ test('a package from before app 5 is outdated, a development branch is not', () 
     assert.equal(withCore('5.x-dev'), false);
     assert.equal(withCore('dev-main'), false);
     assert.equal(inspectProject(project({ 'composer.json': '{}' })).outdated, false);
+    const localCheckout = project({
+        'composer.json': '{}',
+        'vendor/composer/installed.json': JSON.stringify({
+            packages: [{ name: 'laradumps/laradumps-core', version: '4.99.0', dist: { type: 'path' } }]
+        })
+    });
+    assert.equal(inspectProject(localCheckout).outdated, false);
 });
 
 test('a beta app asks for the development branches, a stable app for the released major', () => {

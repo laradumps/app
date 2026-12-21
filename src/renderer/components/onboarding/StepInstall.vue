@@ -38,6 +38,9 @@ const statusText = (key: Key): string => {
         return onboarding.command || t(`onboarding.install.${key}_running`);
     }
     if (status === 'ok') {
+        if (upToDate.value && onboarding.project?.hasConfig && key !== 'connection') {
+            return t(key === 'package' ? 'onboarding.install.already' : 'onboarding.install.config_kept');
+        }
         return t(key === 'package' && upToDate.value ? 'onboarding.install.already' : `onboarding.install.${key}_ok`);
     }
     if (status === 'failed') {
@@ -51,7 +54,9 @@ const statusText = (key: Key): string => {
     if (started.value) return t('onboarding.install.waiting');
     if (key === 'package' && upToDate.value) return t('onboarding.install.already');
     if (key === 'package' && project?.installed) return t('onboarding.install.package_update');
-    if (key === 'config' && project?.hasConfig) return t('onboarding.install.config_replace');
+    if (key === 'config' && project?.hasConfig) {
+        return t(upToDate.value ? 'onboarding.install.config_keep' : 'onboarding.install.config_replace');
+    }
     return t(`onboarding.install.${key}_idle`);
 };
 
@@ -59,9 +64,8 @@ const hint = (key: Key): string => {
     if (['ok', 'failed', 'warning'].includes(onboarding.items[key])) return '';
     if (key === 'package') return t(`onboarding.install.package_hint_${onboarding.kind}`);
     if (key === 'config') {
-        return t(
-            onboarding.project?.hasConfig ? 'onboarding.install.config_hint_replace' : 'onboarding.install.config_hint'
-        );
+        if (!onboarding.project?.hasConfig) return t('onboarding.install.config_hint');
+        return t(upToDate.value ? 'onboarding.install.config_hint_keep' : 'onboarding.install.config_hint_replace');
     }
     return t('onboarding.install.connection_hint');
 };

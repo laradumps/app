@@ -36,5 +36,3 @@ const ARTISAN: Partial<Record<Runner, string>> = { ddev: 'ddev artisan', sail: '
 
 export const tinkerCommand = (runner: Runner): string =>
     `${ARTISAN[runner] ?? 'php artisan'} tinker --execute="ds('Hello');"`;
-
-export const firstDumpCode = (name: string): string => `ds('Hello from ${name.replace(/['\\]/g, '')}');`;

@@ -380,6 +380,9 @@ export default {
             composer_missing_hint: 'Install Composer and try again, or run the command in your terminal.',
             config_idle: 'Not created',
             config_replace: 'Will be replaced',
+            config_keep: 'Will be kept',
+            config_hint_keep: 'Your settings stay as they are.',
+            config_kept: 'Kept',
             config_running: 'Creating the file',
             config_ok: 'Created',
             config_failed: 'The file could not be created',
@@ -447,7 +450,6 @@ export default {
             title: 'Send your first dump',
             subtitle_laravel: 'Paste this line in a route or controller, then open the page.',
             subtitle_php: 'Paste this line in a PHP file, after the Composer autoload, and run it.',
-            my_app: 'my app',
             terminal: 'Or use the terminal',
             terminal_hint: 'Run it in the project folder, with no code change.',
             waiting: 'Waiting on {address}'
