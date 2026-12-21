@@ -19,6 +19,7 @@ import { deepClone } from '@ui/utils/deep_clone';
 import { slimPayload } from '@ui/utils/slimPayload';
 import { checkApplicationPath, sendToScreenWindow, openNewScreenWindow } from '@/utils/ipc';
 import { ipc } from '@/ipc/client';
+import { useClearAll } from '@/composables/useClearAll';
 import type { ScreenNavigation } from '@/composables/useScreenNavigation';
 
 type IpcHandler = (event: IpcRendererEvent, ...args: any[]) => void;
@@ -56,6 +57,7 @@ export function useDumpDispatch(nav: ScreenNavigation) {
     const pauseProfileStore = usePauseProfileStore();
 
     const applicationPath = ref('');
+    const { clear } = useClearAll();
 
     const maximizeApp = (autoInvokeApp: string | boolean): void => {
         autoInvokeApp && ipc.send('main:show');
@@ -177,6 +179,14 @@ export function useDumpDispatch(nav: ScreenNavigation) {
         key: 'profiles'
     });
 
+    // `ds()->clear()`: the code already decided, so no question.
+    // A remote project still asks: its code should not empty a local list.
+    const handleClear: IpcHandler = (_e, { content }: { content: Payload }) => {
+        if (pausePayloadStore.is_paused) return;
+        if (content.origin) window.dispatchEvent(new Event('ld-clear-all'));
+        else clear();
+    };
+
     const handleLabel: IpcHandler = (_e, { content }: { content: Payload }) => {
         if (pausePayloadStore.is_paused) return;
         payloadStore.updateLabelPayload(content);
@@ -194,7 +204,7 @@ export function useDumpDispatch(nav: ScreenNavigation) {
 
     const handleScreen: IpcHandler = (_e, { content }: { content: Payload }) => {
         if (pausePayloadStore.is_paused) return;
-        payloadStore.updateScreenPayload(content);
+        payloadStore.updateScreenPayload(content, screenStore.screen);
         const screen = content.to_screen;
         nav.addScreen(screen);
 
@@ -246,6 +256,7 @@ export function useDumpDispatch(nav: ScreenNavigation) {
         queries: passthroughHandler,
         brain: passthroughHandler,
         http: passthroughHandler,
+        clear: handleClear,
         label: handleLabel,
         context: handleContext,
         log_application: handleLogApplication,

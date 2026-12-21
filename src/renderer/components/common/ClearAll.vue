@@ -44,13 +44,11 @@ const hasPayload = computed(() => {
 const onClear = () => clearAll();
 
 onMounted(() => {
-    window.ipcRenderer.on('clear', onClear);
     window.ipcRenderer.on('app:local-shortcut-execute::clear_all', onClear);
     window.addEventListener('ld-clear-all', onClear);
 });
 
 onUnmounted(() => {
-    window.ipcRenderer.removeListener('clear', onClear);
     window.ipcRenderer.removeListener('app:local-shortcut-execute::clear_all', onClear);
     window.removeEventListener('ld-clear-all', onClear);
 });

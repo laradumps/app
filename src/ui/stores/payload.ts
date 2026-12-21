@@ -7,6 +7,7 @@ import * as Helper from '@ui/utils/helpers';
 import { previewText } from '@ui/utils/dumpTree';
 import { matchesDumpSearch } from '@ui/utils/searchMatchers';
 import { oldestOverCap } from '@ui/utils/screenCap';
+import { sameProject } from '@ui/utils/projectPath';
 import { mergeRepeat } from '@ui/utils/repeats';
 import { formatDuration } from '@ui/utils/duration';
 import dayjs from 'dayjs';
@@ -145,10 +146,12 @@ export const usePayloadStore = defineStore('payload', {
             this.payload = this.payload.filter((payload) => payload.to_screen?.screen_name !== screen);
             this.filteredPayload = this.filteredPayload.filter((payload) => payload.to_screen?.screen_name !== screen);
         },
-        clearAll() {
-            payloadCount = 0;
-            this.payload = [];
-            this.filteredPayload = [];
+        /** Empties every screen. With `keepPath`, the dumps of that project stay. */
+        clearAll(keepPath?: string) {
+            const kept = (payload: Payload) => sameProject(payload.application_path, keepPath);
+            this.payload = this.payload.filter(kept);
+            this.filteredPayload = this.filteredPayload.filter(kept);
+            if (!this.payload.length) payloadCount = 0;
         },
         recycle(maxItems: number) {
             if (this.payload.length > maxItems) {
@@ -178,8 +181,14 @@ export const usePayloadStore = defineStore('payload', {
         updateColorPayload(content: { id: string; color: { color: string } }) {
             this.updatePayload(content, 'color', (color) => color.color);
         },
-        updateScreenPayload(content: { id: string; to_screen: ScreenPayload }) {
+        updateScreenPayload(content: { id: string; to_screen: ScreenPayload }, activeScreen?: string) {
             this.updatePayload(content, 'to_screen');
+            if (activeScreen) this.showScreen(activeScreen);
+        },
+        showScreen(screen: string) {
+            this.filteredPayload = this.payload.filter(
+                (payload) => payload.type !== 'screen' && payload.to_screen?.screen_name === screen
+            );
         },
         updateJSONValidatePayload(content: { id: string; json_validate: any }) {
             const apply = (item: Payload): Payload => {

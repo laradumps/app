@@ -79,9 +79,8 @@ watch(
     (newProject, oldProject) => {
         if (newProject && newProject.path !== oldProject?.path) {
             environments.value.forEach((env) => {
-                if (!isSpecialEnvironment(env.value)) {
+                if (!isSpecialEnvironment(env.value) && !payloadStore.get(env.value).length) {
                     screenStore.remove(env.value);
-                    payloadStore.clear(env.value);
                 }
             });
             environments.value = [];

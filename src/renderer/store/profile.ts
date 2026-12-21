@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia';
 import { useSettingsStore } from '@ui/stores/settings';
+import { sameProject } from '@ui/utils/projectPath';
 
 export interface ProfileEntry {
     id: string;
@@ -33,6 +34,7 @@ export interface Profile {
     summary: ProfileSummary;
     date_time: string;
     ide_handle?: any;
+    application_path?: string;
 }
 
 export const useProfileStore = defineStore('profile', {
@@ -74,7 +76,8 @@ export const useProfileStore = defineStore('profile', {
                 entries: profileData.entries || [],
                 summary: profileData.summary || { total_entries: 0, by_type: {} },
                 date_time: payload.date_time || new Date().toISOString(),
-                ide_handle: payload.ide_handle
+                ide_handle: payload.ide_handle,
+                application_path: payload.application_path
             };
 
             this.profiles[profile.id] = profile;
@@ -116,9 +119,11 @@ export const useProfileStore = defineStore('profile', {
             }
         },
 
-        clear() {
-            this.profiles = {};
-            this.selectedProfileId = null;
+        clear(keepPath?: string) {
+            this.profiles = Object.fromEntries(
+                Object.entries(this.profiles).filter(([, profile]) => sameProject(profile.application_path, keepPath))
+            );
+            if (!this.profiles[this.selectedProfileId ?? '']) this.selectedProfileId = null;
         },
 
         recycle(maxItems: number) {

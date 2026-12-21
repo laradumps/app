@@ -88,7 +88,7 @@ watch(
     () => currentProjectStore.projectInfo?.path,
     (newPath, oldPath) => {
         if (oldPath && newPath !== oldPath) {
-            clear();
+            clear(newPath);
         }
     }
 );

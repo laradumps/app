@@ -37,11 +37,15 @@ export function useProjectSwitching(hooks: Hooks = {}) {
 
     const setActiveProject = async (project: Project, force = false) => {
         if (project?.path && window.ipcRenderer?.invoke) {
+            const isCurrent = () => currentProjectStore.projectInfo?.path === project.path;
+            const wasCurrent = isCurrent();
             const res = await window.ipcRenderer.invoke('storage.validate-project', {
                 project: project.project,
                 path: project.path,
                 force
             });
+            // Another project became active while this one was being checked again: going back would drop its dumps.
+            if (wasCurrent && !isCurrent()) return;
             if (res?.status === 'removed') {
                 const fallback = projects.value.find(
                     (p) => p.project !== project.project && p.path !== project.path

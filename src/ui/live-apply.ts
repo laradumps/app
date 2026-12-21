@@ -48,7 +48,7 @@ export function useLiveApply(extra: { handlers?: Record<string, Handler>; tabs?:
                 .flat()
                 .forEach((store) => store.clear());
         },
-        // `ds()->clear()` only asks the app, which may say no; what it does arrives as `cleared`.
+        // `ds()->clear()` is ignored while the app is paused; what the app does arrives as `cleared`.
         clear: () => {},
         // Shown only where a caller has a tab for them.
         queries: () => {},

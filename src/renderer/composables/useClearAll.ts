@@ -29,13 +29,14 @@ export function useClearAll() {
     const pauseLogsStore = usePauseLogsStore();
     const pauseProfileStore = usePauseProfileStore();
 
-    const clear = (): void => {
+    /** `keepPath`: on a project switch, what the new project already sent stays. */
+    const clear = (keepPath?: string): void => {
         // store
-        payloadStore.clearAll();
+        payloadStore.clearAll(keepPath);
         globalSearchStore.clear();
         colorStore.clear();
-        logStore.clear();
-        profileStore.clear();
+        logStore.clear(keepPath);
+        profileStore.clear(keepPath);
         tailLogStore.clearAll();
         mcpStore.clearLogs();
 

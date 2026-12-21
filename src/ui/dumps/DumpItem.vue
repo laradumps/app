@@ -60,7 +60,6 @@ const openOptions = ref(false);
 const menuX = ref(0);
 const menuY = ref(0);
 const selfId = Math.random().toString(36).slice(2);
-const showContext = ref(true);
 
 const savedStore = useSavedDumpsStore();
 const isSaved = computed(() => savedStore.exists(props.payload.id));
@@ -376,10 +375,6 @@ const getContextPayload = computed(() => {
     }
 
     return {};
-});
-
-const shouldDisplayContext = computed(() => {
-    return hasContext.value;
 });
 
 onUnmounted(() => {
@@ -804,7 +799,7 @@ onUnmounted(() => {
 
             <div
                 v-show="open"
-                class="collapse-content p-0!"
+                :class="{ 'pl-6': isCleanDump }"
             >
                 <div
                     class="relative"
@@ -812,7 +807,7 @@ onUnmounted(() => {
                     ref="wrapperRef"
                 >
                     <div
-                        v-if="showContext && hasContext && shouldDisplayContext"
+                        v-if="hasContext"
                         class="mt-3 flex justify-center flex-col text-xs! space-y-3 bg-base-200 p-4 rounded-md"
                     >
                         <div class="text-center uppercase opacity-80 select-none">Context</div>

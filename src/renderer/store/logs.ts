@@ -4,6 +4,7 @@ import { CodeSnippet, Payload } from '@ui/types/Payload';
 import { IdeHandle } from '@ui/types/IdeHandle';
 import { useSettingsStore } from '@ui/stores/settings';
 import { mergeRepeat, type RepeatInfo } from '@ui/utils/repeats';
+import { sameProject } from '@ui/utils/projectPath';
 
 export type Log = {
     log_id: string;
@@ -25,6 +26,7 @@ export type Log = {
     channel?: string;
     fp?: string;
     request_id?: string;
+    application_path?: string;
     repeat?: RepeatInfo;
 };
 
@@ -162,9 +164,13 @@ export const useLogStore = defineStore('logStore', {
                 localStorage.setItem('logs', JSON.stringify(this.logs));
             }, 300);
         },
-        clear() {
-            this.logs = {};
-            this.incoming = {};
+        clear(keepPath?: string) {
+            const kept = (bucket: Record<string, Log>) =>
+                Object.fromEntries(
+                    Object.entries(bucket).filter(([, log]) => sameProject(log.application_path, keepPath))
+                );
+            this.logs = kept(this.logs);
+            this.incoming = kept(this.incoming);
             localStorage.removeItem('logs');
             this.store();
         },
@@ -190,6 +196,7 @@ export const useLogStore = defineStore('logStore', {
                 requests: log_application.request || [],
                 related_job: payload.related_job || undefined,
                 app: log_application.app || undefined,
+                application_path: payload.application_path,
                 ...(payload.fp ? { fp: payload.fp, request_id: payload.request_id || '' } : {}),
                 ...((payload.repeat_n ?? 1) > 1
                     ? {

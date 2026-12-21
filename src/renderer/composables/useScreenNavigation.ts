@@ -50,9 +50,7 @@ export function useScreenNavigation() {
         }
 
         if (value) {
-            payloadStore.filteredPayload = payloadStore.payload.filter(
-                (payload) => payload.type !== 'screen' && payload.to_screen?.screen_name === value
-            );
+            payloadStore.showScreen(value);
         }
 
         if (shouldActivate) {
