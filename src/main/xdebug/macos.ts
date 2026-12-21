@@ -1,19 +1,19 @@
-import path from 'path';
+import { joinOn, baseName } from './runtime.ts';
 import type { XdebugRuntime } from './types.ts';
 
 export async function detectMacHerdPhp(
     projectPath: string,
     rt: Pick<XdebugRuntime, 'homedir' | 'existsSync' | 'runCmd'>
 ): Promise<string | null> {
-    const herdBin = path.join(rt.homedir(), 'Library/Application Support/Herd/bin');
-    const herdCli = path.join(herdBin, 'herd');
+    const herdBin = joinOn(rt.homedir(), 'Library/Application Support/Herd/bin');
+    const herdCli = joinOn(herdBin, 'herd');
     if (rt.existsSync(herdCli)) {
         const which = await rt.runCmd(herdCli, ['which-php'], { cwd: projectPath || undefined, timeout: 4000 });
         if (which.ok && which.stdout.trim() && rt.existsSync(which.stdout.trim())) {
             return which.stdout.trim();
         }
     }
-    const herdPhp = path.join(herdBin, 'php');
+    const herdPhp = joinOn(herdBin, 'php');
     return rt.existsSync(herdPhp) ? herdPhp : null;
 }
 
@@ -21,10 +21,10 @@ export function macHerdBundledExtensionPath(
     majorMinor: string,
     rt: Pick<XdebugRuntime, 'homedir' | 'arch'>
 ): string {
-    const herdXdebugDir = path.join(rt.homedir(), 'Library/Application Support/Herd/bin/xdebug');
+    const herdXdebugDir = joinOn(rt.homedir(), 'Library/Application Support/Herd/bin/xdebug');
     const compact = majorMinor.replace('.', '');
-    const candidateArm = path.join(herdXdebugDir, `xdebug-${compact}-arm64.so`);
-    const candidateX64 = path.join(herdXdebugDir, `xdebug-${compact}-x86_64.so`);
+    const candidateArm = joinOn(herdXdebugDir, `xdebug-${compact}-arm64.so`);
+    const candidateX64 = joinOn(herdXdebugDir, `xdebug-${compact}-x86_64.so`);
     return rt.arch === 'arm64' ? candidateArm : candidateX64;
 }
 
@@ -38,7 +38,7 @@ export async function installMacHerdXdebug(
         return {
             ok: true,
             extensionPath: archFile,
-            detail: `Found Herd bundled extension (${path.basename(archFile)})`
+            detail: `Found Herd bundled extension (${baseName(archFile)})`
         };
     }
     const res = await rt.runCmd('pecl', ['install', 'xdebug'], { timeout: 120_000 });
@@ -76,7 +76,7 @@ export async function restartMacHerd(
     rt: Pick<XdebugRuntime, 'homedir' | 'existsSync' | 'runCmd'>,
     logs: string[]
 ): Promise<{ status: 'done' | 'skipped'; detail: string }> {
-    const herdCli = path.join(rt.homedir(), 'Library/Application Support/Herd/bin/herd');
+    const herdCli = joinOn(rt.homedir(), 'Library/Application Support/Herd/bin/herd');
     if (!rt.existsSync(herdCli)) {
         return { status: 'skipped', detail: 'No restart required' };
     }

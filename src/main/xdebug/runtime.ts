@@ -7,6 +7,12 @@ import type { XdebugCommandResult, XdebugEnvironmentInfo, XdebugRuntime } from '
 
 const execFileAsync = promisify(execFile);
 
+const pathOf = (base: string): typeof path.posix => (/^[A-Za-z]:[\\/]|\\/.test(base) ? path.win32 : path.posix);
+
+export const joinOn = (base: string, ...parts: string[]): string => pathOf(base).join(base, ...parts);
+
+export const baseName = (file: string): string => pathOf(file).basename(file);
+
 export function buildExecEnv(): NodeJS.ProcessEnv {
     const uid = typeof process.getuid === 'function' ? String(process.getuid()) : undefined;
     const gid = typeof process.getgid === 'function' ? String(process.getgid()) : undefined;

@@ -70,7 +70,10 @@ test('each area imports only from the areas it may depend on', () => {
             const target = resolve(spec, file);
             if (!target) continue;
             const to = areaOf(target);
-            const relTarget = path.relative(SRC, target).replace(/\.(ts|js|vue)$/, '');
+            const relTarget = path
+                .relative(SRC, target)
+                .replaceAll(path.sep, '/')
+                .replace(/\.(ts|js|vue)$/, '');
             const allowed =
                 to === from ||
                 ALLOWED[from].includes(to) ||
