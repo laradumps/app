@@ -4,6 +4,7 @@ import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { attachmentPath, externalUrlAllowed, navigationDecision } from './external-url.ts';
+import { IDE_HANDLERS } from '../shared/ide-handlers.ts';
 
 test('openExternal never gets a file: url or an app scheme', () => {
     for (const url of [
@@ -43,7 +44,9 @@ test('will-navigate denies navigation to a scheme it does not know', () => {
     const page = 'file:///Applications/LaraDumps.app/Contents/Resources/app.asar/dist/index.html';
     for (const target of [
         'javascript:alert(1)',
-        'vscode://file/etc/passwd',
+        'vscode://ms-python.python/run?cmd=x',
+        'vscode:extension/evil.ext',
+        'phpstorm://settings?x=1',
         'ms-msdt:/id PCWDiagnostic',
         'smb://attacker.example/share',
         'chrome://settings',
@@ -59,4 +62,15 @@ test('will-navigate denies navigation to a scheme it does not know', () => {
     assert.equal(navigationDecision('http://localhost:5173/?tab=2', 'http://localhost:5173/'), 'allow');
     assert.equal(navigationDecision('https://laradumps.dev/docs', page), 'external');
     assert.equal(navigationDecision('http://localhost:5173/other', 'http://localhost:5173/'), 'external');
+});
+
+test('will-navigate opens a file link of every editor in the settings', () => {
+    const page = 'file:///Applications/LaraDumps.app/Contents/Resources/app.asar/dist/index.html';
+    for (const handler of Object.keys(IDE_HANDLERS)) {
+        const link = handler
+            .replace('{wsl_config}', 'wsl+Ubuntu')
+            .replace('{filepath}', '/home/ada/acme-shop/routes/web.php')
+            .replace('{line}', '12');
+        assert.equal(navigationDecision(link, page), 'allow', link);
+    }
 });

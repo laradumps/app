@@ -1,5 +1,6 @@
 import { realpathSync, statSync } from 'node:fs';
 import { isAbsolute } from 'node:path';
+import { isEditorLink } from '../shared/ide-handlers.ts';
 
 const EXTERNAL_PROTOCOLS = ['http:', 'https:', 'mailto:'];
 
@@ -26,11 +27,12 @@ export function attachmentPath(path: unknown): string | null {
 }
 
 /**
- * `will-navigate`: the same page (a query or hash change) may reload, an http(s) link opens in the browser,
- * and every other target, whatever its scheme, is blocked.
+ * `will-navigate`: the same page (a query or hash change) may reload, a file link of a listed editor goes to the OS,
+ * an http(s) link opens in the browser, and every other target, whatever its scheme, is blocked.
  */
 export function navigationDecision(target: string, current: string): 'allow' | 'external' | 'deny' {
     if (!URL.canParse(target)) return 'deny';
+    if (isEditorLink(target)) return 'allow';
     const next = new URL(target);
     const now = URL.canParse(current) ? new URL(current) : null;
     const pageSchemes = ['http:', 'https:', 'file:'];
