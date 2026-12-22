@@ -27,12 +27,9 @@ const step = computed(() => onboarding.view as Step);
 const position = computed(() => STEPS.indexOf(step.value));
 const name = computed(() => onboarding.project?.name ?? '');
 const connectionMissing = computed(() => onboarding.items.connection === 'warning');
-const untouched = computed(() => onboarding.itemKeys.every((key) => onboarding.items[key] === 'idle'));
 
 const title = computed(() => {
-    if (step.value === 'project') return t('onboarding.project.title');
-    if (step.value === 'tools') return t('onboarding.tools.title');
-    if (step.value === 'dump') return t('onboarding.dump.title');
+    if (step.value !== 'install') return t(`onboarding.${step.value}.title`);
     if (onboarding.failure) return t('onboarding.install.stopped');
     if (onboarding.installing) return t('onboarding.install.setting_up', { name: name.value });
     if (onboarding.installed) {
@@ -43,14 +40,11 @@ const title = computed(() => {
     return t('onboarding.install.set_up', { name: name.value });
 });
 
-const subtitle = computed(() => {
-    if (step.value === 'project') return t('onboarding.project.subtitle');
-    if (step.value === 'tools') return t('onboarding.tools.subtitle');
-    if (step.value === 'dump') return t(`onboarding.dump.subtitle_${onboarding.kind}`);
-    return '';
-});
+const subtitle = computed(() =>
+    t(step.value === 'dump' ? `onboarding.dump.subtitle_${onboarding.kind}` : `onboarding.${step.value}.subtitle`)
+);
 
-const canGoTo = (index: number) => index < position.value && !onboarding.busy && (index === 0 || !onboarding.manual);
+const canGoTo = (index: number) => index < position.value && !onboarding.busy && (index === 0 || !!onboarding.project);
 
 const goTo = (index: number) => {
     if (index === 0) onboarding.start();
@@ -150,7 +144,7 @@ watch(step, async () => {
                 >
                     <span class="font-mono text-xs">{{ onboarding.project?.path }}</span>
                     <button
-                        v-if="untouched"
+                        v-if="onboarding.items.package === 'idle'"
                         type="button"
                         class="ml-2 cursor-pointer text-xs underline decoration-base-content/30 underline-offset-3 hover:text-base-content"
                         @click="onboarding.choose()"

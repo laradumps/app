@@ -1,8 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import { CommandLineIcon, FolderIcon } from '@heroicons/vue/24/outline';
-import { useSettingsStore } from '@ui/stores/settings';
-import { packageRequirement } from '@shared/install-command';
 import { useOnboardingStore } from '@/store/onboarding';
 import CodeText from './CodeText.vue';
 import CopyCode from './CopyCode.vue';
@@ -12,9 +10,8 @@ const onboarding = useOnboardingStore();
 const showCommands = ref(false);
 const choosing = ref(false);
 
-const settingsStore = useSettingsStore();
 const commands = computed(() => [
-    `composer require ${packageRequirement(onboarding.manualKind, settingsStore.settings.version)} --dev -W`,
+    onboarding.requireCommand,
     onboarding.manualKind === 'laravel' ? 'php artisan ds:init' : 'vendor/bin/laradumps init'
 ]);
 
@@ -105,7 +102,7 @@ const choose = async () => {
                     <button
                         type="button"
                         class="btn btn-sm justify-self-start"
-                        @click="onboarding.goManual()"
+                        @click="onboarding.waitForFirstDump()"
                     >
                         {{ $t('onboarding.project.ran') }}
                     </button>

@@ -32,7 +32,7 @@ const tokens = computed(() => exampleTokens(props.code));
             @click="copy(code)"
         >
             <ClipboardDocumentIcon class="size-4" />
-            {{ $t('onboarding.copy') }}
+            {{ $t('copy') }}
         </button>
     </div>
 </template>

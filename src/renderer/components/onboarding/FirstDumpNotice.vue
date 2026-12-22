@@ -27,7 +27,7 @@ const onboarding = useOnboardingStore();
             class="btn btn-sm"
             @click="onboarding.celebrating = false"
         >
-            {{ $t('onboarding.close') }}
+            {{ $t('settings.close') }}
         </button>
     </div>
 </template>

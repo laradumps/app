@@ -8,9 +8,6 @@ import ProfileView from '@/components/laravel/ProfileView.vue';
 import QueriesView from '@/components/laravel/QueriesView.vue';
 import DumpList from '@/components/dumps/DumpList.vue';
 import EmptyHero from '@/components/app/EmptyHero.vue';
-import OnboardingFlow from '@/components/onboarding/OnboardingFlow.vue';
-import FirstDumpNotice from '@/components/onboarding/FirstDumpNotice.vue';
-import { useOnboardingStore } from '@/store/onboarding';
 import { Payload } from '@ui/types/Payload';
 import { usePayloadStore } from '@ui/stores/payload';
 import { isKnownScreen } from '@ui/screens';
@@ -30,7 +27,6 @@ const props = defineProps<{
 }>();
 
 const payloadStore = usePayloadStore();
-const onboarding = useOnboardingStore();
 
 const isScreenWindow = computed(() => props.mode === 'screen-window');
 
@@ -46,9 +42,6 @@ const VIEW_MAP: Record<string, any> = {
 
 // ViewToolbar reads this to answer the clear-screen shortcut only for its own tab.
 provide('screenName', toRef(props, 'screenName'));
-
-const isHome = computed(() => props.mode === 'normal' && props.screenName === 'home');
-const showOnboarding = computed(() => isHome.value && onboarding.active);
 
 const activeView = computed(() => VIEW_MAP[props.screenName] ?? null);
 
@@ -91,15 +84,9 @@ const isGenericDumpScreen = computed(
         @open-screen-window="openScreenWindow"
     />
 
-    <OnboardingFlow
-        v-if="showOnboarding"
-        class="min-h-0 flex-1"
-    />
-    <FirstDumpNotice v-else-if="isHome && onboarding.celebrating && payloadStore.get(screenName).length > 0" />
-
     <KeepAlive>
         <DumpList
-            v-if="isGenericDumpScreen && !showOnboarding"
+            v-if="isGenericDumpScreen"
             :key="screenName"
             :screen-name="screenName"
             :dumps-bag-filtered="dumpsBagFiltered"
@@ -109,7 +96,7 @@ const isGenericDumpScreen = computed(
     </KeepAlive>
 
     <EmptyHero
-        v-if="!showOnboarding && !activeView && !isGenericDumpScreen && payloadStore.get(screenName).length === 0"
+        v-if="!activeView && !isGenericDumpScreen && payloadStore.get(screenName).length === 0"
         class="flex-1"
         :screen="screenName"
     />

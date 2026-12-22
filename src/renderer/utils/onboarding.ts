@@ -1,6 +1,5 @@
 import { isOn, valueAt } from '../../shared/laradumps-yaml.ts';
-
-export type Runner = 'ddev' | 'sail' | 'php' | 'binary';
+import type { Runner } from '../../main/project-checks.ts';
 
 export interface LensPluginEntry {
     id: string;
@@ -23,24 +22,24 @@ export const LENS_EXTRA_OBSERVERS = [
 ] as const;
 
 export interface CaptureChoices {
-    captureAll: boolean | null;
-    captureDumps: boolean;
-    keepDumps: boolean;
+    all: boolean | null;
+    dumps: boolean;
+    keep: boolean;
 }
 
 export const captureFromConfig = (config: Record<string, unknown>): CaptureChoices => {
     const extras = LENS_EXTRA_OBSERVERS.map((name) => isOn(valueAt(config, `lens.observers.${name}`)));
     return {
-        captureAll: extras.every(Boolean) ? true : extras.some(Boolean) ? null : false,
-        captureDumps: isOn(valueAt(config, 'app.observers.dump')),
-        keepDumps: valueAt(config, 'app.observers.original_dump') !== false
+        all: extras.every(Boolean) ? true : extras.some(Boolean) ? null : false,
+        dumps: isOn(valueAt(config, 'app.observers.dump')),
+        keep: valueAt(config, 'app.observers.original_dump') !== false
     };
 };
 
 export const shouldOnboard = (state: { projects: number; flag: string | null; seenDump: boolean }): boolean =>
     state.projects === 0 && !state.flag && !state.seenDump;
 
-export const isWelcomeDump = (content: { type?: string; dump?: { dump?: unknown } | unknown }): boolean =>
+export const isWelcomeDump = (content: unknown): boolean =>
     /Welcome (back )?to the LaraDumps!/.test(JSON.stringify(content ?? null));
 
 export const pluginsToEnable = (list: LensPluginEntry[], picked: string[]): string[] =>

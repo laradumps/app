@@ -3,8 +3,6 @@ import { computed, type Component } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { ClipboardDocumentIcon, CubeIcon, DocumentTextIcon, SignalIcon } from '@heroicons/vue/24/outline';
 import { useCopy } from '@/composables/useCopy';
-import { useSettingsStore } from '@ui/stores/settings';
-import { packageRequirement } from '@shared/install-command';
 import { useOnboardingStore } from '@/store/onboarding';
 import CodeText from './CodeText.vue';
 import OnboardingRow from './OnboardingRow.vue';
@@ -17,31 +15,23 @@ const { t } = useI18n();
 
 const ICONS: Record<Key, Component> = { package: CubeIcon, config: DocumentTextIcon, connection: SignalIcon };
 
-const packageName = computed(() =>
-    onboarding.kind === 'laravel' ? 'laradumps/laradumps' : 'laradumps/laradumps-core'
-);
-const settingsStore = useSettingsStore();
-const requireCommand = computed(
-    () => `composer require ${packageRequirement(onboarding.kind, settingsStore.settings.version)} --dev -W`
-);
 const upToDate = computed(() => onboarding.project?.installed && !onboarding.project.outdated);
-const started = computed(() => onboarding.itemKeys.some((key) => onboarding.items[key] !== 'idle'));
 
 const title = (key: Key) =>
-    ({ package: packageName.value, config: 'laradumps.yaml', connection: t('onboarding.install.connection') })[key];
+    ({
+        package: onboarding.kind === 'laravel' ? 'laradumps/laradumps' : 'laradumps/laradumps-core',
+        config: 'laradumps.yaml',
+        connection: t('onboarding.install.connection')
+    })[key];
 
 const statusText = (key: Key): string => {
     const status = onboarding.items[key];
     const project = onboarding.project;
-    if (status === 'running') {
-        if (key === 'connection') return t('onboarding.install.connection_running');
-        return onboarding.command || t(`onboarding.install.${key}_running`);
-    }
+    if (status === 'running') return onboarding.command || t(`onboarding.install.${key}_running`);
     if (status === 'ok') {
-        if (upToDate.value && onboarding.project?.hasConfig && key !== 'connection') {
-            return t(key === 'package' ? 'onboarding.install.already' : 'onboarding.install.config_kept');
-        }
-        return t(key === 'package' && upToDate.value ? 'onboarding.install.already' : `onboarding.install.${key}_ok`);
+        if (key === 'package' && upToDate.value) return t('onboarding.install.already');
+        if (key === 'config' && upToDate.value && project?.hasConfig) return t('onboarding.install.config_kept');
+        return t(`onboarding.install.${key}_ok`);
     }
     if (status === 'failed') {
         return t(
@@ -51,7 +41,7 @@ const statusText = (key: Key): string => {
         );
     }
     if (status === 'warning') return t('onboarding.install.connection_missing');
-    if (started.value) return t('onboarding.install.waiting');
+    if (onboarding.items.package !== 'idle') return t('onboarding.install.waiting');
     if (key === 'package' && upToDate.value) return t('onboarding.install.already');
     if (key === 'package' && project?.installed) return t('onboarding.install.package_update');
     if (key === 'config' && project?.hasConfig) {
@@ -95,7 +85,7 @@ const hint = (key: Key): string => {
             :title="title(key)"
             :status="onboarding.items[key]"
             :status-text="statusText(key)"
-            :mono="onboarding.items[key] === 'running' && key !== 'connection' && !!onboarding.command"
+            :mono="onboarding.items[key] === 'running' && !!onboarding.command"
             :data-testid="`onboarding-${key}`"
             :data-status="onboarding.items[key]"
         >
@@ -139,7 +129,7 @@ const hint = (key: Key): string => {
                         v-if="key === 'package'"
                         type="button"
                         class="btn btn-sm"
-                        @click="copy(requireCommand)"
+                        @click="copy(onboarding.requireCommand)"
                     >
                         <ClipboardDocumentIcon class="size-4" />
                         {{ $t('onboarding.copy_command') }}

@@ -208,7 +208,8 @@ export function useDumpDispatch(nav: ScreenNavigation) {
 
     const handleScreen: IpcHandler = (_e, { content }: { content: Payload }) => {
         if (pausePayloadStore.is_paused) return;
-        payloadStore.updateScreenPayload(content, screenStore.screen);
+        payloadStore.updateScreenPayload(content);
+        payloadStore.showScreen(screenStore.screen);
         const screen = content.to_screen;
         nav.addScreen(screen);
 

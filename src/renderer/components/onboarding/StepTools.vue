@@ -18,8 +18,8 @@ const pluginHint = (id: string, fallback: string) =>
 
 const XDEBUG_ROW: Record<XdebugStatus, ItemStatus> = {
     checking: 'running',
-    missing: 'idle',
-    unconfigured: 'warning',
+    not_installed: 'idle',
+    needs_config: 'warning',
     no_php: 'warning',
     ddev: 'idle',
     running: 'idle',
@@ -32,11 +32,6 @@ const xdebugText = computed(() => {
     const where = info?.label ?? '';
     if (status === 'running') return where;
     return [t(`onboarding.tools.xdebug_${status}`), status === 'failed' ? '' : where].filter(Boolean).join(' · ');
-});
-
-const xdebugChange = computed(() => {
-    const kind = onboarding.xdebug.info?.kind ?? 'local';
-    return t(`onboarding.tools.xdebug_change_${kind}`);
 });
 
 const STEP_CLASS: Record<string, string> = { error: 'text-error', pending: 'text-base-content/55' };
@@ -68,8 +63,8 @@ const STEP_CLASS: Record<string, string> = { error: 'text-error', pending: 'text
                                 type="radio"
                                 name="onboarding-capture"
                                 class="radio radio-xs radio-primary"
-                                :checked="onboarding.captureAll === all"
-                                @change="onboarding.captureAll = all"
+                                :checked="onboarding.capture.all === all"
+                                @change="onboarding.capture.all = all"
                             />
                             <span
                                 ><b>{{ $t(all ? 'onboarding.tools.capture_all' : 'onboarding.tools.capture_base') }}</b
@@ -112,7 +107,7 @@ const STEP_CLASS: Record<string, string> = { error: 'text-error', pending: 'text
                         <legend>{{ $t('onboarding.tools.dumps') }}</legend>
                         <label>
                             <input
-                                v-model="onboarding.captureDumps"
+                                v-model="onboarding.capture.dumps"
                                 type="checkbox"
                                 class="checkbox checkbox-xs checkbox-primary"
                                 data-testid="onboarding-capture-dumps"
@@ -124,10 +119,10 @@ const STEP_CLASS: Record<string, string> = { error: 'text-error', pending: 'text
                         </label>
                         <label>
                             <input
-                                v-model="onboarding.keepDumps"
+                                v-model="onboarding.capture.keep"
                                 type="checkbox"
                                 class="checkbox checkbox-xs checkbox-primary"
-                                :disabled="!onboarding.captureDumps"
+                                :disabled="!onboarding.capture.dumps"
                             />
                             <span
                                 ><b>{{ $t('onboarding.tools.dumps_keep') }}</b
@@ -153,7 +148,7 @@ const STEP_CLASS: Record<string, string> = { error: 'text-error', pending: 'text
             >
                 <template #hint>{{ $t('onboarding.tools.xdebug_hint') }}</template>
                 <template
-                    v-if="onboarding.xdebug.status === 'missing' || onboarding.xdebug.status === 'unconfigured'"
+                    v-if="onboarding.xdebug.status === 'not_installed' || onboarding.xdebug.status === 'needs_config'"
                     #end
                 >
                     <button
@@ -164,7 +159,7 @@ const STEP_CLASS: Record<string, string> = { error: 'text-error', pending: 'text
                     >
                         {{
                             $t(
-                                onboarding.xdebug.status === 'missing'
+                                onboarding.xdebug.status === 'not_installed'
                                     ? 'onboarding.tools.install'
                                     : 'onboarding.tools.configure'
                             )
@@ -236,7 +231,10 @@ const STEP_CLASS: Record<string, string> = { error: 'text-error', pending: 'text
                         </div>
                     </template>
                     <p v-else-if="onboarding.xdebug.status === 'no_php'">{{ $t('onboarding.tools.xdebug_later') }}</p>
-                    <p v-else>{{ xdebugChange }} {{ $t('onboarding.tools.xdebug_slower') }}</p>
+                    <p v-else>
+                        {{ $t(`onboarding.tools.xdebug_change_${onboarding.xdebug.info?.kind}`) }}
+                        {{ $t('onboarding.tools.xdebug_slower') }}
+                    </p>
                 </template>
             </OnboardingRow>
         </section>

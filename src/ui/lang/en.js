@@ -336,12 +336,10 @@ export default {
         step_tools: 'Tools',
         step_dump: 'First dump',
         skip: 'Skip setup',
-        copy: 'Copy',
         copy_command: 'Copy command',
         continue: 'Continue',
         continue_anyway: 'Continue anyway',
         try_again: 'Try again',
-        close: 'Close',
         saving: 'Saving…',
         in_progress: 'In progress',
         project: {
@@ -426,8 +424,8 @@ export default {
             copy_prompt: 'Copy prompt for AI',
             xdebug_hint: 'Pauses your code at breakpoints and shows the variables here.',
             xdebug_checking: 'Checking your PHP',
-            xdebug_missing: 'Not installed',
-            xdebug_unconfigured: 'Installed, not configured',
+            xdebug_not_installed: 'Not installed',
+            xdebug_needs_config: 'Installed, not configured',
             xdebug_no_php: 'PHP was not found',
             xdebug_ddev: 'DDEV',
             xdebug_ready: 'Ready',
@@ -461,13 +459,8 @@ export default {
         }
     },
     welcome: {
-        title: 'Waiting for your first dump',
-        subtitle: 'Add this to your code and run it.',
         ready_title: 'Ready for dumps',
         ready_subtitle: 'New dumps from your app show up here.',
-        copy: 'Copy',
-        documentation: 'Documentation',
-        install: 'Install',
         listening: 'Listening on {address}',
         paused: 'Paused'
     },

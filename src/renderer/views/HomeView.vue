@@ -6,6 +6,8 @@ import { useI18n } from 'vue-i18n';
 import AmbientBackdrop from '@/components/app/AmbientBackdrop.vue';
 import Screens from '@/components/screen/Screens.vue';
 import ScreenContent from '@/components/screen/ScreenContent.vue';
+import OnboardingFlow from '@/components/onboarding/OnboardingFlow.vue';
+import FirstDumpNotice from '@/components/onboarding/FirstDumpNotice.vue';
 import PauseBanner from '@/components/common/PauseBanner.vue';
 import { usePayloadStore } from '@ui/stores/payload';
 import { useSettingsStore } from '@ui/stores/settings';
@@ -131,8 +133,6 @@ onMounted(() => {
     registerListeners();
     window.addEventListener('keydown', onTabKeys);
 });
-
-const shownScreen = computed(() => (onboarding.active ? 'home' : screenStore.screen));
 
 const group = (items) => groupByTime(items, 'second');
 
@@ -373,16 +373,29 @@ provide('sharedBackdrop', {
                                 class="flex flex-col flex-1 min-h-0"
                                 :class="isKnownScreen(screenStore.screen) ? 'overflow-hidden' : 'overflow-y-auto'"
                             >
-                                <ScreenContent
-                                    :screen-name="shownScreen"
-                                    mode="normal"
-                                    :yaml-config="yamlConfig"
-                                    extra-class="w-full h-full min-h-0 text-base"
-                                    :open-screen-window="openScreenWindow"
-                                    :dumps-bag-filtered="dumpsBagFiltered"
-                                    :grouped-dumps="groupedDumps"
-                                    :empty-screen-exclude="['logs', 'profiler']"
+                                <OnboardingFlow
+                                    v-if="onboarding.active"
+                                    class="min-h-0 flex-1"
                                 />
+                                <template v-else>
+                                    <FirstDumpNotice
+                                        v-if="
+                                            onboarding.celebrating &&
+                                            screenStore.screen === 'home' &&
+                                            payloadStore.get('home').length > 0
+                                        "
+                                    />
+                                    <ScreenContent
+                                        :screen-name="screenStore.screen"
+                                        mode="normal"
+                                        :yaml-config="yamlConfig"
+                                        extra-class="w-full h-full min-h-0 text-base"
+                                        :open-screen-window="openScreenWindow"
+                                        :dumps-bag-filtered="dumpsBagFiltered"
+                                        :grouped-dumps="groupedDumps"
+                                        :empty-screen-exclude="['logs', 'profiler']"
+                                    />
+                                </template>
                             </div>
                         </div>
                     </main>

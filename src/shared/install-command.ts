@@ -1,11 +1,11 @@
 import { isPrereleaseVersion } from './update-channel.ts';
 
-export const MIN_CORE_MAJOR = 5;
+const MIN_CORE_MAJOR = 5;
 
-export const packageRequirement = (kind: 'laravel' | 'php', appVersion?: string | null): string => {
+export const composerRequire = (kind: 'laravel' | 'php', appVersion?: string | null): string => {
     const [laravel, core] = isPrereleaseVersion(appVersion) ? ['6.x-dev', '5.x-dev'] : ['^6.0', '^5.0'];
     const corePackage = `laradumps/laradumps-core:${core}`;
-    return kind === 'laravel' ? `laradumps/laradumps:${laravel} ${corePackage}` : corePackage;
+    return `require ${kind === 'laravel' ? `laradumps/laradumps:${laravel} ` : ''}${corePackage} --dev -W`;
 };
 
 export const supportsApp = (coreVersion: string | undefined): boolean => {

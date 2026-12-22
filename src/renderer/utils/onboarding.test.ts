@@ -53,12 +53,12 @@ test('the capture choices start from the config the project already has', () => 
     const every = Object.fromEntries(LENS_EXTRA_OBSERVERS.map((name) => [name, true]));
 
     assert.deepEqual(captureFromConfig(config({ cache: true, gate: false }, { dump: false, original_dump: true })), {
-        captureAll: null,
-        captureDumps: false,
-        keepDumps: true
+        all: null,
+        dumps: false,
+        keep: true
     });
-    assert.equal(captureFromConfig(config(every, {})).captureAll, true);
-    assert.equal(captureFromConfig(config({ cache: { enabled: false } }, {})).captureAll, false);
-    assert.equal(captureFromConfig({}).captureAll, false);
-    assert.equal(captureFromConfig(config({}, { dump: true, original_dump: false })).keepDumps, false);
+    assert.equal(captureFromConfig(config(every, {})).all, true);
+    assert.equal(captureFromConfig(config({ cache: { enabled: false } }, {})).all, false);
+    assert.equal(captureFromConfig({}).all, false);
+    assert.equal(captureFromConfig(config({}, { dump: true, original_dump: false })).keep, false);
 });

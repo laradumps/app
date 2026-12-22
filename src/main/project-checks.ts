@@ -8,6 +8,8 @@ export type InstallStep = 'package' | 'config';
 
 export type InstallReason = 'composer_missing' | 'failed';
 
+export type Runner = 'ddev' | 'sail' | 'php' | 'binary';
+
 export interface ProjectInspection {
     path: string;
     name: string;
@@ -19,7 +21,7 @@ export interface ProjectInspection {
     ddev: boolean;
 }
 
-export const isLaraDumpsAlreadyInstalled = (projectPath: string): boolean => {
+const isLaraDumpsAlreadyInstalled = (projectPath: string): boolean => {
     try {
         const composerJson = JSON.parse(fs.readFileSync(path.join(projectPath, 'composer.json'), 'utf8'));
         const deps = { ...(composerJson.require || {}), ...(composerJson['require-dev'] || {}) };
@@ -35,7 +37,7 @@ export const isLaraDumpsAlreadyInstalled = (projectPath: string): boolean => {
     }
 };
 
-export const hasOutdatedPackage = (projectPath: string): boolean => {
+const hasOutdatedPackage = (projectPath: string): boolean => {
     try {
         const file = path.join(projectPath, 'vendor', 'composer', 'installed.json');
         const { packages } = JSON.parse(fs.readFileSync(file, 'utf8')) as {
@@ -64,11 +66,11 @@ const COMMAND_MISSING = /command not found|not recognized as an internal|compose
 export const isCommandMissing = (error: unknown): boolean =>
     (error as { code?: unknown })?.code === 127 || COMMAND_MISSING.test((error as Error)?.message ?? '');
 
-export const failureDetail = (error: unknown, maxLines = 4): string =>
+export const failureDetail = (error: unknown): string =>
     ((error as Error)?.message ?? String(error))
         .split('\n')
         .map((line) => line.trim())
         .filter(Boolean)
-        .slice(-maxLines)
+        .slice(-4)
         .join('\n')
         .slice(0, 600);

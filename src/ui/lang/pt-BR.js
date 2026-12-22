@@ -337,12 +337,10 @@ export default {
         step_tools: 'Ferramentas',
         step_dump: 'Primeiro dump',
         skip: 'Pular configuração',
-        copy: 'Copiar',
         copy_command: 'Copiar comando',
         continue: 'Continuar',
         continue_anyway: 'Continuar assim mesmo',
         try_again: 'Tentar de novo',
-        close: 'Fechar',
         saving: 'Salvando…',
         in_progress: 'Em andamento',
         project: {
@@ -427,8 +425,8 @@ export default {
             copy_prompt: 'Copiar prompt para IA',
             xdebug_hint: 'Pausa o código nos breakpoints e mostra as variáveis aqui.',
             xdebug_checking: 'Verificando seu PHP',
-            xdebug_missing: 'Não instalado',
-            xdebug_unconfigured: 'Instalado, não configurado',
+            xdebug_not_installed: 'Não instalado',
+            xdebug_needs_config: 'Instalado, não configurado',
             xdebug_no_php: 'PHP não encontrado',
             xdebug_ddev: 'DDEV',
             xdebug_ready: 'Pronto',
@@ -462,13 +460,8 @@ export default {
         }
     },
     welcome: {
-        title: 'Esperando o primeiro dump',
-        subtitle: 'Coloque isto no seu código e rode.',
         ready_title: 'Pronto para dumps',
         ready_subtitle: 'Novos dumps do seu app aparecem aqui.',
-        copy: 'Copiar',
-        documentation: 'Documentação',
-        install: 'Instalar',
         listening: 'Ouvindo em {address}',
         paused: 'Pausado'
     },

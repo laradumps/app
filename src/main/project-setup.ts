@@ -11,13 +11,12 @@ import {
     failureDetail,
     inspectProject,
     isCommandMissing,
-    hasOutdatedPackage,
-    isLaraDumpsAlreadyInstalled,
     type InstallReason,
     type InstallStep,
-    type ProjectInspection
+    type ProjectInspection,
+    type Runner
 } from './project-checks';
-import { packageRequirement } from '../shared/install-command';
+import { composerRequire } from '../shared/install-command';
 
 const isWindows = process.platform === 'win32';
 
@@ -167,8 +166,6 @@ const getComposerCandidates = async (projectPath: string): Promise<string[]> => 
     return candidates;
 };
 
-type Runner = 'ddev' | 'sail' | 'php' | 'binary';
-
 const installLaraDumps = async (projectPath: string, logger: Logger): Promise<Runner> => {
     const artisanPath = path.join(projectPath, 'artisan');
     const errors: string[] = [];
@@ -261,7 +258,8 @@ class InstallError extends Error {
 type InstallProgress = (step: InstallStep, state: 'running' | 'done', command?: string) => void;
 
 const requirePackage = async (projectPath: string, logger: Logger, onProgress: InstallProgress): Promise<boolean> => {
-    if (isLaraDumpsAlreadyInstalled(projectPath) && !hasOutdatedPackage(projectPath)) {
+    const { installed, outdated, kind } = inspectProject(projectPath);
+    if (installed && !outdated) {
         logger.info('LaraDumps is already installed in this project. Skipping composer require.');
         return false;
     }
@@ -269,8 +267,7 @@ const requirePackage = async (projectPath: string, logger: Logger, onProgress: I
     const errors: string[] = [];
     const failures: unknown[] = [];
     const candidates = await getComposerCandidates(projectPath);
-    const kind = fs.existsSync(path.join(projectPath, 'artisan')) ? 'laravel' : 'php';
-    const requireCmd = `require ${packageRequirement(kind, app.getVersion())} --dev -W --ignore-platform-reqs`;
+    const requireCmd = `${composerRequire(kind, app.getVersion())} --ignore-platform-reqs`;
 
     for (const cmd of candidates) {
         const command = `${cmd} ${requireCmd}`;
@@ -303,7 +300,7 @@ const requirePackage = async (projectPath: string, logger: Logger, onProgress: I
 const runInstall = async (
     projectPath: string,
     logger: Logger,
-    onProgress: InstallProgress
+    onProgress: InstallProgress = () => {}
 ): Promise<{ runner: Runner; keptConfig: boolean }> => {
     onProgress('package', 'running');
     const installedNow = await requirePackage(projectPath, logger, onProgress);
@@ -336,8 +333,6 @@ const runInstall = async (
     return { runner, keptConfig: keepConfig };
 };
 
-const LEGACY_STEPS: Record<InstallStep, string> = { package: 'composer-require', config: 'ds-init' };
-
 const composerAutoInstall = async (mainWindow: BrowserWindow, selectedDir: string): Promise<void> => {
     const logger = new Logger([
         new ConsoleLogDriver(),
@@ -358,7 +353,7 @@ const composerAutoInstall = async (mainWindow: BrowserWindow, selectedDir: strin
             return;
         }
 
-        await runInstall(selectedDir, logger, (step, state) => report({ step: LEGACY_STEPS[step], [state]: true }));
+        await runInstall(selectedDir, logger);
 
         report({
             step: 'finish',
@@ -390,7 +385,7 @@ const pickProject = async (mainWindow: BrowserWindow): Promise<ProjectInspection
     return project;
 };
 
-export type ProjectInstallResult =
+type ProjectInstallResult =
     | { ok: true; runner: Runner; keptConfig: boolean }
     | { ok: false; step: InstallStep; reason: InstallReason; detail: string };
 

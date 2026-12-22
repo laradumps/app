@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { packageRequirement } from '../shared/install-command.ts';
+import { composerRequire } from '../shared/install-command.ts';
 import { failureDetail, inspectProject, isCommandMissing } from './project-checks.ts';
 
 const project = (files: Record<string, string>) => {
@@ -47,7 +47,7 @@ test('a missing command is told apart from a command that failed', () => {
 });
 
 test('the failure detail keeps the last lines of the output', () => {
-    assert.equal(failureDetail(new Error('one\n\n two \nthree'), 2), 'two\nthree');
+    assert.equal(failureDetail(new Error('one\n\n two \nthree\nfour\nfive')), 'two\nthree\nfour\nfive');
 });
 
 test('a package from before app 5 is outdated, a development branch is not', () => {
@@ -76,9 +76,12 @@ test('a package from before app 5 is outdated, a development branch is not', () 
 
 test('a beta app asks for the development branches, a stable app for the released major', () => {
     assert.equal(
-        packageRequirement('laravel', '5.0.0-beta.23'),
-        'laradumps/laradumps:6.x-dev laradumps/laradumps-core:5.x-dev'
+        composerRequire('laravel', '5.0.0-beta.23'),
+        'require laradumps/laradumps:6.x-dev laradumps/laradumps-core:5.x-dev --dev -W'
     );
-    assert.equal(packageRequirement('laravel', '5.1.0'), 'laradumps/laradumps:^6.0 laradumps/laradumps-core:^5.0');
-    assert.equal(packageRequirement('php', '5.1.0'), 'laradumps/laradumps-core:^5.0');
+    assert.equal(
+        composerRequire('laravel', '5.1.0'),
+        'require laradumps/laradumps:^6.0 laradumps/laradumps-core:^5.0 --dev -W'
+    );
+    assert.equal(composerRequire('php', '5.1.0'), 'require laradumps/laradumps-core:^5.0 --dev -W');
 });
