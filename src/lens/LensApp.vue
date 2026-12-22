@@ -72,6 +72,7 @@ import { useLensRecords } from './composables/useLensRecords';
 import { useLensMenus } from './composables/useLensMenus';
 import { queryStatsOf } from './query-stats';
 import { LENS_SVG } from './icon';
+import { screenIcon } from './screen-icons';
 import EmptyState from '@ui/components/EmptyState.vue';
 import { useLiveApply } from '@ui/live-apply';
 import { usePayloadStore } from '@ui/stores/payload';
@@ -413,15 +414,6 @@ const TAB_ICONS: Record<string, string> = {
     inspect: '<circle cx="11" cy="11" r="7" /><path d="M21 21l-4.35-4.35" />',
     history: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8" /><path d="M3 3v5h5" /><path d="M12 7v5l3 2" />'
 };
-const SCREEN_ICON_PRESETS: Record<string, string> = {
-    layers: '<path d="M12 2L2 7l10 5 10-5-10-5z" /><path d="M2 17l10 5 10-5" /><path d="M2 12l10 5 10-5" />',
-    bolt: '<path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z" />',
-    eye: '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" /><circle cx="12" cy="12" r="3" />',
-    map: '<path d="M9 18l-6 3V6l6-3 6 3 6-3v15l-6 3-6-3z" /><path d="M9 3v15M15 6v15" />',
-    'credit-card': '<rect x="2" y="5" width="20" height="14" rx="2" /><path d="M2 10h20" />',
-    clock: '<circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 3" />',
-    table: '<rect x="3" y="4" width="18" height="16" rx="2" /><path d="M3 10h18M9 4v16" />'
-};
 const { mutedTabs, toggleMute, saveState } = useLensPersistence({
     inTab,
     activeTab,
@@ -724,11 +716,7 @@ const tabIcon = (tab: string): string | null => {
     if (TAB_ICONS[tab]) return TAB_ICONS[tab];
     if (tab.startsWith('screen:')) {
         const screen = dynamicScreens.value.find((s) => `screen:${s.id}` === tab);
-        if (!screen?.icon) return SCREEN_ICON_PRESETS.table;
-        return (
-            SCREEN_ICON_PRESETS[screen.icon] ??
-            (screen.icon.trim().startsWith('<') ? screen.icon : SCREEN_ICON_PRESETS.table)
-        );
+        return screenIcon(screen?.icon);
     }
     return null;
 };
