@@ -7,6 +7,7 @@ import {
     selectProjectDirectory,
     sendTestDump
 } from '../project-setup';
+import { readProjectYaml } from '../storage';
 
 export interface ProjectHandlersDeps {
     getMainWindow: () => BrowserWindow;
@@ -19,9 +20,10 @@ export function registerProjectHandlers(deps: ProjectHandlersDeps): void {
 
     ipcMain.handle('main:project-pick', () => pickProject(deps.getMainWindow()));
 
-    ipcMain.handle('main:project-install', (_event, projectPath: string) =>
-        installPickedProject(deps.getMainWindow(), projectPath)
-    );
+    ipcMain.handle('main:project-install', async (_event, projectPath: string) => {
+        const result = await installPickedProject(deps.getMainWindow(), projectPath);
+        return result.ok && result.keptConfig ? { ...result, config: readProjectYaml(projectPath) } : result;
+    });
 
     ipcMain.handle('main:project-test-dump', (_event, projectPath: string) => sendTestDump(projectPath));
 

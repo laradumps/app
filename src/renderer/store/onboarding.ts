@@ -7,11 +7,13 @@ import { isViewer } from '../../shared/platform';
 import type { InstallReason, InstallStep, ProjectInspection, ProjectKind } from '../../main/project-checks';
 import type { WizardStep, XdebugEnvironmentInfo } from '../../main/xdebug-setup';
 import {
+    captureFromConfig,
     isWelcomeDump,
     LENS_EXTRA_OBSERVERS,
     pluginsChanged,
     pluginsToEnable,
     shouldOnboard,
+    type CaptureChoices,
     type LensPluginEntry,
     type Runner
 } from '@/utils/onboarding';
@@ -73,7 +75,7 @@ export const useOnboardingStore = defineStore('onboarding', () => {
     const plugins = ref<LensPluginEntry[]>([]);
     const pickedPlugins = ref<string[]>([]);
     const loadingPlugins = ref(false);
-    const captureAll = ref(false);
+    const captureAll = ref<boolean | null>(false);
     const captureDumps = ref(true);
     const keepDumps = ref(true);
     const saving = ref(false);
@@ -87,6 +89,7 @@ export const useOnboardingStore = defineStore('onboarding', () => {
     });
 
     let toolsLoadedFor = '';
+    let savedCapture: CaptureChoices | null = null;
     let welcomed: (() => void) | null = null;
     let sawWelcome = false;
 
@@ -116,6 +119,7 @@ export const useOnboardingStore = defineStore('onboarding', () => {
         captureAll.value = false;
         captureDumps.value = true;
         keepDumps.value = true;
+        savedCapture = null;
         toolsLoadedFor = '';
         Object.assign(xdebug, { status: 'checking', info: null, steps: [], error: '', prompt: '' });
     };
@@ -209,6 +213,12 @@ export const useOnboardingStore = defineStore('onboarding', () => {
                 return;
             }
             runner.value = result.runner;
+            if (result.config) {
+                savedCapture = captureFromConfig(result.config);
+                captureAll.value = savedCapture.captureAll;
+                captureDumps.value = savedCapture.captureDumps;
+                keepDumps.value = savedCapture.keepDumps;
+            }
             items.package = 'ok';
             items.config = 'ok';
         } catch (error) {
@@ -305,16 +315,25 @@ export const useOnboardingStore = defineStore('onboarding', () => {
                     plugins: pluginsToEnable(plugins.value, pickedPlugins.value)
                 });
             }
-            ipc.send('storage.update-section', {
-                path,
-                section: 'lens.observers',
-                values: Object.fromEntries(LENS_EXTRA_OBSERVERS.map((name) => [name, captureAll.value]))
-            });
-            ipc.send('storage.update-section', {
-                path,
-                section: 'app.observers',
-                values: { dump: captureDumps.value, original_dump: !captureDumps.value || keepDumps.value }
-            });
+            if (savedCapture?.captureAll !== captureAll.value) {
+                ipc.send('storage.update-section', {
+                    path,
+                    section: 'lens.observers',
+                    values: Object.fromEntries(LENS_EXTRA_OBSERVERS.map((name) => [name, captureAll.value]))
+                });
+            }
+            if (savedCapture?.captureDumps !== captureDumps.value || savedCapture?.keepDumps !== keepDumps.value) {
+                ipc.send('storage.update-section', {
+                    path,
+                    section: 'app.observers',
+                    values: { dump: captureDumps.value, original_dump: !captureDumps.value || keepDumps.value }
+                });
+            }
+            savedCapture = {
+                captureAll: captureAll.value,
+                captureDumps: captureDumps.value,
+                keepDumps: keepDumps.value
+            };
         } catch {
             saved = false;
         } finally {

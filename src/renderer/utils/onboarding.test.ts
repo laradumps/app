@@ -1,6 +1,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { isWelcomeDump, pluginsChanged, pluginsToEnable, shouldOnboard, tinkerCommand } from './onboarding.ts';
+import {
+    captureFromConfig,
+    isWelcomeDump,
+    LENS_EXTRA_OBSERVERS,
+    pluginsChanged,
+    pluginsToEnable,
+    shouldOnboard,
+    tinkerCommand
+} from './onboarding.ts';
 
 const plugin = (id: string, installed: boolean, enabled: boolean) => ({
     id,
@@ -35,4 +43,22 @@ test('commands follow the environment that ran the setup', () => {
     assert.equal(tinkerCommand('php'), `php artisan tinker --execute="ds('Hello');"`);
     assert.equal(tinkerCommand('ddev'), `ddev artisan tinker --execute="ds('Hello');"`);
     assert.equal(tinkerCommand('sail'), `./vendor/bin/sail artisan tinker --execute="ds('Hello');"`);
+});
+
+test('the capture choices start from the config the project already has', () => {
+    const config = (lens: Record<string, unknown>, app: Record<string, unknown>) => ({
+        lens: { observers: lens },
+        app: { observers: app }
+    });
+    const every = Object.fromEntries(LENS_EXTRA_OBSERVERS.map((name) => [name, true]));
+
+    assert.deepEqual(captureFromConfig(config({ cache: true, gate: false }, { dump: false, original_dump: true })), {
+        captureAll: null,
+        captureDumps: false,
+        keepDumps: true
+    });
+    assert.equal(captureFromConfig(config(every, {})).captureAll, true);
+    assert.equal(captureFromConfig(config({ cache: { enabled: false } }, {})).captureAll, false);
+    assert.equal(captureFromConfig({}).captureAll, false);
+    assert.equal(captureFromConfig(config({}, { dump: true, original_dump: false })).keepDumps, false);
 });

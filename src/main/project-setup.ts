@@ -300,7 +300,11 @@ const requirePackage = async (projectPath: string, logger: Logger, onProgress: I
     );
 };
 
-const runInstall = async (projectPath: string, logger: Logger, onProgress: InstallProgress): Promise<Runner> => {
+const runInstall = async (
+    projectPath: string,
+    logger: Logger,
+    onProgress: InstallProgress
+): Promise<{ runner: Runner; keptConfig: boolean }> => {
     onProgress('package', 'running');
     const installedNow = await requirePackage(projectPath, logger, onProgress);
     onProgress('package', 'done');
@@ -329,7 +333,7 @@ const runInstall = async (projectPath: string, logger: Logger, onProgress: Insta
 
     onProgress('config', 'done');
     logger.info(`ds:init command completed successfully.`);
-    return runner;
+    return { runner, keptConfig: keepConfig };
 };
 
 const LEGACY_STEPS: Record<InstallStep, string> = { package: 'composer-require', config: 'ds-init' };
@@ -387,7 +391,8 @@ const pickProject = async (mainWindow: BrowserWindow): Promise<ProjectInspection
 };
 
 export type ProjectInstallResult =
-    { ok: true; runner: Runner } | { ok: false; step: InstallStep; reason: InstallReason; detail: string };
+    | { ok: true; runner: Runner; keptConfig: boolean }
+    | { ok: false; step: InstallStep; reason: InstallReason; detail: string };
 
 const installPickedProject = async (mainWindow: BrowserWindow, projectPath: string): Promise<ProjectInstallResult> => {
     if (!pickedProjects.has(projectPath)) {
@@ -403,10 +408,10 @@ const installPickedProject = async (mainWindow: BrowserWindow, projectPath: stri
     ]);
 
     try {
-        const runner = await runInstall(projectPath, logger, (step, state, command) =>
+        const installed = await runInstall(projectPath, logger, (step, state, command) =>
             report({ step, state, command })
         );
-        return { ok: true, runner };
+        return { ok: true, ...installed };
     } catch (e) {
         if (e instanceof InstallError) return { ok: false, step: e.step, reason: e.reason, detail: e.detail };
         return { ok: false, step: 'package', reason: 'failed', detail: failureDetail(e) };
