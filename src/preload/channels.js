@@ -74,6 +74,7 @@ export const SEND = [
 ];
 
 export const INVOKE = [
+    'ssh:seal',
     'pause.continue',
     'pause.state',
     'get-mcp-server-path',

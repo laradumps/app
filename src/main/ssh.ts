@@ -1,10 +1,11 @@
 import { AcceptConnection, Client, ConnectConfig, TcpConnectionDetails } from 'ssh2';
 import { readFileSync } from 'fs';
-import { app, dialog, ipcMain, Notification } from 'electron';
+import { app, dialog, ipcMain, Notification, safeStorage } from 'electron';
 import path from 'path';
 import { serverToken } from './settings';
 import { ConnectionConfig } from '../shared/types/ssh';
 import { createRelay } from './ssh-relay';
+import { openSecrets, sealSecrets } from './ssh-secrets';
 import { fingerprint, hostId, hostKeyStatus, readKnownHosts, trustHost } from './ssh-host-keys';
 
 const knownHostsFile = () => path.join(app.getPath('userData'), 'ssh-known-hosts.json');
@@ -130,10 +131,13 @@ export const init = async () => {
     ipcMain.on('ssh:connect', connect);
     ipcMain.on('ssh:listen', listen);
     ipcMain.on('ssh:disconnect', disconnect);
+    ipcMain.handle('ssh:seal', (_event, configs: ConnectionConfig[]) =>
+        configs.map((config) => sealSecrets(config, safeStorage))
+    );
 };
 
 export const connect = async (event: any, config: any, data: any = {}) => {
-    const client = new SSHClient(config);
+    const client = new SSHClient(openSecrets(config, safeStorage));
     try {
         await client.connect();
 
@@ -146,7 +150,7 @@ export const connect = async (event: any, config: any, data: any = {}) => {
         event.reply('ssh:connect-response', {
             connected: true,
             data: data,
-            config: config
+            config: sealSecrets(config, safeStorage)
         });
     } catch (error: any) {
         handleConnectionFailed(event, config, error, data);
@@ -158,7 +162,7 @@ export const connect = async (event: any, config: any, data: any = {}) => {
 export const listen = async (event: any, config: ConnectionConfig) => {
     sshClient?.disconnect();
     tunnel = null;
-    sshClient = new SSHClient(config);
+    sshClient = new SSHClient(openSecrets(config, safeStorage));
     try {
         await sshClient.connect();
         await sshClient.forwardIn(9191);

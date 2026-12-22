@@ -16,6 +16,7 @@ import { PlusIcon } from '@heroicons/vue/24/outline';
 import { ArrowUpTrayIcon } from '@heroicons/vue/20/solid';
 import { useConfirm } from '@/composables/useConfirm';
 
+const i18n = useI18n();
 const confirmAction = useConfirm();
 const sshStore = useSSHStore();
 const form: Ref<ConnectionConfig> = ref({
@@ -107,7 +108,6 @@ const listen = (id: number, checked: boolean) => {
 
 const listenResponse = (event: any, response: { connected: boolean }) => {
     sshStore.setConnecting(false);
-    if (!response.connected) sshFailed();
 
     connected.value = response.connected;
 
