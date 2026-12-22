@@ -59,7 +59,7 @@ export function useDumpDispatch(nav: ScreenNavigation) {
     const pauseProfileStore = usePauseProfileStore();
 
     const applicationPath = ref('');
-    const { clear } = useClearAll();
+    const { clearScreens } = useClearAll();
 
     const maximizeApp = (autoInvokeApp: string | boolean): void => {
         autoInvokeApp && ipc.send('main:show');
@@ -188,7 +188,7 @@ export function useDumpDispatch(nav: ScreenNavigation) {
     const handleClear: IpcHandler = (_e, { content }: { content: Payload }) => {
         if (pausePayloadStore.is_paused) return;
         if (content.origin) window.dispatchEvent(new Event('ld-clear-all'));
-        else clear();
+        else clearScreens();
     };
 
     const handleLabel: IpcHandler = (_e, { content }: { content: Payload }) => {

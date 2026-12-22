@@ -30,14 +30,14 @@ export function useClearAll() {
     const pauseProfileStore = usePauseProfileStore();
 
     /** `keepPath`: on a project switch, what the new project already sent stays. */
-    const clear = (keepPath?: string): void => {
+    const clearScreens = (keepPath?: string): void => {
         // store
         payloadStore.clearAll(keepPath);
         globalSearchStore.clear();
         colorStore.clear();
         logStore.clear(keepPath);
         profileStore.clear(keepPath);
-        tailLogStore.clearAll();
+        tailLogStore.reset();
         mcpStore.clearLogs();
 
         // pause
@@ -52,6 +52,15 @@ export function useClearAll() {
             pinned: false,
             new_window: false
         });
+
+        window.ipcRenderer.send('badge-icon.increment', {
+            reset: true
+        });
+    };
+
+    const clear = (keepPath?: string): void => {
+        clearScreens(keepPath);
+        tailLogStore.clearAll();
 
         if (settingsStore.settings.tail_log_enabled) {
             screenStore.add({
@@ -68,13 +77,10 @@ export function useClearAll() {
         }
 
         window.ipcRenderer.send('storage.get');
-
-        window.ipcRenderer.send('badge-icon.increment', {
-            reset: true
-        });
     };
 
     return {
-        clear
+        clear,
+        clearScreens
     };
 }

@@ -46,6 +46,7 @@ let lastOffset = 0;
 let pendingBuffer = '';
 let currentEntryLines: string[] = [];
 let currentEntryId = -1;
+let currentEntrySent = false;
 let reading = false;
 let flushTimer: NodeJS.Timeout | null = null;
 let seq = 0;
@@ -154,6 +155,7 @@ function scheduleIdleFlush(): void {
         clearTimeout(flushTimer);
     }
     flushTimer = setTimeout(async () => {
+        currentEntrySent = true;
         const entry = await buildCurrentEntry();
         if (entry) {
             send('tail-log:entries', [entry]);
@@ -166,14 +168,16 @@ async function feedLines(lines: string[]): Promise<void> {
 
     for (const line of lines) {
         if (isHeaderLine(line)) {
-            const finalized = await buildCurrentEntry();
+            const finalized = currentEntrySent ? null : await buildCurrentEntry();
             if (finalized) {
                 batch.push(finalized);
             }
             currentEntryLines = [line];
             currentEntryId = seq++;
+            currentEntrySent = false;
         } else if (currentEntryLines.length > 0) {
             currentEntryLines.push(line);
+            currentEntrySent = false;
         }
     }
 
