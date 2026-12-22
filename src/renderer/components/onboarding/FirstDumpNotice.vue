@@ -8,7 +8,7 @@ const onboarding = useOnboardingStore();
 <template>
     <div
         role="status"
-        class="sticky top-2 z-10 mx-3.5 my-2 flex shrink-0 items-center gap-3 rounded-lg border border-success/30 bg-[color-mix(in_oklab,var(--color-success)_10%,var(--color-base-100))] px-3 py-2.5 text-sm shadow-sm"
+        class="mx-3.5 my-2 flex shrink-0 items-center gap-3 rounded-lg border border-success/30 bg-[color-mix(in_oklab,var(--color-success)_10%,var(--color-base-100))] px-3 py-2.5 text-sm shadow-sm"
     >
         <span class="grid size-6.5 shrink-0 place-items-center rounded-full bg-success/15 text-success">
             <CheckIcon

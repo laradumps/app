@@ -368,6 +368,13 @@ provide('sharedBackdrop', {
                             </Teleport>
                         </div>
                         <div class="flex flex-col flex-1 min-w-0 min-h-0">
+                            <FirstDumpNotice
+                                v-if="
+                                    onboarding.celebrating &&
+                                    screenStore.screen === 'home' &&
+                                    payloadStore.get('home').length > 0
+                                "
+                            />
                             <div
                                 data-ld-part="screen-stage"
                                 class="flex flex-col flex-1 min-h-0"
@@ -377,25 +384,17 @@ provide('sharedBackdrop', {
                                     v-if="onboarding.active"
                                     class="min-h-0 flex-1"
                                 />
-                                <template v-else>
-                                    <FirstDumpNotice
-                                        v-if="
-                                            onboarding.celebrating &&
-                                            screenStore.screen === 'home' &&
-                                            payloadStore.get('home').length > 0
-                                        "
-                                    />
-                                    <ScreenContent
-                                        :screen-name="screenStore.screen"
-                                        mode="normal"
-                                        :yaml-config="yamlConfig"
-                                        extra-class="w-full h-full min-h-0 text-base"
-                                        :open-screen-window="openScreenWindow"
-                                        :dumps-bag-filtered="dumpsBagFiltered"
-                                        :grouped-dumps="groupedDumps"
-                                        :empty-screen-exclude="['logs', 'profiler']"
-                                    />
-                                </template>
+                                <ScreenContent
+                                    v-else
+                                    :screen-name="screenStore.screen"
+                                    mode="normal"
+                                    :yaml-config="yamlConfig"
+                                    extra-class="w-full h-full min-h-0 text-base"
+                                    :open-screen-window="openScreenWindow"
+                                    :dumps-bag-filtered="dumpsBagFiltered"
+                                    :grouped-dumps="groupedDumps"
+                                    :empty-screen-exclude="['logs', 'profiler']"
+                                />
                             </div>
                         </div>
                     </main>

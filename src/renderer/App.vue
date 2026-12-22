@@ -45,6 +45,7 @@ const { layout, isTerminal } = useThemeLayout();
 const isVerticalSidebar = computed(
     () =>
         !isTerminal.value &&
+        !onboarding.active &&
         !pageOpen() &&
         !(xDebugStore.active && xDebugStore.current?.project_path) &&
         !sidebarCollapsed.value &&
