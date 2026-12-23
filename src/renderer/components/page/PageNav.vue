@@ -35,8 +35,8 @@ const isDarwin = appPlatform === 'darwin';
 <template>
     <div class="ld-page-nav w-14 sm:w-[13rem] shrink-0 bg-base-200 flex flex-col select-none">
         <div
-            class="h-10 shrink-0 flex items-center gap-1.5 [-webkit-app-region:drag]"
-            :class="isDarwin ? 'pl-[4.6rem] pr-2' : 'px-2.5'"
+            class="h-10 shrink-0 flex items-center [-webkit-app-region:drag]"
+            :class="isDarwin ? 'gap-1 pl-[5.35rem]' : 'gap-1.5 px-2.5'"
         >
             <button
                 type="button"
