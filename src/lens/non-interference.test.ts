@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
-import { isolateLensHost } from './dom-isolation.ts';
+import { isolateLensHost, keepAttributes } from './dom-isolation.ts';
 
 type Listener = (event: FakeEvent) => void;
 
@@ -73,9 +73,33 @@ test('isolateLensHost stops host UI events from bubbling out and ignores repeat 
         const normalOutsideClick = new FakeEvent('click', []);
         fakeWindow.dispatch(normalOutsideClick, true);
         assert.equal(normalOutsideClick.immediateStopped, false);
+
+        const clickAfterRightClick = new FakeEvent('click', []);
+        host.dispatch(new FakeEvent('mousedown', [host]));
+        fakeWindow.dispatch(new FakeEvent('mousedown', []), true);
+        fakeWindow.dispatch(clickAfterRightClick, true);
+        assert.equal(clickAfterRightClick.immediateStopped, false);
     } finally {
         delete (globalThis as unknown as { window?: unknown }).window;
     }
+});
+
+test('keepAttributes puts back what was there and removes what was not', () => {
+    const attributes = new Map([['style', '--font-sans: Host']]);
+    const element = {
+        getAttribute: (name: string) => attributes.get(name) ?? null,
+        setAttribute: (name: string, value: string) => attributes.set(name, value),
+        removeAttribute: (name: string) => attributes.delete(name)
+    };
+
+    const result = keepAttributes(element as unknown as Element, ['style', 'data-theme'], () => {
+        element.setAttribute('style', '--font-sans: Lens');
+        element.setAttribute('data-theme', 'dark');
+        return 'store';
+    });
+
+    assert.equal(result, 'store');
+    assert.deepEqual([...attributes], [['style', '--font-sans: Host']]);
 });
 
 test('LiveBlock polls get-tracker-data only while Lens drawer is open and page is visible', () => {

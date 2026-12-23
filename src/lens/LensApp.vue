@@ -1285,6 +1285,10 @@ const onWindowFocus = () => {
 };
 
 const drawerOpen = inject<Ref<boolean>>('lensDrawerOpen', ref(true));
+provide<Ref<boolean>>(
+    'lensPanelVisible',
+    computed(() => drawerOpen.value && !barOnly.value)
+);
 const modalWatch = inTab
     ? null
     : watchPageModal(

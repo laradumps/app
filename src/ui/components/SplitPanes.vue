@@ -25,8 +25,8 @@ const paneAStyle = computed(() => {
 
 const startDrag = (e) => {
     isDragging.value = true;
-    document.addEventListener('mousemove', onDrag);
-    document.addEventListener('mouseup', stopDrag);
+    document.addEventListener('mousemove', onDrag, true);
+    document.addEventListener('mouseup', stopDrag, true);
     e.preventDefault();
 };
 
@@ -52,13 +52,13 @@ const onDrag = (e) => {
 
 const stopDrag = () => {
     isDragging.value = false;
-    document.removeEventListener('mousemove', onDrag);
-    document.removeEventListener('mouseup', stopDrag);
+    document.removeEventListener('mousemove', onDrag, true);
+    document.removeEventListener('mouseup', stopDrag, true);
 };
 
 onUnmounted(() => {
-    document.removeEventListener('mousemove', onDrag);
-    document.removeEventListener('mouseup', stopDrag);
+    document.removeEventListener('mousemove', onDrag, true);
+    document.removeEventListener('mouseup', stopDrag, true);
 });
 </script>
 

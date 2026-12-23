@@ -38,6 +38,7 @@ export function isolateLensHost(host: HTMLElement): void {
     }
 
     if (typeof window !== 'undefined') {
+        window.addEventListener('mousedown', () => (downInside = false), true);
         window.addEventListener(
             'click',
             (event) => {
@@ -49,4 +50,13 @@ export function isolateLensHost(host: HTMLElement): void {
             true
         );
     }
+}
+
+export function keepAttributes<T>(element: Element, names: string[], run: () => T): T {
+    const before = names.map((name) => element.getAttribute(name));
+    const result = run();
+    names.forEach((name, i) =>
+        before[i] === null ? element.removeAttribute(name) : element.setAttribute(name, before[i])
+    );
+    return result;
 }

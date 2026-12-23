@@ -18,7 +18,7 @@ import type { LensBoot } from './loader';
 import { readThemeMode, resolveColorScheme, resolvePalette } from './settings';
 import { INERTIA_EVENT, LIVEWIRE_EVENT, openChannel, TAB_LOCK, type TabMessage } from './tab-link';
 import { startTabAlert } from './tab-alert';
-import { isolateLensHost } from './dom-isolation';
+import { isolateLensHost, keepAttributes } from './dom-isolation';
 
 hljs.registerLanguage('php', php);
 
@@ -129,11 +129,11 @@ function openDrawer(boot: LensBoot) {
     const pinia = createPinia();
     app.use(pinia);
 
-    // The settings store writes data-theme on the host page's <html> when created: put the host's value back.
-    const hostTheme = document.documentElement.getAttribute('data-theme');
-    const settings = useSettingsStore(pinia).settings;
-    if (hostTheme === null) document.documentElement.removeAttribute('data-theme');
-    else document.documentElement.setAttribute('data-theme', hostTheme);
+    const settings = keepAttributes(
+        document.documentElement,
+        ['data-theme', 'data-ld-font', 'style'],
+        () => useSettingsStore(pinia).settings
+    );
     // Payloads carry no date_time, and the request list already groups them.
     settings.grouped_by_time = false;
     app.use(i18n);

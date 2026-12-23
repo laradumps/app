@@ -101,15 +101,15 @@ export function installPageTagging(win: Window & typeof globalThis, page: string
                 try {
                     this.setRequestHeader(PAGE_HEADER, net.page);
                 } catch {}
+                this.addEventListener('loadend', () => {
+                    try {
+                        report(
+                            this.getResponseHeader('X-LaraDumps-Request'),
+                            this.getResponseHeader('X-LaraDumps-Summary')
+                        );
+                    } catch {}
+                });
             }
-            this.addEventListener('loadend', () => {
-                try {
-                    report(
-                        this.getResponseHeader('X-LaraDumps-Request'),
-                        this.getResponseHeader('X-LaraDumps-Summary')
-                    );
-                } catch {}
-            });
             return send.apply(this, args);
         };
     }

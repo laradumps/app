@@ -23,6 +23,7 @@ declare global {
         Xhr.prototype.send = function (this: XMLHttpRequest, ...args: Parameters<XMLHttpRequest['send']>) {
             this.addEventListener('loadend', () => {
                 try {
+                    if (new URL(this.responseURL, location.href).origin !== location.origin) return;
                     if (this.getResponseHeader('X-Inertia'))
                         collector.response(this.getResponseHeader('X-LaraDumps-Request'), this.responseURL, this.status);
                 } catch {}
