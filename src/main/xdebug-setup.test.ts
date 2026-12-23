@@ -4,6 +4,7 @@ import path from 'node:path';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as yaml from 'js-yaml';
+import { baseName, joinOn } from './xdebug/runtime.ts';
 import {
     buildCopyToAiPrompt,
     buildXdebugIniBlock,
@@ -865,4 +866,14 @@ test('planXdebugSetup returns planned actions without writing files or running c
     );
     assert.equal(mock.writes.length, 0);
     assert.equal(mock.commands.length, 0);
+});
+
+test('paths follow the system they point at, not the one running the app', () => {
+    assert.equal(
+        joinOn('/opt/homebrew/etc/php/8.4/conf.d', '99-laradumps-xdebug.ini'),
+        '/opt/homebrew/etc/php/8.4/conf.d/99-laradumps-xdebug.ini'
+    );
+    assert.equal(joinOn('C:\\Users\\dev\\.config\\herd\\bin', 'xdebug'), 'C:\\Users\\dev\\.config\\herd\\bin\\xdebug');
+    assert.equal(baseName('/Users/dev/Herd/bin/xdebug/xdebug-84-arm64.so'), 'xdebug-84-arm64.so');
+    assert.equal(baseName('C:\\php\\ext\\php_xdebug.dll'), 'php_xdebug.dll');
 });

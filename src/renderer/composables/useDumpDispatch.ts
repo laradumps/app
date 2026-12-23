@@ -9,6 +9,7 @@ import { useProfileStore } from '@/store/profile';
 import { useCurrentProject } from '@ui/stores/current-project';
 import { useSplitPanesStore } from '@/store/split-panes';
 import { useToastStore } from '@ui/stores/toast';
+import { useOnboardingStore } from '@/store/onboarding';
 import {
     usePausePayloadStore,
     usePauseLogsStore,
@@ -52,12 +53,13 @@ export function useDumpDispatch(nav: ScreenNavigation) {
     const currentProjectStore = useCurrentProject();
     const splitPanesStore = useSplitPanesStore();
     const toastStore = useToastStore();
+    const onboarding = useOnboardingStore();
     const pausePayloadStore = usePausePayloadStore();
     const pauseLogsStore = usePauseLogsStore();
     const pauseProfileStore = usePauseProfileStore();
 
     const applicationPath = ref('');
-    const { clear } = useClearAll();
+    const { clearScreens } = useClearAll();
 
     const maximizeApp = (autoInvokeApp: string | boolean): void => {
         autoInvokeApp && ipc.send('main:show');
@@ -74,6 +76,8 @@ export function useDumpDispatch(nav: ScreenNavigation) {
             toastStore.show('Received a malformed payload. Please update the app and laradumps-core.', 'error');
             return;
         }
+
+        if (onboarding.intercept(content)) return;
 
         if (content.to_screen && typeof content.to_screen.screen_name == 'string') {
             nav.addScreen(content.to_screen);
@@ -184,7 +188,7 @@ export function useDumpDispatch(nav: ScreenNavigation) {
     const handleClear: IpcHandler = (_e, { content }: { content: Payload }) => {
         if (pausePayloadStore.is_paused) return;
         if (content.origin) window.dispatchEvent(new Event('ld-clear-all'));
-        else clear();
+        else clearScreens();
     };
 
     const handleLabel: IpcHandler = (_e, { content }: { content: Payload }) => {
@@ -204,7 +208,8 @@ export function useDumpDispatch(nav: ScreenNavigation) {
 
     const handleScreen: IpcHandler = (_e, { content }: { content: Payload }) => {
         if (pausePayloadStore.is_paused) return;
-        payloadStore.updateScreenPayload(content, screenStore.screen);
+        payloadStore.updateScreenPayload(content);
+        payloadStore.showScreen(screenStore.screen);
         const screen = content.to_screen;
         nav.addScreen(screen);
 

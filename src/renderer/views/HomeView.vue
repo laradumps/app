@@ -6,6 +6,8 @@ import { useI18n } from 'vue-i18n';
 import AmbientBackdrop from '@/components/app/AmbientBackdrop.vue';
 import Screens from '@/components/screen/Screens.vue';
 import ScreenContent from '@/components/screen/ScreenContent.vue';
+import OnboardingFlow from '@/components/onboarding/OnboardingFlow.vue';
+import FirstDumpNotice from '@/components/onboarding/FirstDumpNotice.vue';
 import PauseBanner from '@/components/common/PauseBanner.vue';
 import { usePayloadStore } from '@ui/stores/payload';
 import { useSettingsStore } from '@ui/stores/settings';
@@ -25,12 +27,14 @@ import { useThemeLayout } from '@ui/composables/useThemeLayout';
 import { useMacNative } from '@/composables/useMacNative';
 import { modKey, useNativeSkin } from '@ui/composables/useWindowsNative';
 import { sidebarCollapsed } from '@/composables/useSidebarState';
+import { useOnboardingStore } from '@/store/onboarding';
 
 const screenStore = useScreenStore();
 const payloadStore = usePayloadStore();
 const settingsStore = useSettingsStore();
 const xDebugStore = useXDebug();
 const splitPanesStore = useSplitPanesStore();
+const onboarding = useOnboardingStore();
 const currentProjectStore = useCurrentProject();
 const localeStore = useI18nStore();
 const { locale } = useI18n({ useScope: 'global' });
@@ -238,7 +242,7 @@ provide('sharedBackdrop', {
                 class="contents"
             >
                 <div
-                    v-if="splitPanesStore.splitConfig?.active"
+                    v-if="splitPanesStore.splitConfig?.active && !onboarding.active"
                     :data-ld-split="splitPanesStore.splitConfig.orientation"
                     class="absolute inset-0 isolate flex flex-col overflow-hidden"
                 >
@@ -337,7 +341,7 @@ provide('sharedBackdrop', {
                         :class="isVerticalLayout ? 'flex-row' : 'flex-col'"
                     >
                         <div
-                            v-show="!isVerticalLayout || !sidebarCollapsed"
+                            v-show="!isVerticalLayout || (!sidebarCollapsed && !onboarding.active)"
                             :data-ld-part="isVerticalLayout ? 'sidebar' : undefined"
                             :class="
                                 isVerticalLayout
@@ -364,12 +368,24 @@ provide('sharedBackdrop', {
                             </Teleport>
                         </div>
                         <div class="flex flex-col flex-1 min-w-0 min-h-0">
+                            <FirstDumpNotice
+                                v-if="
+                                    onboarding.celebrating &&
+                                    screenStore.screen === 'home' &&
+                                    payloadStore.get('home').length > 0
+                                "
+                            />
                             <div
                                 data-ld-part="screen-stage"
                                 class="flex flex-col flex-1 min-h-0"
                                 :class="isKnownScreen(screenStore.screen) ? 'overflow-hidden' : 'overflow-y-auto'"
                             >
+                                <OnboardingFlow
+                                    v-if="onboarding.active"
+                                    class="min-h-0 flex-1"
+                                />
                                 <ScreenContent
+                                    v-else
                                     :screen-name="screenStore.screen"
                                     mode="normal"
                                     :yaml-config="yamlConfig"

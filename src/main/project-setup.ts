@@ -1,4 +1,4 @@
-import { BrowserWindow, dialog, IpcMainEvent, Notification } from 'electron';
+import { app, BrowserWindow, dialog, IpcMainEvent, Notification } from 'electron';
 import path from 'path';
 import os from 'os';
 import fs from 'fs';
@@ -7,6 +7,16 @@ import { Logger } from './logger/logger';
 import { IpcLogDriver } from './logger/ipc-log-driver';
 import { ConsoleLogDriver } from './logger/console-log-driver';
 import { withFileMovedAside } from './config-backup';
+import {
+    failureDetail,
+    inspectProject,
+    isCommandMissing,
+    type InstallReason,
+    type InstallStep,
+    type ProjectInspection,
+    type Runner
+} from './project-checks';
+import { composerRequire } from '../shared/install-command';
 
 const isWindows = process.platform === 'win32';
 
@@ -67,7 +77,8 @@ const getCommonShimDirs = (): string[] => {
 const CHANNELS = {
     COMPOSER_AUTO_INSTALL: 'composer-auto-install',
     PROJECT_DIRECTORY_SELECTED: 'project-directory-selected',
-    PROJECT_SETUP_LOGS: 'project-setup-logs'
+    PROJECT_SETUP_LOGS: 'project-setup-logs',
+    PROJECT_INSTALL_PROGRESS: 'project-install-progress'
 };
 
 let notifyLock = false;
@@ -110,7 +121,7 @@ const runCommand = (command: string, cwd: string): Promise<string> => {
         exec(command, { cwd, env: { ...env, PATH: buildPath() } }, (error, stdout, stderr) => {
             if (error) {
                 console.error(stderr || error.message);
-                reject(new Error(stderr || error.message));
+                reject(Object.assign(new Error(stderr || error.message), { code: error.code }));
                 return;
             }
             console.log(stdout);
@@ -129,22 +140,6 @@ const isDdevRunning = async (projectPath: string): Promise<boolean> => {
         const raw = (data && data.raw) || undefined;
         const status: string | undefined = raw?.services?.web?.status;
         return status === 'running';
-    } catch (_e) {
-        return false;
-    }
-};
-
-const isLaraDumpsAlreadyInstalled = (projectPath: string): boolean => {
-    try {
-        const composerJson = JSON.parse(fs.readFileSync(path.join(projectPath, 'composer.json'), 'utf8'));
-        const deps = { ...(composerJson.require || {}), ...(composerJson['require-dev'] || {}) };
-        const declared = 'laradumps/laradumps-core' in deps || 'laradumps/laradumps' in deps;
-        if (!declared) return false;
-
-        return (
-            fs.existsSync(path.join(projectPath, 'vendor', 'laradumps', 'laradumps-core')) ||
-            fs.existsSync(path.join(projectPath, 'vendor', 'laradumps', 'laradumps'))
-        );
     } catch (_e) {
         return false;
     }
@@ -171,7 +166,7 @@ const getComposerCandidates = async (projectPath: string): Promise<string[]> => 
     return candidates;
 };
 
-const installLaraDumps = async (projectPath: string, logger: Logger) => {
+const installLaraDumps = async (projectPath: string, logger: Logger): Promise<Runner> => {
     const artisanPath = path.join(projectPath, 'artisan');
     const errors: string[] = [];
 
@@ -182,7 +177,7 @@ const installLaraDumps = async (projectPath: string, logger: Logger) => {
                 logger.info(`DDEV is running. Retrying with DDEV...`);
                 await runCommand(`ddev artisan ds:init "${projectPath}"`, projectPath);
                 logger.info(`DDEV initialization successful.`);
-                return;
+                return 'ddev';
             }
         } catch (e) {
             const msg = (e as Error)?.message || String(e);
@@ -200,7 +195,7 @@ const installLaraDumps = async (projectPath: string, logger: Logger) => {
                 logger.info(`Using Sail to run artisan commands...`);
                 logger.info(`Executing: ${sailPath} artisan ds:init "${projectPath}"`);
                 await runCommand(`${sailPath} artisan ds:init "${projectPath}"`, projectPath);
-                return;
+                return 'sail';
             } catch (e) {
                 const msg = (e as Error)?.message || String(e);
                 console.warn(`Sail failed. Retrying with PHP...`, msg);
@@ -214,7 +209,7 @@ const installLaraDumps = async (projectPath: string, logger: Logger) => {
             logger.info(`Using PHP to run artisan commands: php artisan ds:init "${projectPath}"`);
             await runCommand(`php artisan ds:init "${projectPath}"`, projectPath);
             logger.info(`PHP initialization successful.`);
-            return;
+            return 'php';
         } catch (e) {
             const msg = (e as Error)?.message || String(e);
             console.warn(`PHP artisan failed. Retrying with LaraDumps binary...`, msg);
@@ -239,7 +234,7 @@ const installLaraDumps = async (projectPath: string, logger: Logger) => {
         logger.info(`Executing: ${bin} init`);
         await runCommand(`${bin} init`, projectPath);
         logger.info(`LaraDumps binary initialization successful.`);
-        return;
+        return 'binary';
     } catch (e) {
         const msg = (e as Error)?.message || String(e);
         errors.push(`Binary: ${msg}`);
@@ -249,86 +244,118 @@ const installLaraDumps = async (projectPath: string, logger: Logger) => {
     }
 };
 
+class InstallError extends Error {
+    constructor(
+        readonly step: InstallStep,
+        readonly reason: InstallReason,
+        readonly detail: string,
+        message: string
+    ) {
+        super(message);
+    }
+}
+
+type InstallProgress = (step: InstallStep, state: 'running' | 'done', command?: string) => void;
+
+const requirePackage = async (projectPath: string, logger: Logger, onProgress: InstallProgress): Promise<boolean> => {
+    const { installed, outdated, kind } = inspectProject(projectPath);
+    if (installed && !outdated) {
+        logger.info('LaraDumps is already installed in this project. Skipping composer require.');
+        return false;
+    }
+
+    const errors: string[] = [];
+    const failures: unknown[] = [];
+    const candidates = await getComposerCandidates(projectPath);
+    const requireCmd = `${composerRequire(kind, app.getVersion())} --ignore-platform-reqs`;
+
+    for (const cmd of candidates) {
+        const command = `${cmd} ${requireCmd}`;
+        logger.info(`Executing Composer require command: ${command}`);
+        onProgress('package', 'running', command);
+
+        try {
+            await runCommand(command, projectPath);
+            logger.info(`Composer require successful via: ${cmd}`);
+            return true;
+        } catch (e) {
+            const msg = (e as Error)?.message || String(e);
+            errors.push(`${cmd}: ${msg}`);
+            failures.push(e);
+            logger.warn(`Composer require failed with: ${cmd}\n${msg}`);
+        }
+    }
+
+    const message = `Composer require failed via all strategies. Details: ${errors.join(' | ')}.
+                Tip: Install Composer (https://getcomposer.org/) or ensure PHP can run a local composer.phar.`;
+    logger.error(message);
+    throw new InstallError(
+        'package',
+        failures.every(isCommandMissing) ? 'composer_missing' : 'failed',
+        failureDetail(failures.find((failure) => !isCommandMissing(failure)) ?? failures[0]),
+        message
+    );
+};
+
+const runInstall = async (
+    projectPath: string,
+    logger: Logger,
+    onProgress: InstallProgress = () => {}
+): Promise<{ runner: Runner; keptConfig: boolean }> => {
+    onProgress('package', 'running');
+    const installedNow = await requirePackage(projectPath, logger, onProgress);
+    onProgress('package', 'done');
+
+    onProgress('config', 'running');
+    const configPath = path.join(projectPath, 'laradumps.yaml');
+    const keepConfig = !installedNow && fs.existsSync(configPath);
+    logger.info(
+        keepConfig
+            ? `Keeping the existing laradumps.yaml: ${configPath}`
+            : fs.existsSync(configPath)
+              ? `Moving existing laradumps.yaml aside until ds:init succeeds: ${configPath}`
+              : `No existing laradumps.yaml found.`
+    );
+    logger.info(`Running ds:init command: artisan ds:init ${projectPath}`);
+
+    let runner: Runner = 'php';
+    const init = async () => {
+        runner = await installLaraDumps(projectPath, logger);
+    };
+    try {
+        await (keepConfig ? init() : withFileMovedAside(configPath, init));
+    } catch (e) {
+        throw new InstallError('config', 'failed', failureDetail(e), (e as Error)?.message || String(e));
+    }
+
+    onProgress('config', 'done');
+    logger.info(`ds:init command completed successfully.`);
+    return { runner, keptConfig: keepConfig };
+};
+
 const composerAutoInstall = async (mainWindow: BrowserWindow, selectedDir: string): Promise<void> => {
     const logger = new Logger([
         new ConsoleLogDriver(),
         new IpcLogDriver(mainWindow, CHANNELS.PROJECT_SETUP_LOGS, { step: 'setup-logs' })
     ]);
+    const report = (payload: Record<string, unknown>) =>
+        mainWindow.webContents.send(CHANNELS.COMPOSER_AUTO_INSTALL, payload);
 
     try {
-        const composerJsonPath = path.join(selectedDir, 'composer.json');
-        mainWindow.webContents.send(CHANNELS.COMPOSER_AUTO_INSTALL, { status: 'start', path: selectedDir });
+        report({ status: 'start', path: selectedDir });
         logger.info(`Installing LaraDumps: ${selectedDir}`);
 
-        if (!fs.existsSync(composerJsonPath)) {
-            mainWindow.webContents.send(CHANNELS.COMPOSER_AUTO_INSTALL, {
+        if (!inspectProject(selectedDir).valid) {
+            report({
                 error: 'composer.json not found in the selected directory. Please select a Composer project root.'
             });
             notifyOnce('LaraDumps', 'composer.json not found in the selected directory.');
             return;
         }
 
-        const artisanPath = path.join(selectedDir, 'artisan');
+        await runInstall(selectedDir, logger);
 
-        mainWindow.webContents.send(CHANNELS.COMPOSER_AUTO_INSTALL, { step: 'composer-require', running: true });
-        if (isLaraDumpsAlreadyInstalled(selectedDir)) {
-            logger.info('LaraDumps is already installed in this project. Skipping composer require.');
-        } else {
-            const errors: string[] = [];
-            const candidates = await getComposerCandidates(selectedDir);
-            const requireCmd = fs.existsSync(artisanPath)
-                ? 'require laradumps/laradumps laradumps/laradumps-core --dev --ignore-platform-reqs'
-                : 'require laradumps/laradumps-core --dev --ignore-platform-reqs';
-
-            let success = false;
-            for (const cmd of candidates) {
-                logger.info(`Executing Composer require command: ${cmd} ${requireCmd}`);
-
-                try {
-                    const command = `${cmd} ${requireCmd}`;
-                    console.log(`Running Composer require via: ${command}`);
-                    await runCommand(command, selectedDir);
-                    success = true;
-                    console.log('Composer require successful');
-
-                    logger.info(`Composer require successful via: ${cmd}`);
-
-                    break;
-                } catch (e) {
-                    const msg = (e as Error)?.message || String(e);
-                    console.warn(`Composer require failed with: ${cmd}`, msg);
-                    errors.push(`${cmd}: ${msg}`);
-                    logger.warn(`Composer require failed with: ${cmd}`);
-                }
-            }
-            if (!success) {
-                let message = `Composer require failed via all strategies. Details: ${errors.join(' | ')}.
-                Tip: Install Composer (https://getcomposer.org/) or ensure PHP can run a local composer.phar.`;
-
-                logger.error(message);
-                throw new Error(message);
-            }
-        }
-
-        mainWindow.webContents.send(CHANNELS.COMPOSER_AUTO_INSTALL, { step: 'composer-require', done: true });
-
-        mainWindow.webContents.send(CHANNELS.COMPOSER_AUTO_INSTALL, { step: 'remove-config', running: true });
-        const configPath = path.join(selectedDir, 'laradumps.yaml');
-        logger.info(
-            fs.existsSync(configPath)
-                ? `Moving existing laradumps.yaml aside until ds:init succeeds: ${configPath}`
-                : `No existing laradumps.yaml found.`
-        );
-        mainWindow.webContents.send(CHANNELS.COMPOSER_AUTO_INSTALL, { step: 'remove-config', done: true });
-
-        mainWindow.webContents.send(CHANNELS.COMPOSER_AUTO_INSTALL, { step: 'ds-init', running: true });
-        logger.info(`Running ds:init command: artisan ds:init ${selectedDir}`);
-        await withFileMovedAside(configPath, () => installLaraDumps(selectedDir, logger));
-
-        mainWindow.webContents.send(CHANNELS.COMPOSER_AUTO_INSTALL, { step: 'ds-init', done: true });
-        logger.info(`ds:init command completed successfully.`);
-
-        mainWindow.webContents.send(CHANNELS.COMPOSER_AUTO_INSTALL, {
+        report({
             step: 'finish',
             done: true,
             success: true,
@@ -341,11 +368,58 @@ const composerAutoInstall = async (mainWindow: BrowserWindow, selectedDir: strin
     } catch (error) {
         console.log(error);
         const message = 'Failed to install LaraDumps. ' + (error as Error).message;
-        mainWindow.webContents.send(CHANNELS.COMPOSER_AUTO_INSTALL, {
-            error: message
-        });
+        report({ error: message });
         notifyOnce('LaraDumps', message);
         logger.error(`Failed to install LaraDumps: ${message}`);
+    }
+};
+
+const pickedProjects = new Set<string>();
+
+const pickProject = async (mainWindow: BrowserWindow): Promise<ProjectInspection | null> => {
+    const result = await dialog.showOpenDialog(mainWindow, { properties: ['openDirectory'] });
+    if (result.canceled || result.filePaths.length === 0) return null;
+
+    const project = inspectProject(result.filePaths[0]);
+    if (project.valid) pickedProjects.add(project.path);
+    return project;
+};
+
+type ProjectInstallResult =
+    | { ok: true; runner: Runner; keptConfig: boolean }
+    | { ok: false; step: InstallStep; reason: InstallReason; detail: string };
+
+const installPickedProject = async (mainWindow: BrowserWindow, projectPath: string): Promise<ProjectInstallResult> => {
+    if (!pickedProjects.has(projectPath)) {
+        return { ok: false, step: 'package', reason: 'failed', detail: 'Choose the project folder again.' };
+    }
+
+    const report = (payload: Record<string, unknown>) => {
+        if (!mainWindow.isDestroyed()) mainWindow.webContents.send(CHANNELS.PROJECT_INSTALL_PROGRESS, payload);
+    };
+    const logger = new Logger([
+        new ConsoleLogDriver(),
+        { log: (entry) => report({ log: `[${entry.level}] ${entry.message}` }) }
+    ]);
+
+    try {
+        const installed = await runInstall(projectPath, logger, (step, state, command) =>
+            report({ step, state, command })
+        );
+        return { ok: true, ...installed };
+    } catch (e) {
+        if (e instanceof InstallError) return { ok: false, step: e.step, reason: e.reason, detail: e.detail };
+        return { ok: false, step: 'package', reason: 'failed', detail: failureDetail(e) };
+    }
+};
+
+const sendTestDump = async (projectPath: string): Promise<boolean> => {
+    if (!pickedProjects.has(projectPath)) return false;
+    try {
+        await runArtisan(projectPath, 'ds:init --no-interaction');
+        return true;
+    } catch {
+        return false;
     }
 };
 
@@ -390,7 +464,11 @@ const runArtisan = async (projectPath: string, args: string): Promise<string> =>
 
     const sailPath = path.join(projectPath, 'vendor', 'bin', isWindows ? 'sail.bat' : 'sail');
     if (fs.existsSync(sailPath)) {
-        return runCommand(`${sailPath} artisan ${args}`, projectPath);
+        try {
+            return await runCommand(`${sailPath} artisan ${args}`, projectPath);
+        } catch (e) {
+            console.warn('Sail failed. Retrying with PHP...', (e as Error)?.message);
+        }
     }
 
     return runCommand(`php artisan ${args}`, projectPath);
@@ -421,4 +499,12 @@ const applyLensPlugins = async (projectPath: string, plugins: string[]): Promise
     }
 };
 
-export { selectProjectDirectory, composerAutoInstall, listLensPlugins, applyLensPlugins };
+export {
+    selectProjectDirectory,
+    composerAutoInstall,
+    pickProject,
+    installPickedProject,
+    sendTestDump,
+    listLensPlugins,
+    applyLensPlugins
+};

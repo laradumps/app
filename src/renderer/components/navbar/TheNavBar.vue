@@ -19,6 +19,7 @@ import IconPlug from '@/components/Icons/IconPlug.vue';
 import ToolbarIcon from '@/components/Icons/ToolbarIcon.vue';
 import NavBarMCP from '@/components/navbar/NavBarMCP.vue';
 import SshChip from '@/components/navbar/SshChip.vue';
+import { useOnboardingStore } from '@/store/onboarding';
 
 const platform = ref('');
 const macNative = useMacNative();
@@ -31,10 +32,12 @@ const { isAlwaysOnTop, toggleAlwaysOnTop } = useAlwaysOnTop('main');
 const hasActiveConnection = computed(() => Boolean(sshStore.listenId || xDebugStore.active));
 
 const settingsStore = useSettingsStore();
+const onboarding = useOnboardingStore();
 const { layout: themeLayout, isTerminal } = useThemeLayout();
 const isVerticalMode = computed(
     () =>
         !isTerminal.value &&
+        !onboarding.active &&
         (themeLayout.value.tabs === 'side' ||
             (themeLayout.value.tabs !== 'top' &&
                 themeLayout.value.tabs !== 'taskbar' &&
@@ -284,6 +287,11 @@ onUnmounted(() => {
                     />
                 </button>
             </div>
+            <div
+                v-if="macNative"
+                id="ld-mac-add-tab"
+                class="ld-mac-group empty:hidden!"
+            ></div>
         </div>
     </div>
 </template>

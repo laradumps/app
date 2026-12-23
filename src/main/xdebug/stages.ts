@@ -1,4 +1,3 @@
-import path from 'path';
 import {
     configureDockerXdebug,
     detectDockerService,
@@ -27,7 +26,7 @@ import {
     macHerdBundledExtensionPath,
     restartMacHerd
 } from './macos.ts';
-import { createDefaultRuntime, execPhpInEnv, waitForDockerPhp } from './runtime.ts';
+import { createDefaultRuntime, execPhpInEnv, waitForDockerPhp, joinOn, baseName } from './runtime.ts';
 import type {
     WizardStep,
     XdebugEnvironmentInfo,
@@ -105,7 +104,7 @@ export async function detectXdebugEnvironment(
     }
     const phpStormServerName = detectPhpStormServerName(
         projectPath,
-        dockerService || (projectPath ? path.basename(projectPath) : 'localhost'),
+        dockerService || (projectPath ? baseName(projectPath) : 'localhost'),
         rt
     );
 
@@ -258,8 +257,8 @@ export function planXdebugSetup(
     }
 
     if (info.kind === 'docker' && info.dockerService) {
-        if (info.projectPath && (info.dockerEnvKeys || rt.existsSync(path.join(info.projectPath, '.env')))) {
-            const envFile = path.join(info.projectPath, '.env');
+        if (info.projectPath && (info.dockerEnvKeys || rt.existsSync(joinOn(info.projectPath, '.env')))) {
+            const envFile = joinOn(info.projectPath, '.env');
             targetFiles.push(envFile);
             actions.push({
                 kind: 'update-env',
@@ -268,7 +267,7 @@ export function planXdebugSetup(
             });
         }
         if (info.projectPath && info.containerWorkdir) {
-            const yamlFile = path.join(info.projectPath, 'laradumps.yaml');
+            const yamlFile = joinOn(info.projectPath, 'laradumps.yaml');
             if (rt.existsSync(yamlFile)) {
                 targetFiles.push(yamlFile);
                 actions.push({
@@ -305,11 +304,11 @@ export function planXdebugSetup(
             });
         }
     } else if (info.scanDir && rt.existsSync(info.scanDir)) {
-        const cliIni = path.join(info.scanDir, '99-laradumps-xdebug.ini');
+        const cliIni = joinOn(info.scanDir, '99-laradumps-xdebug.ini');
         targetFiles.push(cliIni);
         actions.push({ kind: 'write-ini', target: cliIni, description: `Write ${cliIni}` });
         if (info.fpmScanDir && rt.existsSync(info.fpmScanDir)) {
-            const fpmIni = path.join(info.fpmScanDir, '99-laradumps-xdebug.ini');
+            const fpmIni = joinOn(info.fpmScanDir, '99-laradumps-xdebug.ini');
             targetFiles.push(fpmIni);
             actions.push({ kind: 'write-ini', target: fpmIni, description: `Write ${fpmIni}` });
         }
@@ -448,10 +447,10 @@ async function runConfigureStage(
 
     try {
         if (info.scanDir && ctx.rt.existsSync(info.scanDir)) {
-            const targetFile = path.join(info.scanDir, '99-laradumps-xdebug.ini');
+            const targetFile = joinOn(info.scanDir, '99-laradumps-xdebug.ini');
             ctx.rt.writeFileSync(targetFile, iniBlock, 'utf8');
             if (info.fpmScanDir && ctx.rt.existsSync(info.fpmScanDir)) {
-                ctx.rt.writeFileSync(path.join(info.fpmScanDir, '99-laradumps-xdebug.ini'), iniBlock, 'utf8');
+                ctx.rt.writeFileSync(joinOn(info.fpmScanDir, '99-laradumps-xdebug.ini'), iniBlock, 'utf8');
             }
             ctx.setStep('configure', { status: 'done', detail: `Wrote ${targetFile}` });
             return { ok: true, iniBlock, updatedDockerEnvFile: false };
@@ -509,7 +508,7 @@ async function runRestartStage(
 
     if (plan.restartStrategy === 'herd') {
         if (ctx.rt.platform === 'darwin') {
-            const herdCli = path.join(ctx.rt.homedir(), 'Library/Application Support/Herd/bin/herd');
+            const herdCli = joinOn(ctx.rt.homedir(), 'Library/Application Support/Herd/bin/herd');
             if (ctx.rt.existsSync(herdCli)) {
                 ctx.setStep('restart', { status: 'running', detail: 'Restarting Herd PHP services…' });
                 const res = await restartMacHerd(projectPath, ctx.rt, ctx.logs);
@@ -517,7 +516,7 @@ async function runRestartStage(
                 return { ok: true };
             }
         } else if (ctx.rt.platform === 'win32') {
-            const herdCli = path.join(ctx.rt.homedir(), '.config', 'herd', 'bin', 'herd.bat');
+            const herdCli = joinOn(ctx.rt.homedir(), '.config', 'herd', 'bin', 'herd.bat');
             if (ctx.rt.existsSync(herdCli)) {
                 ctx.setStep('restart', { status: 'running', detail: 'Restarting Herd PHP services…' });
                 const res = await restartWindowsHerd(projectPath, ctx.rt, ctx.logs);

@@ -1,5 +1,5 @@
 import fs from 'fs';
-import path from 'path';
+import { joinOn } from './runtime.ts';
 import type { WizardStep, XdebugDetectStatus, XdebugEnvironmentInfo, XdebugRuntime } from './types.ts';
 
 const INI_MARKER_START = '; >>> LaraDumps Xdebug';
@@ -173,7 +173,7 @@ export function detectPhpStormServerName(
 ): string {
     if (projectPath) {
         for (const rel of ['.idea/php.xml', '.idea/workspace.xml']) {
-            const full = path.join(projectPath, rel);
+            const full = joinOn(projectPath, rel);
             if (!rt.existsSync(full)) continue;
             try {
                 const xml = rt.readFileSync(full, 'utf8');
@@ -182,7 +182,7 @@ export function detectPhpStormServerName(
             } catch {}
         }
 
-        const envFile = path.join(projectPath, '.env');
+        const envFile = joinOn(projectPath, '.env');
         if (rt.existsSync(envFile)) {
             try {
                 const envContent = rt.readFileSync(envFile, 'utf8');

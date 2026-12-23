@@ -1,4 +1,4 @@
-import path from 'path';
+import { joinOn } from './runtime.ts';
 import type { XdebugEnvironmentInfo, XdebugRuntime } from './types.ts';
 
 export async function resolveLinuxDockerClientHost(
@@ -56,8 +56,8 @@ export async function writeLinuxIniWithSudo(
     rt: Pick<XdebugRuntime, 'runCmd'>,
     logs: string[]
 ): Promise<{ ok: true; detail: string } | { ok: false; error: string }> {
-    const targets = [path.join(info.scanDir!, '99-laradumps-xdebug.ini')];
-    if (info.fpmScanDir) targets.push(path.join(info.fpmScanDir, '99-laradumps-xdebug.ini'));
+    const targets = [joinOn(info.scanDir!, '99-laradumps-xdebug.ini')];
+    if (info.fpmScanDir) targets.push(joinOn(info.fpmScanDir, '99-laradumps-xdebug.ini'));
     const b64 = Buffer.from(iniBlock, 'utf8').toString('base64');
     const sudoCmd = targets
         .map((t) => `echo "${b64}" | base64 -d | sudo -n tee "${t}" >/dev/null`)

@@ -23,6 +23,7 @@ import { useThemeLayout } from '@ui/composables/useThemeLayout';
 import { appPlatform } from '../../../shared/platform';
 import { openSettings } from '@/composables/usePages';
 import { sidebarProjectHost } from '@/composables/useSidebarState';
+import { useOnboardingStore } from '@/store/onboarding';
 import { useSavedDumpsStore } from '@ui/stores/saved-dumps';
 import { useCurrentProject } from '@ui/stores/current-project';
 import { useXDebug } from '@/store/xdebug';
@@ -45,6 +46,7 @@ const emit = defineEmits([
 const screenStore = useScreenStore();
 const splitPanesStore = useSplitPanesStore();
 const globalSearchStore = useGlobalSearchStore();
+const onboarding = useOnboardingStore();
 const settingsStore = useSettingsStore();
 
 const { layout: themeLayout, isTerminal } = useThemeLayout();
@@ -221,6 +223,16 @@ const MORE_ACTIONS = ['saved', 'clear-all'];
 const currentProjectStore = useCurrentProject();
 const xDebugStore = useXDebug();
 const LENS_ITEM = '__lens';
+const onlyHome = computed(() => {
+    const visible = screenStore.allVisible();
+    return (
+        !isVertical.value &&
+        !isTerminal.value &&
+        themeLayout.value.tabs !== 'taskbar' &&
+        visible.length === 1 &&
+        visible[0].screen_name === 'home'
+    );
+});
 const sshStore = useSSHStore();
 const sshItems = () => [
     ...sshStore.connections.map((connection) => ({
@@ -707,6 +719,7 @@ onUnmounted(() => window.removeEventListener('resize', updateHiddenUnseen));
 
 <template>
     <div
+        v-show="!onboarding.active"
         class="flex min-w-0"
         :class="[isVertical ? 'flex-col h-full w-full' : 'items-stretch self-stretch', attrs.class]"
         @wheel="onWheelScroll"
@@ -732,6 +745,7 @@ onUnmounted(() => window.removeEventListener('resize', updateHiddenUnseen));
                 :class="isVertical ? 'flex-col w-full' : 'items-stretch'"
             >
                 <div
+                    v-show="!onlyHome"
                     ref="tablistRef"
                     role="tablist"
                     data-ld-part="tabs"
@@ -879,24 +893,33 @@ onUnmounted(() => window.removeEventListener('resize', updateHiddenUnseen));
                 </button>
             </div>
 
-            <button
-                v-if="
-                    nativeSkin &&
-                    !isVertical &&
-                    !isTerminal &&
-                    (viewItems.length > 0 || availableEnvironments.length > 0 || currentProjectStore.projectInfo?.path)
-                "
-                type="button"
-                class="ld-tab-add shrink-0 inline-flex items-center gap-1 cursor-pointer select-none"
-                aria-label="Add Tab"
-                title="Add / Toggle Tab"
-                aria-haspopup="menu"
-                data-add-env-button
-                @click="toggleEnvironmentDropdown"
+            <Teleport
+                defer
+                to="#ld-mac-add-tab"
+                :disabled="!macNative || !onlyHome || !inNavbar"
             >
-                <PlusIcon class="size-3.5" />
-                <span>Tab</span>
-            </button>
+                <button
+                    v-if="
+                        nativeSkin &&
+                        !isVertical &&
+                        !isTerminal &&
+                        !onboarding.active &&
+                        (viewItems.length > 0 ||
+                            availableEnvironments.length > 0 ||
+                            currentProjectStore.projectInfo?.path)
+                    "
+                    type="button"
+                    class="ld-tab-add shrink-0 inline-flex items-center gap-1 cursor-pointer select-none"
+                    aria-label="Add Tab"
+                    title="Add / Toggle Tab"
+                    aria-haspopup="menu"
+                    data-add-env-button
+                    @click="toggleEnvironmentDropdown"
+                >
+                    <PlusIcon class="size-3.5" />
+                    <span v-if="!onlyHome">Tab</span>
+                </button>
+            </Teleport>
 
             <button
                 v-if="

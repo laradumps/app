@@ -9,6 +9,7 @@ import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import { useSettingsStore } from '@ui/stores/settings';
 import { useCurrentProject } from '@ui/stores/current-project';
 import { useMcpStore } from '@/store/mcp';
+import { useOnboardingStore } from '@/store/onboarding';
 import { useClearAll } from '@/composables/useClearAll';
 import { useMcpBridge } from '@/composables/useMcpBridge';
 import { useMemoryGuard } from '@/composables/useMemoryGuard';
@@ -39,10 +40,12 @@ const settingsStore = useSettingsStore();
 const xDebugStore = useXDebug();
 const currentProjectStore = useCurrentProject();
 const mcpStore = useMcpStore();
+const onboarding = useOnboardingStore();
 const { layout, isTerminal } = useThemeLayout();
 const isVerticalSidebar = computed(
     () =>
         !isTerminal.value &&
+        !onboarding.active &&
         !pageOpen() &&
         !(xDebugStore.active && xDebugStore.current?.project_path) &&
         !sidebarCollapsed.value &&
@@ -95,6 +98,7 @@ watch(
 
 const readyToLoad = ref(false);
 const screen = ref<string | null>(new URLSearchParams(window.location.search).get('screen'));
+if (screen.value === 'default') onboarding.init();
 
 const isNotification = ref(new URLSearchParams(window.location.search).get('notification') === '1');
 
@@ -294,6 +298,7 @@ onMounted(() => {
                 v-if="screen === 'default' && !isTerminal"
                 v-show="
                     macNative &&
+                    !onboarding.active &&
                     !pageOpen() &&
                     !(
                         layout.tabs === 'side' ||

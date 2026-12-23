@@ -5,6 +5,7 @@ import { DEFAULT_SETTINGS } from '../../shared/settings/defaults';
 import { deepClone } from '@ui/utils/deep_clone';
 import { themeName } from '../../shared/theme';
 import { appPlatform } from '../../shared/platform';
+import { IDE_HANDLERS } from '../../shared/ide-handlers';
 import {
     codeFontForUi,
     resolveCodeFontSize,
@@ -59,18 +60,6 @@ const languageOptions = {
     al_AL: 'Shqip (AL)',
     tr_TR: 'Türkçe (TR)',
     ko_KR: '한국어 (KR)'
-};
-
-const ideHandlerOptions = {
-    'phpstorm://open?file={filepath}&line={line}': 'PHPStorm',
-    'phpstorm://open?file={wsl_config}{filepath}&line={line}': 'PHPStorm WSL',
-    'vscode://file/{filepath}:{line}': 'VS Code',
-    'vscode://vscode-remote/{wsl_config}{filepath}:{line}': 'VS Code Remote',
-    'vscode-insiders://file/{filepath}:{line}': 'VS Code Insiders',
-    'cursor://file/{filepath}:{line}': 'Cursor',
-    'subl://open?url=file://{filepath}&line={line}': 'Sublime',
-    'atom://core/open/file?filename={filepath}&line={line}': 'Atom',
-    'windsurf://file/{filepath}:{line}': 'WindSurf'
 };
 
 const checkForUpdateOptions = {
@@ -276,7 +265,7 @@ export const useSettingsStore = defineStore('settings', () => {
         update,
         themes,
         languageOptions,
-        ideHandlerOptions,
+        ideHandlerOptions: IDE_HANDLERS,
         autoLaunchOptions,
         scrollDirection,
         checkForUpdateOptions,

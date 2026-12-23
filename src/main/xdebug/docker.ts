@@ -1,14 +1,13 @@
-import path from 'path';
 import * as yaml from 'js-yaml';
 import { detectComposeXdebugEnvKeys, envWithXdebugMode, rankDockerPhpServices, upsertEnvVars } from './ini.ts';
-import { createDefaultRuntime, waitForDockerPhp } from './runtime.ts';
+import { createDefaultRuntime, waitForDockerPhp, joinOn } from './runtime.ts';
 import type { XdebugEnvironmentInfo, XdebugRuntime } from './types.ts';
 
 function readComposeContent(projectPath: string, rt: Pick<XdebugRuntime, 'existsSync' | 'readFileSync'>): string {
     const files = ['docker-compose.yml', 'docker-compose.yaml', 'compose.yml', 'compose.yaml', 'docker-compose.override.yml'];
     const parts: string[] = [];
     for (const f of files) {
-        const full = path.join(projectPath, f);
+        const full = joinOn(projectPath, f);
         if (rt.existsSync(full)) {
             try {
                 parts.push(rt.readFileSync(full, 'utf8'));
@@ -128,8 +127,8 @@ export async function configureDockerXdebug(
     let updatedEnv = false;
     const service = info.dockerService!;
 
-    if (projectPath && (info.dockerEnvKeys || rt.existsSync(path.join(projectPath, '.env')))) {
-        const envFile = path.join(projectPath, '.env');
+    if (projectPath && (info.dockerEnvKeys || rt.existsSync(joinOn(projectPath, '.env')))) {
+        const envFile = joinOn(projectPath, '.env');
         try {
             const currentEnv = rt.existsSync(envFile) ? rt.readFileSync(envFile, 'utf8') : '';
             const updates: Record<string, string> = {};
@@ -154,7 +153,7 @@ export async function configureDockerXdebug(
     }
 
     if (projectPath && info.containerWorkdir) {
-        const yamlFile = path.join(projectPath, 'laradumps.yaml');
+        const yamlFile = joinOn(projectPath, 'laradumps.yaml');
         if (rt.existsSync(yamlFile)) {
             try {
                 const data = (yaml.load(rt.readFileSync(yamlFile, 'utf8')) || {}) as Record<string, any>;
@@ -253,7 +252,7 @@ export async function setDockerXdebugMode(
     const docker = await detectDockerService(projectPath, rt);
     if (!docker || docker.stopped || !docker.envKeys) return 'unsupported';
 
-    const envFile = path.join(projectPath, '.env');
+    const envFile = joinOn(projectPath, '.env');
     const next = envWithXdebugMode(
         rt.existsSync(envFile) ? rt.readFileSync(envFile, 'utf8') : '',
         docker.envKeys.modeKey,

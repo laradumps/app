@@ -181,9 +181,8 @@ export const usePayloadStore = defineStore('payload', {
         updateColorPayload(content: { id: string; color: { color: string } }) {
             this.updatePayload(content, 'color', (color) => color.color);
         },
-        updateScreenPayload(content: { id: string; to_screen: ScreenPayload }, activeScreen?: string) {
+        updateScreenPayload(content: { id: string; to_screen: ScreenPayload }) {
             this.updatePayload(content, 'to_screen');
-            if (activeScreen) this.showScreen(activeScreen);
         },
         showScreen(screen: string) {
             this.filteredPayload = this.payload.filter(

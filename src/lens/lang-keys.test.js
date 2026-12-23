@@ -31,7 +31,7 @@ test('returns an empty object when nothing is named', () => {
 
 test('walks the Lens entry through its imports and leaves the lang files out', () => {
     const src = resolve(import.meta.dirname, '..');
-    const files = lensSources(resolve(src, 'lens/main.ts'), src);
+    const files = lensSources(resolve(src, 'lens/main.ts'), src).map((file) => file.replaceAll('\\', '/'));
 
     assert.ok(files.some((file) => file.endsWith('lens/LensApp.vue')));
     assert.ok(!files.some((file) => file.includes('/ui/lang/')));
