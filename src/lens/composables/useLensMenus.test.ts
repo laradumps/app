@@ -76,6 +76,10 @@ test('resolveHiddenTabTarget routes cache, inspect sub-tabs, and direct tabs cle
         activeTab: 'inspect',
         inspectSubTab: 'auth'
     });
+    assert.deepEqual(resolveHiddenTabTarget('brain'), {
+        peekedTab: 'brain',
+        activeTab: 'brain'
+    });
     assert.deepEqual(resolveHiddenTabTarget('logs'), {
         peekedTab: 'logs',
         activeTab: 'logs'

@@ -305,6 +305,7 @@ const navTabs = computed(() => {
 
     if (livewireOn.value && !hidden.has('livewire')) after.push('livewire');
     if (inertiaOn.value && !hidden.has('inertia')) after.push('inertia');
+    if (Object.keys(shownBrains.value).length > 0 && !hidden.has('brain')) after.push('brain');
     if ((shownMails.value.length > 0 || mailScreens.value.length > 0) && !hidden.has('mail')) after.push('mail');
     if (shownJobs.value.length > 0 && !hidden.has('jobs')) after.push('jobs');
     if (shownHttpPayloads.value.length > 0 && !hidden.has('http')) after.push('http');
@@ -658,8 +659,6 @@ const inspectSubTabs = computed(() => {
         list.push({ id: 'auth', label: 'Auth', count: shownGates.value.length || null });
     if (!effectiveHiddenTabs.value.has('artisan') && shownArtisan.value.length > 0)
         list.push({ id: 'artisan', label: 'Artisan', count: shownArtisan.value.length });
-    if (!effectiveHiddenTabs.value.has('brain') && Object.keys(shownBrains.value).length > 0)
-        list.push({ id: 'brain', label: 'Brain', count: Object.keys(shownBrains.value).length });
     return list;
 });
 const activeInspectSubTab = computed(() =>
@@ -716,8 +715,11 @@ const tabCount = (tab: string): number | null => {
     if (tab === 'timeline') return timelineSpans.value.length || null;
     if (tab === 'profiler') return lensProfile.value?.entries.length || null;
     if (tab === 'inspect') {
-        const sum = inspectSubTabs.value.reduce((total, item) => total + (item.count ?? 0), 0);
-        return sum || null;
+        return (
+            inspectSubTabs.value
+                .filter((item) => !item.id.startsWith('screen:'))
+                .reduce((total, item) => total + (item.count ?? 0), 0) || null
+        );
     }
     if (tab === 'mail') {
         return mailBadgeCount(shownMails.value.length, mailScreens.value) || null;
@@ -731,6 +733,7 @@ const tabCount = (tab: string): number | null => {
             logs: shownLogs.value.length,
             jobs: shownJobs.value.length,
             http: shownHttpCallsCount.value,
+            brain: Object.keys(shownBrains.value).length,
             cache: shownCache.value.length || null,
             artisan: shownArtisan.value.length || null,
             auth: shownGates.value.length || null
@@ -2295,14 +2298,6 @@ onUnmounted(() => {
                             v-else-if="activeInspectSubTab === 'artisan'"
                             :rows="shownArtisan"
                         />
-                        <div
-                            v-else-if="activeInspectSubTab === 'brain'"
-                            class="h-full overflow-auto"
-                        >
-                            <BrainView
-                                :items="shownBrains"
-                            />
-                        </div>
                         <DynamicScreenTab
                             v-else-if="activeDynamicScreen"
                             :screen="activeDynamicScreen"

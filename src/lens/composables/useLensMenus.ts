@@ -87,7 +87,7 @@ export function resolveHiddenTabTarget(id: HideableTab): {
     if (id === 'cache') {
         return { peekedTab: id, activeTab: 'queries', queriesSubTab: 'cache' };
     }
-    if (id === 'auth' || id === 'artisan' || id === 'brain') {
+    if (id === 'auth' || id === 'artisan') {
         return { peekedTab: id, activeTab: 'inspect', inspectSubTab: id };
     }
     return { peekedTab: id, activeTab: id };
