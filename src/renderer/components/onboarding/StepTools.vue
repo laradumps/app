@@ -1,7 +1,13 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { BugAntIcon, CheckIcon, ClipboardDocumentIcon, MagnifyingGlassIcon, SparklesIcon } from '@heroicons/vue/24/outline';
+import {
+    BugAntIcon,
+    CheckIcon,
+    ClipboardDocumentIcon,
+    MagnifyingGlassIcon,
+    SparklesIcon
+} from '@heroicons/vue/24/outline';
 import { useCopy } from '@/composables/useCopy';
 import { useOnboardingStore, type ItemStatus, type XdebugStatus } from '@/store/onboarding';
 import { useSettingsStore } from '@ui/stores/settings';
@@ -12,7 +18,8 @@ import OnboardingRow from './OnboardingRow.vue';
 const onboarding = useOnboardingStore();
 const settingsStore = useSettingsStore();
 const claudeCommand = computed(
-    () => `claude mcp add --scope user --transport http laradumps http://127.0.0.1:${settingsStore.settings.mcp_port || 3002}/mcp`
+    () =>
+        `claude mcp add --scope user --transport http laradumps http://127.0.0.1:${settingsStore.settings.mcp_port || 3002}/mcp`
 );
 const copy = useCopy();
 const { t, te } = useI18n();
