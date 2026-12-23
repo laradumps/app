@@ -12,8 +12,6 @@ import { createPinia } from 'pinia';
 
 import { i18n } from '@/i18n';
 
-import clipboard from '@ui/plugins/clipboard';
-
 import '@fontsource-variable/geist';
 import '@fontsource-variable/inter';
 import '@fontsource-variable/plus-jakarta-sans';
@@ -34,7 +32,6 @@ const app = createApp(App);
 
 app.use(pinia);
 app.use(i18n);
-app.use(clipboard);
 app.use(router);
 app.directive('safe-html', vSafeHtml);
 

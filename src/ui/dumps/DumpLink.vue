@@ -12,12 +12,9 @@ const props = defineProps<{
     breakpoint?: boolean;
     truncate?: boolean;
     middleTruncate?: boolean;
-    short?: boolean;
     lineOnly?: boolean;
     maxLength?: number;
 }>();
-
-const emit = defineEmits();
 
 const link = ref();
 
@@ -35,7 +32,7 @@ const label = computed(() => {
     if (props.lineOnly && line != null && line.toString() !== '') return `Line ${line}`;
     if (class_name.includes('&platform=')) return 'JavaScript';
     if (class_name === 'empty' || !real_path || real_path.includes('ExecutionLoopClosure')) return 'Tinker';
-    if (line?.toString() !== '') return `${props.short ? class_name.split('\\').pop() : class_name}:${line}`;
+    if (line?.toString() !== '') return `${class_name}:${line}`;
 
     return '';
 });
@@ -52,13 +49,6 @@ const displayLabel = computed(() => {
     if (!props.middleTruncate) return label.value;
     return middleTruncated(label.value, props.maxLength ?? 30);
 });
-
-const toggleBreakpoint = () => {
-    emit('toggleBreakpoint', {
-        file: props.ideHandler.real_path,
-        line: props.ideHandler.line
-    });
-};
 </script>
 
 <template>
@@ -103,7 +93,6 @@ const toggleBreakpoint = () => {
             <div class="text-right w-16 tracking-wider hover:opacity-90 flex items-center">
                 <div
                     v-show="breakpoint"
-                    @click="toggleBreakpoint"
                     class="rounded-full cursor-pointer bg-red-500 size-2.5"
                 ></div>
                 <span

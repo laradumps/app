@@ -15,7 +15,6 @@ const props = withDefaults(
         dumpsBagFiltered: Payload[];
         groupedDumps: Record<string, Payload[]>;
         groupStickyClass?: string;
-        groupMarginClass?: string;
         selecting?: boolean;
     }>(),
     { groupStickyClass: 'sticky top-0', selecting: false }
@@ -62,10 +61,9 @@ const burstRoleFor = (idx: number, total: number, collapsed: boolean): 'single' 
         }"
     >
         <div
-            v-for="(group, groupKey, index) in groupedDumps"
+            v-for="(group, groupKey) in groupedDumps"
             :key="groupKey"
             class="w-full"
-            :class="groupMarginClass ? { [groupMarginClass]: index === 0 } : {}"
         >
             <div
                 v-if="!isCleanDump && settingsStore.settings.grouped_by_time && group.length > 1"
@@ -108,9 +106,7 @@ const burstRoleFor = (idx: number, total: number, collapsed: boolean): 'single' 
                 :id="payload.id"
                 class="relative w-full dump-cv"
                 :class="{
-                    'mb-3': !groupMarginClass && !isCleanDump,
-                    '-mt-3':
-                        groupMarginClass && !isCleanDump && settingsStore.settings.grouped_by_time && itemIdx === 0,
+                    'mb-3': !isCleanDump,
                     'pl-6': selecting && isCleanDump
                 }"
             >

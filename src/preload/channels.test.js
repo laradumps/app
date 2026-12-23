@@ -9,13 +9,7 @@ const SRC_ROOT = path.resolve(import.meta.dirname, '..');
 const KNOWN_UNHANDLED_SEND = new Set(['storage.set-active']);
 const KNOWN_INTERNAL_MAIN_ON = new Set(['dump', 'dump_group']);
 const KNOWN_UNUSED_SEND = new Set(['storage.get-app-url']);
-const KNOWN_UNUSED_INVOKE = new Set([
-    'cloud.devices.list',
-    'cloud.devices.revoke',
-    'cloud.remote.captureLink',
-    'cloud.remote.captureStop',
-    'cloud.remote.setBaseUrl'
-]);
+const KNOWN_UNUSED_INVOKE = new Set();
 const KNOWN_UNUSED_RECEIVE = new Set(['storage.get-app-url.reply']);
 const TEMPLATE_WINDOW_PREFIXES = ['main', 'screen-window'];
 
@@ -55,7 +49,7 @@ function collectMainHandlers() {
     const onChannels = new Set();
     const handleChannels = new Set();
 
-    for (const { filePath, content } of mainFiles) {
+    for (const { content } of mainFiles) {
         for (const match of content.matchAll(/ipcMain\.(?:on|once)\(\s*['"]([^'"]+)['"]/g)) {
             onChannels.add(match[1]);
         }
@@ -67,11 +61,6 @@ function collectMainHandlers() {
         }
         for (const match of content.matchAll(/ipcMain\.handle\(\s*CHANNELS\.(\w+)/g)) {
             if (constants[match[1]]) handleChannels.add(constants[match[1]]);
-        }
-        if (filePath.endsWith(path.join('main', 'cloud', 'ipc.ts'))) {
-            for (const match of content.matchAll(/\bhandle\(\s*['"]([^'"]+)['"]/g)) {
-                handleChannels.add(match[1]);
-            }
         }
     }
 

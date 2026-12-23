@@ -48,7 +48,7 @@ export function useUpdater() {
 
     const isAutoInstallMode = computed(() => settingsStore.settings.check_for_updates !== 'manual_download');
 
-    const targetVersion = computed(() => String(updateInfo.value?.version ?? settingsStore.latestVersion ?? '').trim());
+    const targetVersion = computed(() => String(updateInfo.value?.version ?? '').trim());
 
     const releaseNotesHtml = computed(() => formatReleaseNotesHtml(updateInfo.value?.releaseNotes));
 
@@ -86,7 +86,6 @@ export function useUpdater() {
         transferredBytes.value = 0;
         totalBytes.value = 0;
         toastDismissed.value = false;
-        settingsStore.setUpdateDownloading(true);
         window.ipcRenderer.send('main:download-update');
     };
 
@@ -215,7 +214,6 @@ export function useUpdater() {
         errorMessage.value = '';
         downloadFailed.value = false;
         toastDismissed.value = false;
-        settingsStore.setUpdateAvailable(info?.version);
 
         if (isAutoInstallMode.value || actionMode.value === 'restore4x') {
             downloadUpdate();
@@ -231,23 +229,17 @@ export function useUpdater() {
         progress.value = normalized.percent;
         transferredBytes.value = normalized.transferredBytes;
         totalBytes.value = normalized.totalBytes;
-        settingsStore.setUpdateProgress(normalized.percent);
     };
 
     const onUpdateDownloaded = (_event: unknown, info: UpdateInfo) => {
         lastCheckedAt.value = new Date();
-        updateInfo.value = info ?? updateInfo.value;
+        updateInfo.value = { ...updateInfo.value, ...info };
         errorMessage.value = '';
         downloadFailed.value = false;
         progress.value = 100;
         status.value = 'ready';
         actionMode.value = 'normal';
         toastDismissed.value = false;
-
-        if (info?.version || !settingsStore.updateAvailable) {
-            settingsStore.setUpdateAvailable(info?.version ?? targetVersion.value);
-        }
-        settingsStore.setUpdateDownloaded(true);
     };
 
     const onUpdateNotAvailable = () => {
@@ -255,13 +247,11 @@ export function useUpdater() {
         status.value = 'up_to_date';
         errorMessage.value = '';
         downloadFailed.value = false;
-        settingsStore.setUpdateDownloading(false);
         void revertBetaOnAbort();
     };
 
     const onManualDownload = () => {
         status.value = 'available';
-        settingsStore.setUpdateDownloading(false);
     };
 
     const onError = (_event: unknown, message: string) => {
@@ -269,7 +259,6 @@ export function useUpdater() {
         downloadFailed.value = status.value === 'downloading' || status.value === 'ready';
         status.value = 'error';
         errorMessage.value = String(message || t('settings.updates.unknown_error'));
-        settingsStore.setUpdateDownloading(false);
         void revertBetaOnAbort();
     };
 

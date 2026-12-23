@@ -43,7 +43,6 @@ export const DEFAULT_SETTINGS: Settings = {
     },
     window_width: 760,
     window_height: 680,
-    show_pause_button: true,
     show_ssh_button: true,
     limit_dumps: 300,
     mcp_enabled: true,

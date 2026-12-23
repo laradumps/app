@@ -38,7 +38,6 @@ export interface Settings {
     /** macOS: last window position, restored at launch. */
     window_x?: number;
     window_y?: number;
-    show_pause_button: boolean;
     show_ssh_button: boolean;
     limit_dumps: number;
     mcp_enabled: boolean;

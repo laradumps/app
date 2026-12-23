@@ -33,8 +33,6 @@ import RequestSwitcher from '@/components/common/RequestSwitcher.vue';
 import { isOn } from '../../../shared/laradumps-yaml';
 
 const props = defineProps<{
-    inScreenWindow?: boolean;
-    hideHeader?: boolean;
     yamlConfig?: Record<string, any>;
 }>();
 
@@ -183,10 +181,9 @@ const menuRow =
         <!-- Unified 40px Toolbar -->
         <ViewToolbar
             :can-clear="profiles.length > 0"
-            :on-clear="hideHeader ? undefined : clear"
+            :on-clear="clear"
             :clear-button="false"
             dense
-            v-if="!hideHeader || hasProfile"
             :count="hasProfile ? undefined : profiles.length"
             noun="profile"
             class="shrink-0"
@@ -430,7 +427,7 @@ const menuRow =
             </template>
 
             <template
-                v-if="!hideHeader && !isViewer"
+                v-if="!isViewer"
                 #pause
             >
                 <IconButton
@@ -451,7 +448,7 @@ const menuRow =
             </template>
 
             <template
-                v-if="!hideHeader && !isViewer"
+                v-if="!isViewer"
                 #more
             >
                 <div

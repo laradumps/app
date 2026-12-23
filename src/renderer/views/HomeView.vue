@@ -248,7 +248,6 @@ provide('sharedBackdrop', {
                 <SplitPanes
                     :orientation="splitPanesStore.splitConfig.orientation"
                     :initial-split="settingsStore.settings.split_pane_size ?? 50"
-                    @close="handleCloseSplit"
                     @resize="handleSplitResize"
                 >
                     <template #pane-a>
@@ -322,7 +321,6 @@ provide('sharedBackdrop', {
                                     mode="split-pane"
                                     extra-class="w-full h-full min-h-0 text-base"
                                     :yaml-config="yamlConfig"
-                                    :open-screen-window="openScreenWindow"
                                     :dumps-bag-filtered="splitDumps"
                                     :grouped-dumps="groupedSplitDumps"
                                 />
@@ -388,7 +386,6 @@ provide('sharedBackdrop', {
                                     mode="normal"
                                     :yaml-config="yamlConfig"
                                     extra-class="w-full h-full min-h-0 text-base"
-                                    :open-screen-window="openScreenWindow"
                                     :dumps-bag-filtered="dumpsBagFiltered"
                                     :grouped-dumps="groupedDumps"
                                     :empty-screen-exclude="['logs', 'profiler']"

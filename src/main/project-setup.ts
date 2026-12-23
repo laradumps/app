@@ -129,7 +129,6 @@ const isDdevRunning = async (projectPath: string): Promise<boolean> => {
     const ddevDir = path.join(projectPath, '.ddev');
     if (!fs.existsSync(ddevDir)) return false;
     try {
-        await runCommand(`ddev --version`, projectPath);
         const desc = await runCommand(`ddev describe -j`, projectPath);
         const data = JSON.parse(desc);
         const raw = (data && data.raw) || undefined;

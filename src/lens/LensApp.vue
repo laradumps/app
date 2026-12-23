@@ -79,7 +79,6 @@ import { usePayloadStore } from '@ui/stores/payload';
 import { useQueriesPayloadStore } from './stores/queries';
 import { useLivewireStore } from './stores/livewire';
 import { useInertiaStore } from './stores/inertia';
-import { useTimeStore } from './stores/time';
 import type { LensBoot } from './loader';
 import { createLensApi } from './lens-api';
 import { keyTarget } from '@ui/utils/keyTarget';
@@ -130,16 +129,11 @@ const payloadStore = usePayloadStore();
 const queriesStore = useQueriesPayloadStore();
 const livewireStore = useLivewireStore();
 const inertiaStore = useInertiaStore();
-const timeStore = useTimeStore();
 const liveApply = useLiveApply({
     handlers: {
-        queries: (content) => {
-            if (content.queries) timeStore.increment(content.request_id, content.id, content.queries);
-            queriesStore.add(content);
-            if (timeStore.follow) timeStore.selected = content.request_id;
-        }
+        queries: (content) => queriesStore.add(content)
     },
-    tabs: { queries: [queriesStore, timeStore] }
+    tabs: { queries: [queriesStore] }
 });
 
 const {
@@ -522,16 +516,6 @@ const tabCounts = computed(() => {
     }
     return counts;
 });
-const pendingJobs = computed(() => {
-    const out: Record<string, { queued: number; running: number }> = {};
-    for (const j of jobs.value) {
-        if (j.status !== 'Queued' && j.status !== 'Processing') continue;
-        const row = (out[j.request_id] ??= { queued: 0, running: 0 });
-        if (j.status === 'Processing') row.running++;
-        else row.queued++;
-    }
-    return out;
-});
 const hasScreenData = (r: RequestRecord) =>
     Object.entries(r.summary?.counts ?? {}).some(
         ([key, n]) => key.startsWith('screen:') && key !== 'screen:request' && Number(n) > 0
@@ -565,12 +549,6 @@ const nPlusOneRequests = computed(() => {
     return new Set(flagged);
 });
 
-const laravel = ref('');
-const laravelLabel = computed(() => (laravel.value ? `${laravel.value.split('.')[0]}.x` : ''));
-const memoryLabel = computed(() => {
-    const bytes = selectedRecord.value?.memory;
-    return bytes ? `${Math.max(1, Math.round(bytes / 1048576))} MB` : '';
-});
 const durationLabel = computed(() => {
     const ms = selectedRecord.value?.duration_ms;
     if (ms === undefined) return '';
@@ -782,8 +760,6 @@ const selectedRecord = computed(() => requests.value.find((r) => r.id === select
 const lensUrl = api.url;
 const lensJson = api.json;
 const {
-    baselines,
-    setBaselines,
     loadBaselines,
     selectedKey,
     selectedBaseline,
@@ -949,8 +925,6 @@ const canFollow = (newest: string | null) => {
 const showRequest = (id: string | null) => {
     peekedTab.value = null;
     selectedRequestId.value = id;
-    timeStore.follow = id === null;
-    timeStore.setSelectedRequest(id ?? queriesStore.payload[queriesStore.payload.length - 1]?.request_id ?? null);
 };
 
 const openPastRequest = (rec: RequestRecord) => {
@@ -1124,11 +1098,6 @@ const openJobRecord = (recordId: string, tab: DataTab) => {
     selectRequest(recordId, () => (activeTab.value = tab));
 };
 
-const openRequestTab = (id: string, tab: string) => {
-    if (!DATA_TABS.includes(tab)) return;
-    selectRequest(id, () => (activeTab.value = tab as DataTab));
-};
-
 const onTabKey = (e: KeyboardEvent) => {
     if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
     const tabs = navTabs.value;
@@ -1145,12 +1114,8 @@ let ajaxTimer: ReturnType<typeof setTimeout> | null = null;
 const {
     project,
     ready,
-    ingestRecord,
     fetchRecords,
-    neededRecords,
-    loadRecords,
-    showWhenLoaded,
-    followNewest
+    showWhenLoaded
 } = useLensRecords({
     bootRequest: props.boot.request,
     inTab,
@@ -1174,7 +1139,6 @@ const {
     observers,
     store,
     configDiff,
-    laravel,
     setSlowQueryMs,
     keep,
     liveApply,
@@ -2252,7 +2216,6 @@ onUnmounted(() => {
                     >
                         <BrainView
                             :items="shownBrains"
-                            hide-header
                         />
                     </div>
 
@@ -2288,7 +2251,6 @@ onUnmounted(() => {
                             <MailView
                                 :items="shownMails"
                                 :in-screen-window="false"
-                                hide-header
                             />
                         </div>
                         <DynamicScreenTab
@@ -2339,7 +2301,6 @@ onUnmounted(() => {
                         >
                             <BrainView
                                 :items="shownBrains"
-                                hide-header
                             />
                         </div>
                         <DynamicScreenTab

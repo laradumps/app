@@ -117,43 +117,6 @@ export const useSettingsStore = defineStore('settings', () => {
 
     applyFonts();
 
-    const updateAvailable = ref<boolean>(false);
-    const updateDownloaded = ref<boolean>(false);
-    const updateDownloading = ref<boolean>(false);
-    const updateProgress = ref<number>(0);
-    const latestVersion = ref<string>('');
-
-    const setUpdateAvailable = (version) => {
-        latestVersion.value = String(version || '');
-        updateAvailable.value = true;
-        updateDownloading.value = false;
-        updateProgress.value = 0;
-    };
-
-    const setUpdateDownloaded = (downloaded: boolean) => {
-        updateDownloaded.value = downloaded;
-        updateDownloading.value = false;
-        updateProgress.value = 100;
-        if (downloaded) {
-            updateAvailable.value = true;
-        }
-    };
-
-    const setUpdateDownloading = (downloading: boolean) => {
-        updateDownloading.value = downloading;
-    };
-
-    const setUpdateProgress = (progress: number) => {
-        updateProgress.value = progress;
-    };
-
-    const markUpdated = () => {
-        updateAvailable.value = false;
-        updateDownloaded.value = false;
-        updateDownloading.value = false;
-        updateProgress.value = 0;
-    };
-
     const update = () => {
         const serializablePayload = deepClone(settings.value);
 
@@ -270,16 +233,6 @@ export const useSettingsStore = defineStore('settings', () => {
         scrollDirection,
         checkForUpdateOptions,
         setSettings,
-        updateAvailable,
-        updateDownloaded,
-        updateDownloading,
-        updateProgress,
-        latestVersion,
-        setUpdateAvailable,
-        setUpdateDownloaded,
-        setUpdateDownloading,
-        setUpdateProgress,
-        markUpdated,
         setSplitPaneScreen,
         setSplitPaneSize,
         applyWindowBlur

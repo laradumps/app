@@ -9,9 +9,6 @@ const props = defineProps({
 const emit = defineEmits(['resize']);
 
 const splitRoot = ref(null);
-const paneA = ref(null);
-const paneB = ref(null);
-const splitter = ref(null);
 const splitPosition = ref(props.initialSplit);
 const isDragging = ref(false);
 
@@ -69,14 +66,12 @@ onUnmounted(() => {
         :class="{ horizontal: orientation === 'horizontal' }"
     >
         <div
-            ref="paneA"
             class="pane pane-a"
             :style="paneAStyle"
         >
             <slot name="pane-a"></slot>
         </div>
         <div
-            ref="splitter"
             class="divider"
             role="separator"
             :aria-orientation="orientation === 'horizontal' ? 'horizontal' : 'vertical'"
@@ -86,10 +81,7 @@ onUnmounted(() => {
             aria-label="Resize panes"
             @mousedown="startDrag"
         ></div>
-        <div
-            ref="paneB"
-            class="pane pane-b"
-        >
+        <div class="pane pane-b">
             <slot name="pane-b"></slot>
         </div>
     </div>
