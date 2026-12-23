@@ -38,12 +38,14 @@ import BaselineControl from './BaselineControl.vue';
 import UpdateNotice from './UpdateNotice.vue';
 import CompareTab from './tabs/CompareTab.vue';
 import TimelineTab from './tabs/TimelineTab.vue';
+import ProfilerTab from './tabs/ProfilerTab.vue';
 import HistoryTab from './tabs/HistoryTab.vue';
 import LivewireTab, { type LivewireRow } from './tabs/LivewireTab.vue';
 import InertiaTab from './tabs/InertiaTab.vue';
 import HomeTab from './tabs/HomeTab.vue';
 import DynamicScreenTab, { type DynamicScreen } from './tabs/DynamicScreenTab.vue';
 import { buildSpans } from './spans';
+import { profileOf } from './profile';
 import LogsTab from './tabs/LogsTab.vue';
 import { mailBadgeCount } from './mail-badge';
 import JobsTab from './tabs/JobsTab.vue';
@@ -70,13 +72,13 @@ import { useLensRecords } from './composables/useLensRecords';
 import { useLensMenus } from './composables/useLensMenus';
 import { queryStatsOf } from './query-stats';
 import { LENS_SVG } from './icon';
+import { screenIcon } from './screen-icons';
 import EmptyState from '@ui/components/EmptyState.vue';
 import { useLiveApply } from '@ui/live-apply';
 import { usePayloadStore } from '@ui/stores/payload';
 import { useQueriesPayloadStore } from './stores/queries';
 import { useLivewireStore } from './stores/livewire';
 import { useInertiaStore } from './stores/inertia';
-import { useTimeStore } from './stores/time';
 import type { LensBoot } from './loader';
 import { createLensApi } from './lens-api';
 import { keyTarget } from '@ui/utils/keyTarget';
@@ -127,16 +129,11 @@ const payloadStore = usePayloadStore();
 const queriesStore = useQueriesPayloadStore();
 const livewireStore = useLivewireStore();
 const inertiaStore = useInertiaStore();
-const timeStore = useTimeStore();
 const liveApply = useLiveApply({
     handlers: {
-        queries: (content) => {
-            if (content.queries) timeStore.increment(content.request_id, content.id, content.queries);
-            queriesStore.add(content);
-            if (timeStore.follow) timeStore.selected = content.request_id;
-        }
+        queries: (content) => queriesStore.add(content)
     },
-    tabs: { queries: [queriesStore, timeStore] }
+    tabs: { queries: [queriesStore] }
 });
 
 const {
@@ -164,6 +161,7 @@ const { explainUrl } = api;
 const TABS = [
     'home',
     'timeline',
+    'profiler',
     'logs',
     'queries',
     'jobs',
@@ -300,7 +298,9 @@ const effectiveHiddenTabs = computed(() => {
 });
 const navTabs = computed(() => {
     const hidden = effectiveHiddenTabs.value;
-    const fixed = ['home', 'timeline', 'queries', 'logs'].filter((tab) => !hidden.has(tab));
+    const fixed = ['home', 'timeline', ...(lensProfile.value || observers.value.profiler ? ['profiler'] : []), 'queries', 'logs'].filter(
+        (tab) => !hidden.has(tab)
+    );
     const after: string[] = [];
 
     if (livewireOn.value && !hidden.has('livewire')) after.push('livewire');
@@ -390,6 +390,7 @@ const TAB_LABELS: Record<string, string> = HIDEABLE_TAB_LABELS;
 const TAB_ICONS: Record<string, string> = {
     home: '<path d="M3 10.5L12 3l9 7.5" /><path d="M5 9.5V20h14V9.5" />',
     timeline: '<path d="M3 6h9M7 12h11M5 18h8" />',
+    profiler: '<circle cx="12" cy="13" r="8" /><path d="M12 9v4l2.5 2.5M9 2h6" />',
     logs: '<path d="M5 4h14v16H5z" /><path d="M9 9h6M9 13h6M9 17h4" />',
     queries:
         '<ellipse cx="12" cy="5.5" rx="7.5" ry="3" /><path d="M4.5 5.5v6.5c0 1.66 3.36 3 7.5 3s7.5-1.34 7.5-3V5.5" /><path d="M4.5 12v6.5c0 1.66 3.36 3 7.5 3s7.5-1.34 7.5-3V12" />',
@@ -406,15 +407,6 @@ const TAB_ICONS: Record<string, string> = {
     dumps: '<path d="M8 9l-3 3 3 3M16 9l3 3-3 3M13.5 6l-3 12" />',
     inspect: '<circle cx="11" cy="11" r="7" /><path d="M21 21l-4.35-4.35" />',
     history: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8" /><path d="M3 3v5h5" /><path d="M12 7v5l3 2" />'
-};
-const SCREEN_ICON_PRESETS: Record<string, string> = {
-    layers: '<path d="M12 2L2 7l10 5 10-5-10-5z" /><path d="M2 17l10 5 10-5" /><path d="M2 12l10 5 10-5" />',
-    bolt: '<path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z" />',
-    eye: '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" /><circle cx="12" cy="12" r="3" />',
-    map: '<path d="M9 18l-6 3V6l6-3 6 3 6-3v15l-6 3-6-3z" /><path d="M9 3v15M15 6v15" />',
-    'credit-card': '<rect x="2" y="5" width="20" height="14" rx="2" /><path d="M2 10h20" />',
-    clock: '<circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 3" />',
-    table: '<rect x="3" y="4" width="18" height="16" rx="2" /><path d="M3 10h18M9 4v16" />'
 };
 const { mutedTabs, toggleMute, saveState } = useLensPersistence({
     inTab,
@@ -524,16 +516,6 @@ const tabCounts = computed(() => {
     }
     return counts;
 });
-const pendingJobs = computed(() => {
-    const out: Record<string, { queued: number; running: number }> = {};
-    for (const j of jobs.value) {
-        if (j.status !== 'Queued' && j.status !== 'Processing') continue;
-        const row = (out[j.request_id] ??= { queued: 0, running: 0 });
-        if (j.status === 'Processing') row.running++;
-        else row.queued++;
-    }
-    return out;
-});
 const hasScreenData = (r: RequestRecord) =>
     Object.entries(r.summary?.counts ?? {}).some(
         ([key, n]) => key.startsWith('screen:') && key !== 'screen:request' && Number(n) > 0
@@ -567,12 +549,6 @@ const nPlusOneRequests = computed(() => {
     return new Set(flagged);
 });
 
-const laravel = ref('');
-const laravelLabel = computed(() => (laravel.value ? `${laravel.value.split('.')[0]}.x` : ''));
-const memoryLabel = computed(() => {
-    const bytes = selectedRecord.value?.memory;
-    return bytes ? `${Math.max(1, Math.round(bytes / 1048576))} MB` : '';
-});
 const durationLabel = computed(() => {
     const ms = selectedRecord.value?.duration_ms;
     if (ms === undefined) return '';
@@ -709,6 +685,7 @@ const activeDynamicScreen = computed(() => {
 });
 
 const timelineSpans = computed(() => buildSpans(selectedRecord.value, slowQueryMs.value));
+const lensProfile = computed(() => profileOf(selectedRecord.value?.payloads));
 const gotoTab = (tab: string) => {
     if (tab === 'inspect' || (TABS as readonly string[]).includes(tab)) activeTab.value = tab;
 };
@@ -717,11 +694,7 @@ const tabIcon = (tab: string): string | null => {
     if (TAB_ICONS[tab]) return TAB_ICONS[tab];
     if (tab.startsWith('screen:')) {
         const screen = dynamicScreens.value.find((s) => `screen:${s.id}` === tab);
-        if (!screen?.icon) return SCREEN_ICON_PRESETS.table;
-        return (
-            SCREEN_ICON_PRESETS[screen.icon] ??
-            (screen.icon.trim().startsWith('<') ? screen.icon : SCREEN_ICON_PRESETS.table)
-        );
+        return screenIcon(screen?.icon);
     }
     return null;
 };
@@ -741,6 +714,7 @@ const tabCount = (tab: string): number | null => {
         return standaloneScreens.value.find((s) => `screen:${s.id}` === tab)?.count ?? null;
     }
     if (tab === 'timeline') return timelineSpans.value.length || null;
+    if (tab === 'profiler') return lensProfile.value?.entries.length || null;
     if (tab === 'inspect') {
         const sum = inspectSubTabs.value.reduce((total, item) => total + (item.count ?? 0), 0);
         return sum || null;
@@ -786,8 +760,6 @@ const selectedRecord = computed(() => requests.value.find((r) => r.id === select
 const lensUrl = api.url;
 const lensJson = api.json;
 const {
-    baselines,
-    setBaselines,
     loadBaselines,
     selectedKey,
     selectedBaseline,
@@ -953,8 +925,6 @@ const canFollow = (newest: string | null) => {
 const showRequest = (id: string | null) => {
     peekedTab.value = null;
     selectedRequestId.value = id;
-    timeStore.follow = id === null;
-    timeStore.setSelectedRequest(id ?? queriesStore.payload[queriesStore.payload.length - 1]?.request_id ?? null);
 };
 
 const openPastRequest = (rec: RequestRecord) => {
@@ -1128,11 +1098,6 @@ const openJobRecord = (recordId: string, tab: DataTab) => {
     selectRequest(recordId, () => (activeTab.value = tab));
 };
 
-const openRequestTab = (id: string, tab: string) => {
-    if (!DATA_TABS.includes(tab)) return;
-    selectRequest(id, () => (activeTab.value = tab as DataTab));
-};
-
 const onTabKey = (e: KeyboardEvent) => {
     if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
     const tabs = navTabs.value;
@@ -1149,12 +1114,8 @@ let ajaxTimer: ReturnType<typeof setTimeout> | null = null;
 const {
     project,
     ready,
-    ingestRecord,
     fetchRecords,
-    neededRecords,
-    loadRecords,
-    showWhenLoaded,
-    followNewest
+    showWhenLoaded
 } = useLensRecords({
     bootRequest: props.boot.request,
     inTab,
@@ -1178,7 +1139,6 @@ const {
     observers,
     store,
     configDiff,
-    laravel,
     setSlowQueryMs,
     keep,
     liveApply,
@@ -1289,6 +1249,10 @@ const onWindowFocus = () => {
 };
 
 const drawerOpen = inject<Ref<boolean>>('lensDrawerOpen', ref(true));
+provide<Ref<boolean>>(
+    'lensPanelVisible',
+    computed(() => drawerOpen.value && !barOnly.value)
+);
 const modalWatch = inTab
     ? null
     : watchPageModal(
@@ -1328,22 +1292,16 @@ onMounted(() => {
         }
         ajaxTimer = setTimeout(fetchWaiting, 800);
     };
-    onLivewire = (entry: LivewireEntry) => {
-        const run = () => {
-            if (!entry.request || !cleared.has(entry.request)) livewireStore.live(entry);
-        };
-        if (closed()) park(run);
-        else run();
+    const liveLivewire = (entry: LivewireEntry) => {
+        if (!entry.request || !cleared.has(entry.request)) livewireStore.live(entry);
     };
-    if (!inTab) for (const entry of window.__laradumpsLensLivewire ?? []) onLivewire(entry);
-    onInertia = (entry: InertiaEntry) => {
-        const run = () => {
-            if (!entry.request || !cleared.has(entry.request)) inertiaStore.live(entry);
-        };
-        if (closed()) park(run);
-        else run();
+    onLivewire = (entry: LivewireEntry) => (closed() ? park(() => liveLivewire(entry)) : liveLivewire(entry));
+    if (!inTab) for (const entry of window.__laradumpsLensLivewire ?? []) liveLivewire(entry);
+    const liveInertia = (entry: InertiaEntry) => {
+        if (!entry.request || !cleared.has(entry.request)) inertiaStore.live(entry);
     };
-    if (!inTab) for (const entry of window.__laradumpsLensInertia ?? []) onInertia(entry);
+    onInertia = (entry: InertiaEntry) => (closed() ? park(() => liveInertia(entry)) : liveInertia(entry));
+    if (!inTab) for (const entry of window.__laradumpsLensInertia ?? []) liveInertia(entry);
     onAjax = (requestId: string) => {
         if (pageFull.value || closed()) return;
         if (away()) {
@@ -1627,6 +1585,27 @@ onUnmounted(() => {
                         :aria-label="`Pause ${TAB_LABELS[activeTab]}`"
                         aria-pressed="false"
                         @click="toggleMute(activeTab)"
+                    >
+                        <svg
+                            class="w-[0.9375rem] h-[0.9375rem]"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2"
+                            aria-hidden="true"
+                        >
+                            <path d="M9 5v14M15 5v14" />
+                        </svg>
+                    </button>
+                    <button
+                        v-else-if="!lensPaused && activeTab !== 'settings'"
+                        type="button"
+                        class="w-7 h-7 inline-flex items-center justify-center rounded-md text-muted hover:bg-(--lens-raised) hover:text-(--lens-strong) cursor-pointer"
+                        title="Pause Lens in this browser"
+                        aria-label="Pause Lens in this browser"
+                        aria-pressed="false"
+                        data-lens-part="pause-lens"
+                        @click="togglePause"
                     >
                         <svg
                             class="w-[0.9375rem] h-[0.9375rem]"
@@ -2003,6 +1982,13 @@ onUnmounted(() => {
                         @select-query="drillIntoQuery"
                     />
 
+                    <ProfilerTab
+                        v-else-if="activeTab === 'profiler'"
+                        :profile="lensProfile"
+                        :enabled="Boolean(observers.profiler)"
+                        @settings="selectTab('settings')"
+                    />
+
                     <TimelineTab
                         v-else-if="activeTab === 'timeline'"
                         :phases="selectedRecord?.timeline ?? []"
@@ -2230,7 +2216,6 @@ onUnmounted(() => {
                     >
                         <BrainView
                             :items="shownBrains"
-                            hide-header
                         />
                     </div>
 
@@ -2266,7 +2251,6 @@ onUnmounted(() => {
                             <MailView
                                 :items="shownMails"
                                 :in-screen-window="false"
-                                hide-header
                             />
                         </div>
                         <DynamicScreenTab
@@ -2317,7 +2301,6 @@ onUnmounted(() => {
                         >
                             <BrainView
                                 :items="shownBrains"
-                                hide-header
                             />
                         </div>
                         <DynamicScreenTab

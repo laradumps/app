@@ -144,7 +144,7 @@ const navigateScreens = (direction: 1 | -1) => {
 
     const currentIndex = list.findIndex((screen) => screen.screen_name === screenStore.screen);
     const nextIndex = (currentIndex + direction + list.length) % list.length;
-    emit('toggleScreen', list[nextIndex].screen_name, true);
+    emit('toggleScreen', list[nextIndex].screen_name);
 };
 
 const focusActiveTab = () => {
@@ -571,23 +571,11 @@ const onTabPointerDown = (event: PointerEvent, screenName: string) => {
 
 const onTabClick = (screenName: string) => {
     if (suppressClick) return;
-    emit('toggleScreen', screenName, true);
+    emit('toggleScreen', screenName);
 };
 
 onUnmounted(() => {
     cleanupDrag?.();
-});
-
-window.ipcRenderer.on('screen-window:xdebug-closed', (event, args) => {
-    screenStore.remove('xdebug_inspector');
-});
-
-window.ipcRenderer.on('screen-window:closed', (event, args) => {
-    screenStore.toggleVisible(args.screen);
-
-    setTimeout(() => {
-        emit('toggleScreen', screen === 'home' ? screenStore.getNext('home').screen_name : 'home');
-    }, 200);
 });
 
 const { screenLists } = useScreenLists();

@@ -17,9 +17,7 @@ const props = defineProps<{
     screenName: string;
     mode?: 'normal' | 'screen-window' | 'split-pane';
     yamlConfig?: Record<string, any>;
-    hideHeader?: boolean;
     extraClass?: string;
-    openScreenWindow?: (screen?: string) => void;
     dumpsBagFiltered?: Payload[];
     groupedDumps?: Record<string, Payload[]>;
     emptyScreenExclude?: string[];
@@ -50,8 +48,7 @@ const activeView = computed(() => VIEW_MAP[props.screenName] ?? null);
 const viewProps = computed<Record<string, any>>(() => {
     const fillClass = isKnownScreen(props.screenName) ? 'h-full min-h-0 flex-1' : '';
     const base = {
-        class: [props.extraClass, fillClass].filter(Boolean).join(' '),
-        hideHeader: props.hideHeader
+        class: [props.extraClass, fillClass].filter(Boolean).join(' ')
     };
 
     switch (props.screenName) {
@@ -81,7 +78,6 @@ const isGenericDumpScreen = computed(
         :is="activeView"
         v-if="activeView"
         v-bind="viewProps"
-        @open-screen-window="openScreenWindow"
     />
 
     <KeepAlive>

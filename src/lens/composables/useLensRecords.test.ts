@@ -51,7 +51,6 @@ test('useLensRecords handles limit/cleared records, dedup updates, 404 expiry, a
     const observers = ref({});
     const store = ref(null);
     const configDiff = ref(null);
-    const laravel = ref('');
     const shown: Array<string | null> = [];
 
     let pageResponse = {
@@ -88,7 +87,6 @@ test('useLensRecords handles limit/cleared records, dedup updates, 404 expiry, a
         observers,
         store,
         configDiff,
-        laravel,
         setSlowQueryMs: () => {},
         keep: () => true,
         liveApply: () => {},
@@ -105,7 +103,6 @@ test('useLensRecords handles limit/cleared records, dedup updates, 404 expiry, a
 
     const got = await api.fetchRecords();
     assert.equal(got, true);
-    assert.equal(laravel.value, '12.0');
     assert.equal(cursor.value, 'r1');
     assert.deepEqual(requests.value.map((r) => r.id), ['r1']);
     assert.deepEqual(shown, ['r1']);

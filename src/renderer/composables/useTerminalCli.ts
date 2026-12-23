@@ -8,6 +8,8 @@ import { useToastStore } from '@ui/stores/toast';
 import { useGlobalSearchStore } from '@ui/stores/global-search';
 import { themeName } from '../../shared/theme';
 import { openSettings } from '@/composables/usePages';
+import { setZoom, zoomFactor } from '@/composables/useZoom';
+import { useThemeLayout } from '@ui/composables/useThemeLayout';
 import {
     TerminalCliEngine,
     type TerminalContext,
@@ -68,6 +70,13 @@ export function useTerminalCli() {
     const toast = useToastStore();
     const globalSearch = useGlobalSearchStore();
 
+    const { isTerminal } = useThemeLayout();
+
+    const output = (entry: Omit<TerminalOutputEntry, 'id' | 'time'>) => {
+        if (isTerminal.value) pushTerminalOutput(entry);
+        else toast.show(entry.lines.map((line) => line.text.replace(/^[✔✖●○]\s*/u, '')).join(' · '), entry.tone);
+    };
+
     const engine = new TerminalCliEngine();
     engine.setHistory(loadStoredHistory());
 
@@ -92,7 +101,7 @@ export function useTerminalCli() {
     };
 
     const buildContext = (): TerminalContext => ({
-        activeScreens: screenStore.screens.map((s) => s.screen_name),
+        activeScreens: screenStore.allVisible().map((s) => s.screen_name),
         installedThemes: settingsStore.settings.installed_themes,
         projects: storedProjects.value,
         currentScreen: screenStore.screen,
@@ -102,6 +111,7 @@ export function useTerminalCli() {
         isXdebugConnected: Boolean(xDebugStore.current?.project_path),
         mcpEnabled: settingsStore.settings.mcp_enabled,
         mcpPort: settingsStore.settings.mcp_port,
+        zoom: zoomFactor(),
         actions: {
             clearAll: () => {
                 clearTerminalOutputs();
@@ -111,46 +121,31 @@ export function useTerminalCli() {
                 pauseStore.toggle();
             },
             switchScreen: (target: string) => {
-                if (target === 'next') {
-                    const next = screenStore.getNext(screenStore.screen);
-                    if (next) {
-                        screenStore.activeScreen(next.screen_name);
-                        pushTerminalOutput({
-                            command: 'screen next',
-                            tone: 'success',
-                            lines: [{ text: `✔ Switched to #${next.screen_name}`, tone: 'success' }]
-                        });
-                    }
-                } else if (target === 'prev') {
-                    const screens = screenStore.screens;
-                    if (screens.length > 0) {
-                        const idx = screens.findIndex((s) => s.screen_name === screenStore.screen);
-                        const prevIdx = (idx - 1 + screens.length) % screens.length;
-                        const prev = screens[prevIdx];
-                        if (prev) {
-                            screenStore.activeScreen(prev.screen_name);
-                            pushTerminalOutput({
-                                command: 'screen prev',
-                                tone: 'success',
-                                lines: [{ text: `✔ Switched to #${prev.screen_name}`, tone: 'success' }]
-                            });
-                        }
-                    }
-                } else if (target === 'list') {
-                    const names = screenStore.screens.map((s) => s.screen_name).join('  ·  ') || 'home';
-                    pushTerminalOutput({
+                const names = screenStore.allVisible().map((screen) => screen.screen_name);
+                if (target === 'list') {
+                    output({
                         command: 'screen list',
                         tone: 'info',
-                        lines: [{ text: `Active screens: ${names}`, tone: 'info' }]
+                        lines: [{ text: `Open screens: ${names.join('  ·  ')}`, tone: 'info' }]
                     });
-                } else {
-                    screenStore.activeScreen(target);
-                    pushTerminalOutput({
-                        command: `screen ${target}`,
-                        tone: 'success',
-                        lines: [{ text: `✔ Switched to #${target}`, tone: 'success' }]
-                    });
+                    return;
                 }
+
+                const step = target === 'next' ? 1 : -1;
+                const name =
+                    target === 'next' || target === 'prev'
+                        ? names[(names.indexOf(screenStore.screen) + step + names.length) % names.length]
+                        : names.find((open) => open.toLowerCase() === target.toLowerCase());
+                if (name) screenStore.activeScreen(name);
+                output({
+                    command: `screen ${target}`,
+                    tone: name ? 'success' : 'error',
+                    lines: [
+                        name
+                            ? { text: `✔ Switched to #${name}`, tone: 'success' }
+                            : { text: `✖ Screen "${target}" is not open`, tone: 'error' }
+                    ]
+                });
             },
             switchTheme: (nameArg: string): boolean => {
                 const installed = settingsStore.settings.installed_themes || [];
@@ -195,7 +190,7 @@ export function useTerminalCli() {
             toggleXdebug: (action: string) => {
                 const isConnected = Boolean(xDebugStore.current?.project_path);
                 if (action === 'status') {
-                    pushTerminalOutput({
+                    output({
                         command: 'xdebug status',
                         tone: 'info',
                         lines: [
@@ -211,7 +206,7 @@ export function useTerminalCli() {
                 }
                 if (action === 'setup' || action === 'wizard') {
                     window.dispatchEvent(new Event('ld-open-xdebug-wizard'));
-                    pushTerminalOutput({
+                    output({
                         command: `xdebug ${action}`,
                         tone: 'info',
                         lines: [{ text: '● Opening Xdebug Setup Wizard...', tone: 'info' }]
@@ -221,7 +216,7 @@ export function useTerminalCli() {
                 if (action === 'disconnect' || (action === 'toggle' && isConnected)) {
                     xDebugStore.active = false;
                     window.ipcRenderer.send('disconnect-xdebug');
-                    pushTerminalOutput({
+                    output({
                         command: `xdebug ${action}`,
                         tone: 'info',
                         lines: [{ text: '○ Xdebug disconnected', tone: 'muted' }]
@@ -230,7 +225,7 @@ export function useTerminalCli() {
                 }
                 if (action === 'connect' || (action === 'toggle' && !isConnected)) {
                     window.dispatchEvent(new Event('ld-toggle-xdebug'));
-                    pushTerminalOutput({
+                    output({
                         command: `xdebug ${action}`,
                         tone: 'info',
                         lines: [{ text: '● Checking Xdebug environment...', tone: 'info' }]
@@ -238,8 +233,10 @@ export function useTerminalCli() {
                 }
             },
             openSSH: () => {
-                window.dispatchEvent(new Event('ld-open-ssh'));
-                openSettings();
+                const unhandled = window.dispatchEvent(
+                    new CustomEvent('ld-ssh', { detail: { action: 'add' }, cancelable: true })
+                );
+                if (unhandled) openSettings();
             },
             openSettings: () => {
                 openSettings();
@@ -247,34 +244,28 @@ export function useTerminalCli() {
             setFilter: (text: string) => {
                 if (!text || text === '--clear') {
                     globalSearch.clear();
-                    pushTerminalOutput({
+                    output({
                         command: 'filter --clear',
                         tone: 'info',
                         lines: [{ text: '✔ Search filter cleared', tone: 'info' }]
                     });
                 } else {
                     globalSearch.search = text;
-                    pushTerminalOutput({
+                    output({
                         command: `filter ${text}`,
                         tone: 'info',
                         lines: [{ text: `✔ Filtering dumps by "${text}"`, tone: 'info' }]
                     });
                 }
             },
-            setZoom: (factor: number) => {
-                if (typeof window !== 'undefined' && window.appZoom) {
-                    window.appZoom.set(factor);
-                }
-            },
+            setZoom: (factor: number) => setZoom(factor),
             openDocs: () => {
                 window.ipcRenderer.send('main:openLink', 'https://laradumps.dev/docs');
             },
             notify: (message, type) => {
                 toast.show(message, type);
             },
-            print: (entry) => {
-                pushTerminalOutput(entry);
-            }
+            print: isTerminal.value ? output : undefined
         }
     });
 

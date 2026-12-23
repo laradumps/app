@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia';
 import { ScreenPayload } from '@ui/types/Payload';
+import { usePayloadStore } from '@ui/stores/payload';
 
 export type Screen = ScreenPayload;
 
@@ -31,6 +32,7 @@ export const useScreenStore = defineStore('screen', {
         },
         activeScreen(value: string) {
             this.screen = value;
+            usePayloadStore().showScreen(value);
         },
         remove(screenName: string) {
             this.screens = this.screens.filter((screenPayload) => screenPayload.screen_name !== screenName);
@@ -72,10 +74,10 @@ export const useScreenStore = defineStore('screen', {
                 this.screens.find((screenPayload: ScreenPayload) => screenPayload.screen_name === screenName) || null
             );
         },
-        toggleVisible(screenName: string) {
+        show(screenName: string) {
             this.screens = this.screens.map((screen: ScreenPayload) => {
                 if (screen.screen_name === screenName) {
-                    return { ...screen, visible: !screen.visible };
+                    return { ...screen, visible: true };
                 }
                 return screen;
             });
@@ -92,8 +94,8 @@ export const useScreenStore = defineStore('screen', {
             const index = this.screens.findIndex((screen: ScreenPayload) => screen.screen_name === screenName);
             if (index === -1) return null;
 
-            const nextIndex = (index + 1) % this.screens.length;
-            return this.screens[nextIndex] || null;
+            const others = [...this.screens.slice(index + 1), ...this.screens.slice(0, index)];
+            return others.find((screen: ScreenPayload) => screen.visible) || null;
         },
         reorder(fromName: string, toName: string, position: 'before' | 'after') {
             if (fromName === toName) return;

@@ -49,7 +49,8 @@ const defaultSettings = DEFAULT_SETTINGS;
 
 export const init = async () => {
     ipcMain.on('settings.store', async (_event: any, data: Settings) => {
-        await setSettings(data);
+        const { window_x, window_y, window_width, window_height } = getSettings() as Record<string, any>;
+        await setSettings({ ...data, window_x, window_y, window_width, window_height } as Settings);
     });
     ipcMain.on('settings.init-shortcuts', initShortcuts);
     ipcMain.on('settings.clear-shortcuts', clearShortcuts);
@@ -117,6 +118,7 @@ const loadSettings = (): Settings => {
 
     settings.version = app.getVersion();
     if (!settings.server_token) settings.server_token = DEFAULT_SERVER_TOKEN;
+    if (!settings.mcp_default_on) Object.assign(settings, { mcp_enabled: true, mcp_default_on: true });
 
     setSettings(settings);
     return settings;

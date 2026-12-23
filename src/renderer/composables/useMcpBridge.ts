@@ -32,7 +32,7 @@ export function useMcpBridge() {
         const term = q.toLowerCase();
         return [
             ...payloadStore.payload.filter((item) => matchesDumpSearch(item, term)),
-            ...Object.values(logStore.logs).filter((item) => matchesLogSearch(item, term))
+            ...Object.values(logStore.all).filter((item) => matchesLogSearch(item, term))
         ];
     };
 
@@ -96,7 +96,7 @@ export function useMcpBridge() {
 
         switch (kind) {
             case 'logs':
-                return limited(logStore.logs);
+                return limited(logStore.all);
             case 'dumps':
                 return limited(payloadStore.payload);
             case 'project-info':
@@ -105,11 +105,6 @@ export function useMcpBridge() {
                 return { data: clone(Object.values(profileStore.profiles || {})) };
             case 'search':
                 return limited(search(String(params.q || '')));
-            case 'action:confetti': {
-                const { default: JSConfetti } = await import('js-confetti');
-                new JSConfetti().addConfetti();
-                return { data: { status: 'success' } };
-            }
             case 'action:clear-logs':
                 logStore.clear();
                 return { data: { status: 'success' } };

@@ -345,7 +345,8 @@ app.get('/api/mcp/project-info', async (req, res) => {
     try {
         const result = await queryRenderer('project-info');
         if (sendDown(res, result)) return;
-        if (!result.body?.data) return res.status(503).send({ error: 'Store not initialized' });
+        if (result.body?.disabled) return res.status(503).send({ error: 'MCP is turned off in LaraDumps settings' });
+        if (!result.body?.data) return res.status(404).send({ error: 'No project is selected in LaraDumps' });
         res.send(result.body.data);
     } catch (e) {
         console.error('[MCP Project Info Error]', e);
@@ -391,7 +392,6 @@ const runAction = async (res, kind: string, params: Record<string, unknown>, dis
     }
 };
 
-app.post('/api/mcp/confetti', (req, res) => runAction(res, 'action:confetti', {}, 'Store or confetti not initialized'));
 app.post('/api/mcp/clear-logs', (req, res) => runAction(res, 'action:clear-logs', {}, 'Store not initialized'));
 app.post('/api/mcp/clear-dumps', (req, res) =>
     runAction(res, 'action:clear-dumps', {}, 'Store or clearAll not initialized')

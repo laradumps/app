@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
     hiddenTabsWithCounts,
+    HIDEABLE_TAB_LABELS,
+    HIDEABLE_TABS,
     observerSavedNotice,
     LENS_OBSERVERS,
     readSettings,
@@ -23,7 +25,7 @@ test('lists only hidden tabs with positive counts and skips the currently peeked
     ]);
 });
 
-test('exposes all thirteen yaml lens.observers keys in Settings order', () => {
+test('exposes all fourteen yaml lens.observers keys in Settings order', () => {
     assert.deepEqual(
         LENS_OBSERVERS.map((o) => o.key),
         [
@@ -39,9 +41,15 @@ test('exposes all thirteen yaml lens.observers keys in Settings order', () => {
             'views',
             'notifications',
             'request',
+            'profiler',
             'history'
         ]
     );
+});
+
+test('the Profiler tab can be paused and hidden like the recording tabs', () => {
+    assert.ok((HIDEABLE_TABS as readonly string[]).includes('profiler'));
+    assert.equal(HIDEABLE_TAB_LABELS.profiler, 'Profiler');
 });
 
 test('tab icons are on unless the user turned them off', () => {

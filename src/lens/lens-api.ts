@@ -5,6 +5,9 @@ type Boot = Pick<LensBoot, 'base' | 'page' | 'token'>;
 export type PageQuery = { since: string | null; jobs: string[]; backend: string | null };
 export type HistoryQuery = { q: string; status: string; from: number | null };
 
+export const validPage = (page: unknown): string | null =>
+    typeof page === 'string' && /^[a-f0-9]{32}$/.test(page) ? page : null;
+
 export function createLensApi(boot: Boot) {
     const pageUrl = (path = '') => `${boot.base}/pages/${boot.page}${path}`;
     const token = `token=${encodeURIComponent(boot.token)}`;

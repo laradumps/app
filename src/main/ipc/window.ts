@@ -46,7 +46,7 @@ export function registerWindowHandlers(deps: WindowHandlersDeps): void {
         const screenExist = deps.windowsMap.has(arg.screen);
 
         if (!screenExist) {
-            screenWindow = createScreenWindow(mainWindow, arg.screen);
+            screenWindow = createScreenWindow(arg.screen);
             if (arg.position.length > 0) {
                 !screenWindow.isDestroyed() && screenWindow.setPosition(arg.position.x, arg.position.y);
             } else {
@@ -68,7 +68,7 @@ export function registerWindowHandlers(deps: WindowHandlersDeps): void {
         } else {
             screenWindow = deps.windowsMap.get(arg.screen)!;
             if (!screenWindow || screenWindow.isDestroyed()) {
-                screenWindow = createScreenWindow(mainWindow, arg.screen);
+                screenWindow = createScreenWindow(arg.screen);
             }
         }
 

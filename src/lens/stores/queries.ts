@@ -1,7 +1,6 @@
 import { markRaw } from 'vue';
 import { defineStore } from 'pinia';
 import { Payload } from '@ui/types/Payload';
-import { useQueriesBlockedStore } from './queries-blocked';
 
 export type Query = Payload;
 
@@ -15,11 +14,6 @@ export const useQueriesPayloadStore = defineStore('queriesPayload', {
     }),
     actions: {
         add(payload: Payload) {
-            const queriesBlockedStore = useQueriesBlockedStore();
-            if (payload.queries && queriesBlockedStore.blocked.includes(payload.queries.query.sql)) {
-                return;
-            }
-
             this._removeOldestIfExceedsLimit();
 
             const queryData: Query = markRaw({ ...payload });

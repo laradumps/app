@@ -161,3 +161,40 @@ test('lens mcp: relative paths start at the app folders', () => {
     assert.equal(relativePath('/var/www/html/app/Models/User.php'), 'app/Models/User.php');
     assert.equal(relativePath('C:\\code\\shop\\routes\\web.php', ['C:\\code\\shop']), 'routes/web.php');
 });
+
+test('lensDigest summarizes the Lens profile instead of dumping it', () => {
+    const record = {
+        id: 'req-profiled',
+        kind: 'page',
+        method: 'GET',
+        path: '/checkout',
+        status: 200,
+        duration_ms: 22,
+        payloads: [
+            {
+                type: 'profiler',
+                body: {
+                    total_duration_ms: 21.8,
+                    overhead_ms: 0.78,
+                    summary: { by_type: { sql: { total_duration_ms: 9, count: 3 }, controller: { total_duration_ms: 12, count: 1 } } },
+                    entries: [
+                        { type: 'controller', name: 'CheckoutController@show', duration_ms: 12, self_duration_ms: 3 },
+                        { type: 'sql', name: 'select * from orders', duration_ms: 7, origin: { file: '/var/www/html/app/Models/Order.php', line: 40 } }
+                    ]
+                }
+            }
+        ]
+    };
+
+    const digest = lensDigest(record, { bases: ['/var/www/html'] });
+
+    assert.match(digest, /## Profile\nTotal 21\.8 ms · Lens excluded 0\.78 ms/);
+    assert.match(digest, /By type: controller 12 ms \(1\), sql 9 ms \(3\)/);
+    assert.match(digest, /- sql select \* from orders: self 7 ms \(app\/Models\/Order\.php:40\)\n- controller CheckoutController@show: self 3 ms/);
+    assert.doesNotMatch(digest, /## Dumps/);
+});
+
+test('redact leaves an already redacted digest unchanged', () => {
+    const digest = lensDigest(ordersPage, { bases: ['/var/www/html'] });
+    assert.equal(redact(digest), digest);
+});

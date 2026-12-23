@@ -1,3 +1,5 @@
+import { redact } from '../shared/lens-mcp';
+
 const API_BASE = 'http://127.0.0.1:9191/api/mcp';
 
 export async function fetchData(endpoint: string, data?: any) {
@@ -21,7 +23,7 @@ export async function fetchData(endpoint: string, data?: any) {
             return { error: `Failed to fetch ${endpoint}: ${detail}` };
         }
 
-        return await response.json();
+        return redact(await response.json()) as any;
     } catch (error) {
         return { error: error instanceof Error ? error.message : String(error) };
     }

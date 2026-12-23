@@ -57,7 +57,6 @@ const props = defineProps<{
     items?: Record<string, Log>;
     inScreenWindow: boolean;
     yamlConfig?: Record<string, any>;
-    hideHeader?: boolean;
 }>();
 
 const isTail = computed({
@@ -404,7 +403,6 @@ const toolButton = (active: boolean) => [
         </Teleport>
 
         <ViewToolbar
-            v-if="!hideHeader"
             :can-clear="totalLogs > 0"
             :on-clear="clear"
             :clear-button="false"

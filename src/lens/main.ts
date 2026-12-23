@@ -5,7 +5,6 @@ import { createPinia } from 'pinia';
 import hljs from 'highlight.js/lib/core';
 import php from 'highlight.js/lib/languages/php';
 import { vSafeHtml } from '@ui/utils/sanitizeHtml';
-import clipboard from '@ui/plugins/clipboard';
 import { i18n } from './i18n';
 import stylesCss from './lens.css?inline';
 import jsonPrettyCss from 'vue-json-pretty/lib/styles.css?inline';
@@ -13,11 +12,12 @@ import LensApp, { notifyAjax, notifyInertia, notifyLivewire } from './LensApp.vu
 import type { LivewireEntry } from './livewire-collector';
 import type { InertiaEntry } from './inertia-collector';
 import { useSettingsStore } from '@ui/stores/settings';
+import { validPage } from './lens-api';
 import type { LensBoot } from './loader';
 import { readThemeMode, resolveColorScheme, resolvePalette } from './settings';
 import { INERTIA_EVENT, LIVEWIRE_EVENT, openChannel, TAB_LOCK, type TabMessage } from './tab-link';
 import { startTabAlert } from './tab-alert';
-import { isolateLensHost } from './dom-isolation';
+import { isolateLensHost, keepAttributes } from './dom-isolation';
 
 hljs.registerLanguage('php', php);
 
@@ -128,15 +128,14 @@ function openDrawer(boot: LensBoot) {
     const pinia = createPinia();
     app.use(pinia);
 
-    // The settings store writes data-theme on the host page's <html> when created: put the host's value back.
-    const hostTheme = document.documentElement.getAttribute('data-theme');
-    const settings = useSettingsStore(pinia).settings;
-    if (hostTheme === null) document.documentElement.removeAttribute('data-theme');
-    else document.documentElement.setAttribute('data-theme', hostTheme);
+    const settings = keepAttributes(
+        document.documentElement,
+        ['data-theme', 'data-ld-font', 'style'],
+        () => useSettingsStore(pinia).settings
+    );
     // Payloads carry no date_time, and the request list already groups them.
     settings.grouped_by_time = false;
     app.use(i18n);
-    app.use(clipboard);
     app.directive('safe-html', vSafeHtml);
     app.provide('lensDrawerOpen', drawerOpen);
 
@@ -217,8 +216,9 @@ function startTab(host: HTMLElement) {
         'display:grid;place-items:center;height:100vh;font:14px Inter,system-ui,sans-serif;color:#a1a1aa;background:#09090b;text-align:center;padding:24px'
     );
     waiting.textContent = 'Waiting for a page. Open any page of this app in this browser and Lens follows it here.';
-    const page = params.get('page') || host.dataset.page;
-    const token = params.get('page') ? params.get('token') : host.dataset.token;
+    const linked = validPage(params.get('page'));
+    const page = linked ?? host.dataset.page;
+    const token = linked ? params.get('token') : host.dataset.token;
     if (!page) host.shadowRoot!.appendChild(waiting);
     else
         openDrawer({
@@ -234,7 +234,7 @@ function startTab(host: HTMLElement) {
     channel?.addEventListener('message', ({ data }: MessageEvent<TabMessage>) => {
         if (data?.type === 'page') {
             const boot = data.boot as LensBoot;
-            if (!boot?.page || boot.page === currentPage) return;
+            if (!validPage(boot?.page) || boot.page === currentPage) return;
             history.replaceState(null, '', tabHash(boot));
             waiting.remove();
             openDrawer(boot);

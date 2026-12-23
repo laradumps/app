@@ -7,7 +7,6 @@ import { useSettingsStore } from '@ui/stores/settings';
 import { useLogStore } from '@/store/logs';
 import { useProfileStore } from '@/store/profile';
 import { useCurrentProject } from '@ui/stores/current-project';
-import { useSplitPanesStore } from '@/store/split-panes';
 import { useToastStore } from '@ui/stores/toast';
 import { useOnboardingStore } from '@/store/onboarding';
 import {
@@ -51,7 +50,6 @@ export function useDumpDispatch(nav: ScreenNavigation) {
     const logStore = useLogStore();
     const profileStore = useProfileStore();
     const currentProjectStore = useCurrentProject();
-    const splitPanesStore = useSplitPanesStore();
     const toastStore = useToastStore();
     const onboarding = useOnboardingStore();
     const pausePayloadStore = usePausePayloadStore();
@@ -107,18 +105,6 @@ export function useDumpDispatch(nav: ScreenNavigation) {
             }
         }
 
-        if (splitPanesStore.splitConfig?.active) {
-            const paneAScreen = screenStore.screen;
-            const targetScreen = content.to_screen.screen_name;
-
-            nextTick(() => {
-                nav.toggleScreen(targetScreen, false);
-                setTimeout(() => nav.toggleScreen(paneAScreen, true), 100);
-            });
-
-            return;
-        }
-
         if (
             content.to_screen?.screen_name === screenStore.screen &&
             !NON_SCROLLING_SCREENS.includes(screenStore.screen)
@@ -169,7 +155,7 @@ export function useDumpDispatch(nav: ScreenNavigation) {
     const handleLogApplication = makeScreenHandler({
         paused: () => pausePayloadStore.is_paused || pauseLogsStore.is_paused,
         apply: (content) => logStore.add(content),
-        snapshot: () => logStore.logs,
+        snapshot: () => logStore.all,
         key: 'logs'
     });
 
@@ -214,11 +200,11 @@ export function useDumpDispatch(nav: ScreenNavigation) {
         nav.addScreen(screen);
 
         if (screenStore.get(screen.screen_name)?.pinned) {
-            nav.toggleScreen(screen.screen_name, true);
+            nav.toggleScreen(screen.screen_name);
         }
 
         if (screen.raise_in > 0) {
-            setTimeout(() => nav.toggleScreen(screen.screen_name, true), screen.raise_in * 1000);
+            setTimeout(() => nav.toggleScreen(screen.screen_name), screen.raise_in * 1000);
         }
     };
 

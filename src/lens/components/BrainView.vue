@@ -23,10 +23,7 @@ const localWorkflowItems = ref<Record<string, BrainWorkflow>>({});
 
 const props = defineProps<{
     items?: Record<string, BrainWorkflow>;
-    inScreenWindow?: boolean;
 }>();
-
-defineEmits(['open-screen-window']);
 
 const itemsProp = toRef(props, 'items');
 

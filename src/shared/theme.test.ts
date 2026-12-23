@@ -7,9 +7,7 @@ import {
     cssErrors,
     parseTheme,
     parseThemeCatalog,
-    PRO_THEME_OFFLINE_GRACE_MS,
     parseThemeLayout,
-    proThemeVerdict,
     themeCss,
     themeLayout,
     themeIdFromInput,
@@ -125,20 +123,6 @@ test('theme layouts keep only closed variants and provide rollout presets', () =
         cli: true
     });
     assert.deepEqual(themeLayout({ name: 'Taskbar 2001', layout: { tabs: 'side' } }), { tabs: 'side' });
-});
-
-test('pro themes: need a Pro account, offline keeps them for the grace window only', () => {
-    const now = 1_000_000_000_000;
-    const online = { signedIn: true, checked: true };
-    const offline = { signedIn: true, checked: false, isPro: false };
-
-    assert.equal(proThemeVerdict({ ...online, isPro: true }, null, now), 'verified');
-    assert.equal(proThemeVerdict({ ...online, isPro: false }, now, now), 'remove');
-    assert.equal(proThemeVerdict({ signedIn: false, checked: true, isPro: false }, now, now), 'remove');
-    // Never confirmed Pro on this computer: Pro themes left by another account go before /v1/me answers.
-    assert.equal(proThemeVerdict(offline, null, now), 'remove');
-    assert.equal(proThemeVerdict(offline, now - PRO_THEME_OFFLINE_GRACE_MS, now), 'grace');
-    assert.equal(proThemeVerdict(offline, now - PRO_THEME_OFFLINE_GRACE_MS - 1, now), 'remove');
 });
 
 test('custom theme: free keeps only its variables, pro keeps the css, unsafe css is dropped for both', () => {

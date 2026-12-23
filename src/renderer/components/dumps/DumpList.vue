@@ -18,9 +18,6 @@ const props = withDefaults(
         dumpsBagFiltered: Payload[];
         groupedDumps: Record<string, Payload[]>;
         emptyScreenExclude?: string[];
-        containerClass?: string;
-        groupStickyClass?: string;
-        groupMarginClass?: string;
         screenName?: string;
     }>(),
     {
@@ -93,13 +90,13 @@ onMounted(() => {
 onUnmounted(() => {
     window.removeEventListener('keydown', onKeydown);
 });
-const stickyClass = computed(() => props.groupStickyClass ?? (nativeSkin.value ? 'sticky top-0' : 'sticky top-10'));
+const stickyClass = computed(() => (nativeSkin.value ? 'sticky top-0' : 'sticky top-10'));
 </script>
 
 <template>
     <div
         ref="rootRef"
-        :class="[containerClass ?? 'flex flex-col shrink-0 rounded-sm text-base w-full min-h-full']"
+        class="flex flex-col shrink-0 rounded-sm text-base w-full min-h-full"
     >
         <div id="top"></div>
 
@@ -122,7 +119,6 @@ const stickyClass = computed(() => props.groupStickyClass ?? (nativeSkin.value ?
                 :dumps-bag-filtered="dumpsBagFiltered"
                 :grouped-dumps="groupedDumps"
                 :group-sticky-class="stickyClass"
-                :group-margin-class="groupMarginClass"
             />
 
             <EmptyHero

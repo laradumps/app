@@ -9,6 +9,7 @@ export const CONTRACT_VERSION = 5;
 export const MAX_ITEMS = 500;
 
 const text = (max: number) => z.string().max(max);
+const clipped = (max: number) => z.string().transform((value) => value.slice(0, max));
 
 export const Project = z
     .object({
@@ -30,9 +31,9 @@ export const Source = z.object({
 
 export const Ui = z
     .object({
-        screen: text(120),
-        label: text(400),
-        color: text(40),
+        screen: clipped(120),
+        label: clipped(400),
+        color: clipped(40),
         raise: z.boolean(),
         window: z.boolean(),
         pinned: z.boolean()
@@ -93,6 +94,7 @@ export function readFrame(value: unknown): { frame: FrameV5 | null; items: Envel
         if (!item.success) errors.push({ index, path: item.error.issues[0].path.join('.'), message: item.error.issues[0].message });
         else if (BETA_TYPE_NAMES.includes(item.data.type)) errors.push({ index, path: 'type', message: OUTDATED_PACKAGE });
         else if (set && !set.success) errors.push({ index, path: `body.set.${set.error.issues[0].path.join('.')}`, message: set.error.issues[0].message });
+        else if (set) items.push({ ...item.data, body: { ...(item.data.body as object), set: set.data } });
         else items.push(item.data);
     });
 

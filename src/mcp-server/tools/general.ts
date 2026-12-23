@@ -82,10 +82,6 @@ export function registerGeneralTools(server: McpServer) {
         fetchTool('project-info')
     );
 
-    server.registerTool('confetti', { description: 'Fire confetti implementation' }, () =>
-        executeCommand('confetti', 'Confetti fired!')
-    );
-
     server.registerTool('clear_logs', { description: 'Clear all captured logs' }, () =>
         executeCommand('clear-logs', 'Logs cleared!')
     );

@@ -44,18 +44,10 @@ export function useScreenNavigation() {
         screenStore.add(param);
     };
 
-    const toggleScreen = (value: string, shouldActivate = false): void => {
-        if (screenStore.get(value) && !screenStore.get(value).visible) {
-            return;
-        }
+    const toggleScreen = (value: string): void => {
+        if (!value || screenStore.get(value)?.visible === false) return;
 
-        if (value) {
-            payloadStore.showScreen(value);
-        }
-
-        if (shouldActivate) {
-            screenStore.activeScreen(value);
-        }
+        screenStore.activeScreen(value);
 
         nextTick(() => {
             if (!NON_SCROLLING_SCREENS.includes(screenStore.screen)) {
@@ -67,21 +59,18 @@ export function useScreenNavigation() {
     const openScreenWindow = (targetScreen?: string) => {
         const screen = targetScreen ?? screenStore.screen;
 
-        screenStore.toggleVisible(screen);
+        screenStore.hidden(screen);
         screenStore.markDetached(screen);
 
         ipc.send('screen-window:show', {
             screen,
             payload: deepClone(payloadStore.get(screen)),
-            logs: deepClone(logStore.logs),
+            logs: deepClone(logStore.all),
             profiles: deepClone(profileStore.profiles),
             position: {}
         });
 
-        setTimeout(() => {
-            const next = screen === 'home' ? screenStore.getNext('home').screen_name : 'home';
-            toggleScreen(next);
-        }, 200);
+        if (screen === screenStore.screen) toggleScreen(screenStore.getNext(screen)?.screen_name ?? 'home');
     };
 
     const startTailLog = () => {
@@ -128,7 +117,7 @@ export function useScreenNavigation() {
             new_window: false
         });
 
-        await toggleScreen(environment.value, true);
+        await toggleScreen(environment.value);
     };
 
     const handleRemoveEnvironmentScreen = async (screenName: string) => {
@@ -154,7 +143,7 @@ export function useScreenNavigation() {
         if (screenStore.screen === screenName) {
             const nextScreens = screenStore.allVisible();
             const nextScreen = nextScreens.length > 0 ? nextScreens[0] : { screen_name: 'home' };
-            await toggleScreen(nextScreen.screen_name, true);
+            await toggleScreen(nextScreen.screen_name);
         }
     };
 
@@ -242,6 +231,7 @@ export function useScreenNavigation() {
 
     const handleScreenWindowClosed = (_: IpcRendererEvent, screen: string) => {
         screenStore.unmarkDetached(screen);
+        screenStore.show(screen);
     };
 
     const handleTailEntries = (_: IpcRendererEvent, batch: any[]) => tailLogStore.addBatch(batch);

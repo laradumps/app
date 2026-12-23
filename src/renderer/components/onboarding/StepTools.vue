@@ -1,14 +1,26 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { BugAntIcon, CheckIcon, ClipboardDocumentIcon, MagnifyingGlassIcon } from '@heroicons/vue/24/outline';
+import {
+    BugAntIcon,
+    CheckIcon,
+    ClipboardDocumentIcon,
+    MagnifyingGlassIcon,
+    SparklesIcon
+} from '@heroicons/vue/24/outline';
 import { useCopy } from '@/composables/useCopy';
 import { useOnboardingStore, type ItemStatus, type XdebugStatus } from '@/store/onboarding';
+import { useSettingsStore } from '@ui/stores/settings';
 import CodeText from './CodeText.vue';
 import CopyCode from './CopyCode.vue';
 import OnboardingRow from './OnboardingRow.vue';
 
 const onboarding = useOnboardingStore();
+const settingsStore = useSettingsStore();
+const claudeCommand = computed(
+    () =>
+        `claude mcp add --scope user --transport http laradumps http://127.0.0.1:${settingsStore.settings.mcp_port || 3002}/mcp`
+);
 const copy = useCopy();
 const { t, te } = useI18n();
 
@@ -235,6 +247,29 @@ const STEP_CLASS: Record<string, string> = { error: 'text-error', pending: 'text
                         {{ $t(`onboarding.tools.xdebug_change_${onboarding.xdebug.info?.kind}`) }}
                         {{ $t('onboarding.tools.xdebug_slower') }}
                     </p>
+                </template>
+            </OnboardingRow>
+        </section>
+
+        <section
+            class="ld-onboarding-panel"
+            aria-label="MCP"
+            data-testid="onboarding-agent"
+        >
+            <OnboardingRow
+                :icon="SparklesIcon"
+                :title="$t('onboarding.tools.agent_title')"
+                :status="settingsStore.settings.mcp_enabled ? 'idle' : 'warning'"
+                :status-text="settingsStore.settings.mcp_enabled ? '' : $t('onboarding.tools.agent_off')"
+            >
+                <template #hint>{{ $t('onboarding.tools.agent_hint') }}</template>
+                <template
+                    v-if="settingsStore.settings.mcp_enabled"
+                    #default
+                >
+                    <p class="mb-2">{{ $t('onboarding.tools.agent_claude') }}</p>
+                    <CopyCode :code="claudeCommand" />
+                    <p class="mt-2">{{ $t('onboarding.tools.agent_others') }}</p>
                 </template>
             </OnboardingRow>
         </section>

@@ -1,6 +1,6 @@
 import { Ref, ref } from 'vue';
 import { defineStore } from 'pinia';
-import { ConnectionConfig } from '../../shared/types/ssh';
+import { SEALED, type ConnectionConfig } from '../../shared/types/ssh';
 
 export const useSSHStore = defineStore('ssh', () => {
     let storedConnections: ConnectionConfig[] = [];
@@ -45,6 +45,22 @@ export const useSSHStore = defineStore('ssh', () => {
             localStorage.setItem('ssh-connections', JSON.stringify(connections.value));
         }
     };
+
+    const isPlain = (connection: ConnectionConfig) =>
+        [connection.password, connection.passphrase].some((secret) => secret && !secret.startsWith(SEALED));
+
+    if (storedConnections.some(isPlain)) {
+        window.ipcRenderer
+            .invoke('ssh:seal', storedConnections)
+            .then((sealed: ConnectionConfig[]) => {
+                sealed.forEach(({ id, password, passphrase }) => {
+                    const connection = getConnection(id);
+                    if (connection && isPlain(connection))
+                        updateConnection(id, { ...connection, password, passphrase });
+                });
+            })
+            .catch(() => {});
+    }
 
     return {
         connections,

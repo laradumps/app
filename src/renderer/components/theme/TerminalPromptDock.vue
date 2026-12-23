@@ -12,6 +12,11 @@ import { useThemeMenu } from '@/composables/useThemeMenu';
 import { themeName } from '../../../shared/theme';
 import { appPlatform } from '../../../shared/platform';
 import BetaBadge from '@/components/app/BetaBadge.vue';
+import ClearAll from '@/components/common/ClearAll.vue';
+import NavBarSavedDumps from '@/components/navbar/NavBarSavedDumps.vue';
+import NavBarSSH from '@/components/navbar/NavBarSSH.vue';
+import ProjectInstall from '@/components/navbar/ProjectInstall.vue';
+import { usePausePayloadStore } from '@/store/pauses';
 
 const globalSearch = useGlobalSearchStore();
 const screenStore = useScreenStore();
@@ -19,6 +24,7 @@ const settingsStore = useSettingsStore();
 const currentProjectStore = useCurrentProject();
 const xDebugStore = useXDebug();
 const terminalCli = useTerminalCli();
+const pauseStore = usePausePayloadStore();
 
 const { popupProjects } = useProjectSwitching();
 const { openThemePopup } = useThemeMenu();
@@ -292,14 +298,35 @@ const lineToneClass = (tone?: string) => {
     return 'text-[#d4d4d4]';
 };
 
+const onMenuAction = (_event: unknown, name: string) => {
+    if (name === 'pause') pauseStore.toggle();
+    else if (name === 'find') focusInput();
+    else if (name === 'saved') window.dispatchEvent(new Event('ld-open-saved'));
+    else if (name === 'clear-all') window.dispatchEvent(new Event('ld-clear-all'));
+    else if (name === 'always-on-top') window.dispatchEvent(new Event('ld-toggle-always-on-top'));
+};
+const onWindowMenuAction = (event: Event) => onMenuAction(null, (event as CustomEvent<string>).detail);
+
+watch(
+    () => pauseStore.is_paused,
+    (paused) => window.ipcRenderer.send('menu:state', { paused }),
+    { immediate: true }
+);
+
 onMounted(() => {
     window.addEventListener('keydown', onGlobalKeydown);
+    window.addEventListener('ld-menu-action', onWindowMenuAction);
+    window.ipcRenderer.on('menu:action', onMenuAction);
+    window.ipcRenderer.on('app:local-shortcut-execute::global_search', focusInput);
     nextTick(() => focusInput());
 });
 
 onUnmounted(() => {
     clearTimeout(filterTimer);
     window.removeEventListener('keydown', onGlobalKeydown);
+    window.removeEventListener('ld-menu-action', onWindowMenuAction);
+    window.ipcRenderer.removeListener('menu:action', onMenuAction);
+    window.ipcRenderer.removeListener('app:local-shortcut-execute::global_search', focusInput);
 });
 </script>
 
@@ -309,6 +336,12 @@ onUnmounted(() => {
         data-ld-terminal-dock
         class="ld-terminal-dock relative shrink-0 border-t border-[#222222] bg-[#101010] px-3 pt-2 pb-2.5 select-none"
     >
+        <div hidden>
+            <ClearAll />
+            <NavBarSavedDumps />
+            <NavBarSSH />
+        </div>
+        <ProjectInstall />
         <!-- Inline Terminal Command Output Log (collapsible/dismissible) -->
         <div
             v-if="terminalCli.outputs.value.length > 0"

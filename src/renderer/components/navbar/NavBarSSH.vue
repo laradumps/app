@@ -16,6 +16,7 @@ import { PlusIcon } from '@heroicons/vue/24/outline';
 import { ArrowUpTrayIcon } from '@heroicons/vue/20/solid';
 import { useConfirm } from '@/composables/useConfirm';
 
+const i18n = useI18n();
 const confirmAction = useConfirm();
 const sshStore = useSSHStore();
 const form: Ref<ConnectionConfig> = ref({
@@ -39,6 +40,7 @@ const view = inject<Ref<string>>('menuView', ref('root'));
 const listening = computed(() => sshStore.connections.find((c: ConnectionConfig) => c.id === listenId.value)?.name);
 
 const onMenuSsh = (event: Event) => {
+    event.preventDefault();
     const { action, id } = (event as CustomEvent<{ action: string; id?: number }>).detail;
     if (action === 'add') addConnection();
     else if (action === 'edit' && id) editConnection(id);
@@ -106,7 +108,6 @@ const listen = (id: number, checked: boolean) => {
 
 const listenResponse = (event: any, response: { connected: boolean }) => {
     sshStore.setConnecting(false);
-    if (!response.connected) sshFailed();
 
     connected.value = response.connected;
 

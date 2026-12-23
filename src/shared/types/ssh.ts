@@ -1,3 +1,5 @@
+export const SEALED = 'safeStorage:';
+
 export interface ConnectionConfig {
     id: number;
     name: string;

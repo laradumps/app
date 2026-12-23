@@ -293,8 +293,6 @@ function createWindow(): BrowserWindow {
                 blurActive,
                 accentColor: accentColor()
             });
-
-            window.show();
         } catch (error) {}
     });
 

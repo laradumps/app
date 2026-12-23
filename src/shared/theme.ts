@@ -244,24 +244,3 @@ export function customThemeCss(css: unknown, fullCss: boolean): string {
 
     return vars.length ? `[data-theme="custom"] {\n${vars.join('\n')}\n}` : '';
 }
-
-/** How long Pro themes keep working while the account cannot be checked (offline, 5xx). */
-export const PRO_THEME_OFFLINE_GRACE_MS = 2 * 24 * 60 * 60 * 1000;
-
-export type ProThemeAccount = { signedIn: boolean; checked: boolean; isPro: boolean };
-
-/**
- * Pro themes need a Pro account. `checked` false means the account could not be loaded (offline):
- * keep them until the grace runs out since the last time Pro was confirmed. Never confirmed means no grace: a Free
- * account must not keep Pro themes left on this computer while `/v1/me` is loading or failing.
- */
-export function proThemeVerdict(
-    account: ProThemeAccount,
-    verifiedAt: number | null | undefined,
-    now: number
-): 'verified' | 'grace' | 'remove' {
-    if (!account.signedIn) return 'remove';
-    if (account.checked) return account.isPro ? 'verified' : 'remove';
-    if (verifiedAt == null) return 'remove';
-    return now - verifiedAt > PRO_THEME_OFFLINE_GRACE_MS ? 'remove' : 'grace';
-}

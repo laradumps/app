@@ -74,6 +74,7 @@ export const SEND = [
 ];
 
 export const INVOKE = [
+    'ssh:seal',
     'pause.continue',
     'pause.state',
     'get-mcp-server-path',
@@ -152,7 +153,6 @@ export const RECEIVE = [
     'screen',
     'screen-window:closed',
     'screen-window:is-always-on-top',
-    'screen-window:xdebug-closed',
     'send-command-error',
     'settings:env-xdebug-file-contents',
     'ssh:connect-response',

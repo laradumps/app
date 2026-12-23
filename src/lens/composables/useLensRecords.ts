@@ -49,7 +49,6 @@ export function useLensRecords(opts: {
     observers: Ref<LensObserversState>;
     store: Ref<LensStoreState | null>;
     configDiff: Ref<LensConfigDiff | null>;
-    laravel: Ref<string>;
     setSlowQueryMs: (ms: number) => void;
     keep: (payload: any) => boolean;
     liveApply: (msg: { type: any; content: any }) => void;
@@ -165,7 +164,6 @@ export function useLensRecords(opts: {
             if (data && Array.isArray(data.requests)) {
                 const newRequests: RequestRecord[] = data.requests;
                 if (data.project && typeof data.project === 'object') project.value = data.project;
-                if (typeof data.laravel === 'string') opts.laravel.value = data.laravel;
                 if (Array.isArray(data.plugins)) {
                     opts.plugins.value = data.plugins as LensPluginState[];
                 }

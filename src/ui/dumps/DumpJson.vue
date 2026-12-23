@@ -44,7 +44,7 @@ const shouldCollapse = computed(() => countNodes(value.value) >= 4);
         <VueJsonPretty
             :data="value"
             :show-icon="true"
-            :show-lenght="true"
+            :show-length="true"
             :show-line="false"
             :show-line-number="true"
             v-bind:collapsed-node-length="shouldCollapse ? 4 : undefined"

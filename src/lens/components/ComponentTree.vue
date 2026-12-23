@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onUnmounted, ref } from 'vue';
+import { computed, inject, onUnmounted, ref, watch, type Ref } from 'vue';
 import VueJsonPretty from 'vue-json-pretty';
 import type { TreeNode } from '../component-tree';
 import { outline } from '../outline';
@@ -51,11 +51,13 @@ const size = computed(() => {
     return r ? `${Math.round(r.width)} × ${Math.round(r.height)}` : 'not rendered';
 });
 
-const hover = (node: TreeNode | null) => outline(node?.rect(), node?.name);
+const panelVisible = inject<Ref<boolean>>('lensPanelVisible', ref(true));
+const hover = (node: TreeNode | null) => outline(panelVisible.value ? node?.rect() : null, node?.name);
 const select = (node: TreeNode | null) => {
     selectedId.value = node && node.id !== selectedId.value ? node.id : null;
     hover(node && selectedId.value ? node : null);
 };
+watch(panelVisible, () => hover(selected.value));
 onUnmounted(() => outline(null));
 </script>
 

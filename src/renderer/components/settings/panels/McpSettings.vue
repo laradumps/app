@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { useSettingsStore } from '@ui/stores/settings';
 import { useMcpStore } from '@/store/mcp';
 import { useToastStore } from '@ui/stores/toast';
@@ -21,17 +21,19 @@ const tools = [
     { name: 'get_log_details', description: 'Full details of one log, by ID.' },
     { name: 'get_dumps', description: 'All dumps.' },
     { name: 'get_project_info', description: 'The current project.' },
-    { name: 'search_dumps', description: 'Search dumps and logs.' },
     { name: 'lens_requests', description: 'Requests Lens recorded, with N+1, slow and error flags.' },
-    { name: 'lens_request', description: 'One Lens request: queries by shape, errors, jobs, HTTP calls, timeline.' },
+    {
+        name: 'lens_request',
+        description: 'One Lens request: queries by shape, errors, profile, jobs, HTTP calls, timeline.'
+    },
+    { name: 'analyze_profiler', description: 'Where the time of profiled requests went.' },
     { name: 'analyze_last_exception', description: 'Prompt: analyze the latest exception or error log.' },
-    { name: 'summarize_logs', description: 'Prompt: summarize recent application logs.' }
+    { name: 'summarize_logs', description: 'The last 50 logs.' }
 ];
 
 const actions = [
     { name: 'clear_dumps', description: 'Clear all dumps.' },
     { name: 'clear_logs', description: 'Clear all logs.' },
-    { name: 'confetti', description: 'Fire confetti on the main window.' },
     { name: 'toggle_env', description: 'Turn an environment or watcher on or off for the current project.' }
 ];
 
@@ -57,22 +59,19 @@ const copyMcpCommand = (command: string) => {
     toast.show('Command copied', 'success');
 };
 
+const mcpConfig = computed(() => {
+    const url = `http://127.0.0.1:${settingsStore.settings.mcp_port}/mcp`;
+    if (mcpClient.value === 'claude') return `claude mcp add laradumps ${url} --transport http`;
+
+    const config =
+        mcpClient.value === 'cursor'
+            ? { mcpServers: { laradumps: { url } } }
+            : { $schema: 'https://opencode.ai/config.json', mcp: { laradumps: { type: 'remote', url } } };
+    return JSON.stringify(config, null, 2);
+});
+
 const copyMcpConfig = () => {
-    const port = settingsStore.settings.mcp_port;
-    let config: unknown;
-
-    if (mcpClient.value === 'cursor') {
-        config = { mcpServers: { laradumps: { url: `http://127.0.0.1:${port}/mcp` } } };
-    } else if (mcpClient.value === 'opencode') {
-        config = {
-            $schema: 'https://opencode.ai/config.json',
-            mcp: { LaraDumps: { type: 'remote', url: `http://127.0.0.1:${port}/mcp` } }
-        };
-    } else {
-        config = `claude mcp add laradumps http://127.0.0.1:${port}/mcp --transport http`;
-    }
-
-    navigator.clipboard.writeText(typeof config === 'string' ? config : JSON.stringify(config, null, 2));
+    navigator.clipboard.writeText(mcpConfig.value);
     toast.show(mcpClient.value === 'claude' ? 'Command copied' : 'Configuration copied', 'success');
 };
 </script>
@@ -189,32 +188,7 @@ const copyMcpConfig = () => {
                         Copy
                     </button>
                 </div>
-                <pre
-                    v-if="mcpClient === 'cursor'"
-                    class="ld-mcp-code"
-                ><code>{
-  "mcpServers": {
-    "LaraDumps": {
-       "url": "http://127.0.0.1:{{ settingsStore.settings.mcp_port }}/mcp"
-    }
-  }
-}</code></pre>
-                <pre
-                    v-if="mcpClient === 'claude'"
-                    class="ld-mcp-code"
-                ><code>claude mcp add laradumps http://127.0.0.1:{{ settingsStore.settings.mcp_port }}/mcp --transport http</code></pre>
-                <pre
-                    v-if="mcpClient === 'opencode'"
-                    class="ld-mcp-code"
-                ><code>{
-  "$schema": "https://opencode.ai/config.json",
-  "mcp": {
-    "LaraDumps": {
-       "type": "remote",
-       "url": "http://127.0.0.1:{{ settingsStore.settings.mcp_port }}/mcp"
-    }
-  }
-}</code></pre>
+                <pre class="ld-mcp-code"><code>{{ mcpConfig }}</code></pre>
             </section>
 
             <section class="flex flex-col gap-2">

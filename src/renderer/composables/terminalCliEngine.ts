@@ -32,6 +32,7 @@ export interface TerminalContext {
     isXdebugConnected?: boolean;
     mcpEnabled?: boolean;
     mcpPort?: number;
+    zoom?: number;
     actions: {
         clearAll: () => void;
         togglePause: () => void;
@@ -59,8 +60,6 @@ export interface TerminalCommand {
     getSuggestions?: (arg: string, ctx: TerminalContext) => TerminalSuggestion[];
     execute: (args: string[], rawArgs: string, ctx: TerminalContext) => void | Promise<void>;
 }
-
-export const STANDARD_SCREENS = ['home', 'logs', 'time-tracker'];
 
 export const BUILTIN_THEMES = ['dark', 'light', 'dim', 'retro', 'custom'];
 
@@ -90,7 +89,6 @@ export class TerminalCliEngine {
     private history: string[] = [];
     private historyIndex = -1;
     private maxHistory = 50;
-    private zoomFactor = 1.0;
 
     readonly commands: TerminalCommand[] = [
         {
@@ -146,14 +144,13 @@ export class TerminalCliEngine {
             badge: 'nav',
             getSuggestions: (arg, ctx) => {
                 const active = ctx.activeScreens || [];
-                const all = Array.from(new Set([...active, ...STANDARD_SCREENS]));
                 const subcommands = ['next', 'prev', 'list'];
 
                 const list = [
-                    ...all.map((s) => ({
+                    ...active.map((s) => ({
                         value: s,
                         label: s,
-                        description: active.includes(s) ? 'Active screen' : 'Available screen',
+                        description: 'Open screen',
                         badge: 'screen',
                         isArgument: true
                     })),
@@ -173,7 +170,7 @@ export class TerminalCliEngine {
             execute: (args, _raw, ctx) => {
                 const target = args[0]?.trim();
                 if (!target) {
-                    const msg = 'Usage: screen <home|logs|queries|jobs|next|prev|list>';
+                    const msg = 'Usage: screen <name|next|prev|list>';
                     emitOutput(ctx, 'screen', 'warning', [{ text: msg, tone: 'warning' }], msg);
                     return;
                 }
@@ -210,7 +207,6 @@ export class TerminalCliEngine {
             badge: 'action',
             execute: (_args, _raw, ctx) => {
                 ctx.actions.clearAll();
-                ctx.actions.notify('Terminal: All dumps cleared', 'success');
             }
         },
         {
@@ -281,7 +277,7 @@ export class TerminalCliEngine {
                     { text: `xdebug    ${ctx.isXdebugConnected ? 'connected' : 'disconnected'}`, tone: ctx.isXdebugConnected ? 'success' : 'muted' },
                     { text: `mcp       ${ctx.mcpEnabled ? `enabled (port ${ctx.mcpPort || 3002})` : 'disabled'}`, tone: ctx.mcpEnabled ? 'success' : 'muted' }
                 ];
-                emitOutput(ctx, 'status', 'info', lines, `Screen: #${ctx.currentScreen || 'home'} · Theme: ${ctx.currentTheme || 'Terminal'}`);
+                emitOutput(ctx, 'status', 'info', lines, lines.map((line) => line.text.replace(/\s+/g, ' ')).join(' · '));
             }
         },
         {
@@ -373,20 +369,21 @@ export class TerminalCliEngine {
             },
             execute: (args, _raw, ctx) => {
                 const arg = args[0]?.trim() || 'reset';
-                if (arg === 'in') this.zoomFactor = Math.min(2.0, this.zoomFactor + 0.1);
-                else if (arg === 'out') this.zoomFactor = Math.max(0.5, this.zoomFactor - 0.1);
-                else if (arg === 'reset') this.zoomFactor = 1.0;
+                let zoom = ctx.zoom ?? 1;
+                if (arg === 'in') zoom = Math.min(3, zoom + 0.1);
+                else if (arg === 'out') zoom = Math.max(0.5, zoom - 0.1);
+                else if (arg === 'reset') zoom = 1;
                 else {
                     const parsed = parseFloat(arg);
-                    if (!isNaN(parsed) && parsed >= 0.5 && parsed <= 3.0) this.zoomFactor = parsed;
+                    if (!isNaN(parsed) && parsed >= 0.5 && parsed <= 3.0) zoom = parsed;
                     else {
                         const msg = 'Invalid zoom. Use: in, out, reset, or e.g. 1.2';
                         emitOutput(ctx, `zoom ${arg}`, 'warning', [{ text: msg, tone: 'warning' }], `Terminal: ${msg}`);
                         return;
                     }
                 }
-                ctx.actions.setZoom(this.zoomFactor);
-                const msg = `Zoom set to ${Math.round(this.zoomFactor * 100)}%`;
+                ctx.actions.setZoom(zoom);
+                const msg = `Zoom set to ${Math.round(zoom * 10) * 10}%`;
                 emitOutput(ctx, `zoom ${arg}`, 'info', [{ text: `✔ ${msg}`, tone: 'info' }], `Terminal: ${msg}`);
             }
         },

@@ -27,6 +27,7 @@ import NotificationWindow from '@/components/notification/NotificationWindow.vue
 import { useThemeLayout } from '@ui/composables/useThemeLayout';
 import { useWindowsTitleBar } from '@/composables/useWindowsTitleBar';
 import { beautifyShortcut, toElectronFormat } from '@/utils/shortcut';
+import { setZoom, zoomFactor } from '@/composables/useZoom';
 import ThemeMenuBar from '@/components/theme/ThemeMenuBar.vue';
 import ThemeBuddyList from '@/components/theme/ThemeBuddyList.vue';
 import ThemeWink from '@/components/theme/ThemeWink.vue';
@@ -119,13 +120,6 @@ if (!Object.hasOwn(String.prototype, 'toElectronFormat')) {
     });
 }
 
-let zoomFactor = 1;
-const setZoom = (value: number, persist = true): void => {
-    zoomFactor = Math.min(Math.max(Math.round(value * 10) / 10, 0.5), 3);
-    window.appZoom.set(zoomFactor);
-    if (persist) window.ipcRenderer.send('main:update-zoom-level', zoomFactor);
-};
-
 const getZoomLevel = (value: number): void => {
     setZoom(value, false);
 
@@ -134,7 +128,7 @@ const getZoomLevel = (value: number): void => {
         (e) => {
             if (e.ctrlKey) {
                 e.preventDefault();
-                setZoom(zoomFactor + (e.deltaY > 0 ? -0.1 : 0.1));
+                setZoom(zoomFactor() + (e.deltaY > 0 ? -0.1 : 0.1));
             }
         },
         {
@@ -144,8 +138,8 @@ const getZoomLevel = (value: number): void => {
 };
 
 const ZOOM_ACTIONS: Record<string, () => number> = {
-    'zoom-in': () => zoomFactor + 0.1,
-    'zoom-out': () => zoomFactor - 0.1,
+    'zoom-in': () => zoomFactor() + 0.1,
+    'zoom-out': () => zoomFactor() - 0.1,
     'zoom-reset': () => 1
 };
 window.ipcRenderer.on('menu:action', (_event: unknown, name: string) => {

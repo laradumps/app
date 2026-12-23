@@ -448,7 +448,7 @@ function logLines(record: LensRecord, bases: string[]): string[] {
 }
 
 function dumpLines(record: LensRecord, bases: string[]): string[] {
-    const skip = new Set(['queries', 'log_application', 'jobs', 'mail', 'mailable', 'http', 'lens_screen', 'livewire_state', 'brain']);
+    const skip = new Set(['queries', 'log_application', 'jobs', 'mail', 'mailable', 'http', 'lens_screen', 'livewire_state', 'brain', 'profiler']);
     const out: string[] = [];
     let total = 0;
     for (const payload of payloadsOf(record)) {
@@ -463,6 +463,29 @@ function dumpLines(record: LensRecord, bases: string[]): string[] {
     if (total === 0) return [];
     if (total > out.length) out.push(`- … ${total - out.length} more`);
     return ['', '## Dumps', ...out];
+}
+
+function profileLines(record: LensRecord, bases: string[]): string[] {
+    const payload = payloadsOf(record).find((item) => item.type === 'profiler');
+    if (!payload) return [];
+    const body = obj(payload.body);
+    const head = [`Total ${fmtMs(num(body.total_duration_ms))}`];
+    if (body.overhead_ms) head.push(`Lens excluded ${fmtMs(num(body.overhead_ms))}`);
+    const byType = Object.entries(obj(obj(body.summary).by_type))
+        .map(([type, info]) => [type, num(obj(info).total_duration_ms), num(obj(info).count)] as const)
+        .sort((a, b) => b[1] - a[1])
+        .map(([type, ms, count]) => `${type} ${fmtMs(ms)} (${count})`);
+    const selfMs = (entry: Record<string, any>) => num(entry.self_duration_ms ?? entry.duration_ms);
+    const entries = (Array.isArray(body.entries) ? body.entries : []).map(obj).filter((entry) => entry.duration_ms != null);
+    const slowest = [...entries]
+        .sort((a, b) => selfMs(b) - selfMs(a))
+        .slice(0, 8)
+        .map((entry) => {
+            const origin = obj(entry.origin);
+            const at = str(origin.file) ? ` (${relativePath(str(origin.file), bases)}:${str(origin.line)})` : '';
+            return `- ${str(entry.type)} ${inline(redact(str(entry.name)), 160)}: self ${fmtMs(selfMs(entry))}${at}`;
+        });
+    return ['', '## Profile', head.join(' · '), ...(byType.length ? [`By type: ${byType.join(', ')}`] : []), ...slowest];
 }
 
 function timelineLines(record: LensRecord): string[] {
@@ -487,6 +510,7 @@ export function lensDigest(record: LensRecord, options: { bases?: string[]; maxC
         ...exceptionLines(record, bases),
         ...failedQueryLines(record, bases),
         ...queryLines(record, bases),
+        ...profileLines(record, bases),
         ...itemLines(record, 'http', 'Outgoing HTTP', (body) =>
             [str(body.method), inline(body.url, 200), body.status ? `→ ${str(body.status)}` : '', body.duration ? fmtMs(num(body.duration)) : '']
                 .filter(Boolean)
