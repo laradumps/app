@@ -38,12 +38,14 @@ import BaselineControl from './BaselineControl.vue';
 import UpdateNotice from './UpdateNotice.vue';
 import CompareTab from './tabs/CompareTab.vue';
 import TimelineTab from './tabs/TimelineTab.vue';
+import ProfilerTab from './tabs/ProfilerTab.vue';
 import HistoryTab from './tabs/HistoryTab.vue';
 import LivewireTab, { type LivewireRow } from './tabs/LivewireTab.vue';
 import InertiaTab from './tabs/InertiaTab.vue';
 import HomeTab from './tabs/HomeTab.vue';
 import DynamicScreenTab, { type DynamicScreen } from './tabs/DynamicScreenTab.vue';
 import { buildSpans } from './spans';
+import { profileOf } from './profile';
 import LogsTab from './tabs/LogsTab.vue';
 import { mailBadgeCount } from './mail-badge';
 import JobsTab from './tabs/JobsTab.vue';
@@ -164,6 +166,7 @@ const { explainUrl } = api;
 const TABS = [
     'home',
     'timeline',
+    'profiler',
     'logs',
     'queries',
     'jobs',
@@ -300,7 +303,9 @@ const effectiveHiddenTabs = computed(() => {
 });
 const navTabs = computed(() => {
     const hidden = effectiveHiddenTabs.value;
-    const fixed = ['home', 'timeline', 'queries', 'logs'].filter((tab) => !hidden.has(tab));
+    const fixed = ['home', 'timeline', ...(lensProfile.value || observers.value.profiler ? ['profiler'] : []), 'queries', 'logs'].filter(
+        (tab) => !hidden.has(tab)
+    );
     const after: string[] = [];
 
     if (livewireOn.value && !hidden.has('livewire')) after.push('livewire');
@@ -390,6 +395,7 @@ const TAB_LABELS: Record<string, string> = HIDEABLE_TAB_LABELS;
 const TAB_ICONS: Record<string, string> = {
     home: '<path d="M3 10.5L12 3l9 7.5" /><path d="M5 9.5V20h14V9.5" />',
     timeline: '<path d="M3 6h9M7 12h11M5 18h8" />',
+    profiler: '<circle cx="12" cy="13" r="8" /><path d="M12 9v4l2.5 2.5M9 2h6" />',
     logs: '<path d="M5 4h14v16H5z" /><path d="M9 9h6M9 13h6M9 17h4" />',
     queries:
         '<ellipse cx="12" cy="5.5" rx="7.5" ry="3" /><path d="M4.5 5.5v6.5c0 1.66 3.36 3 7.5 3s7.5-1.34 7.5-3V5.5" /><path d="M4.5 12v6.5c0 1.66 3.36 3 7.5 3s7.5-1.34 7.5-3V12" />',
@@ -709,6 +715,7 @@ const activeDynamicScreen = computed(() => {
 });
 
 const timelineSpans = computed(() => buildSpans(selectedRecord.value, slowQueryMs.value));
+const lensProfile = computed(() => profileOf(selectedRecord.value?.payloads));
 const gotoTab = (tab: string) => {
     if (tab === 'inspect' || (TABS as readonly string[]).includes(tab)) activeTab.value = tab;
 };
@@ -729,6 +736,7 @@ const tabIcon = (tab: string): string | null => {
 const tabLabel = (tab: string) => {
     if (tab === 'home') return 'Home';
     if (tab === 'timeline') return 'Timeline';
+    if (tab === 'profiler') return 'Profiler';
     if (tab === 'compare') return 'Compare';
     if (tab === 'history') return 'History';
     if (tab === 'inspect') return 'Inspect';
@@ -741,6 +749,7 @@ const tabCount = (tab: string): number | null => {
         return standaloneScreens.value.find((s) => `screen:${s.id}` === tab)?.count ?? null;
     }
     if (tab === 'timeline') return timelineSpans.value.length || null;
+    if (tab === 'profiler') return lensProfile.value?.entries.length || null;
     if (tab === 'inspect') {
         const sum = inspectSubTabs.value.reduce((total, item) => total + (item.count ?? 0), 0);
         return sum || null;
@@ -1995,6 +2004,13 @@ onUnmounted(() => {
                         @open="openAllRequests"
                         @select="drillIntoRequest"
                         @select-query="drillIntoQuery"
+                    />
+
+                    <ProfilerTab
+                        v-else-if="activeTab === 'profiler'"
+                        :profile="lensProfile"
+                        :enabled="Boolean(observers.profiler)"
+                        @settings="selectTab('settings')"
                     />
 
                     <TimelineTab

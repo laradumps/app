@@ -23,7 +23,7 @@ test('lists only hidden tabs with positive counts and skips the currently peeked
     ]);
 });
 
-test('exposes all thirteen yaml lens.observers keys in Settings order', () => {
+test('exposes all fourteen yaml lens.observers keys in Settings order', () => {
     assert.deepEqual(
         LENS_OBSERVERS.map((o) => o.key),
         [
@@ -39,6 +39,7 @@ test('exposes all thirteen yaml lens.observers keys in Settings order', () => {
             'views',
             'notifications',
             'request',
+            'profiler',
             'history'
         ]
     );

@@ -67,6 +67,11 @@ export const LENS_OBSERVERS = [
     { key: 'views', label: 'Views', description: 'Blade templates & components' },
     { key: 'notifications', label: 'Notifications', description: 'Sent notifications & broadcasts' },
     { key: 'request', label: 'Request', description: 'Route, middleware & headers' },
+    {
+        key: 'profiler',
+        label: 'Profiler',
+        description: 'Request timeline by type: app, controller, SQL, views, events'
+    },
     { key: 'history', label: 'History', description: 'Keep past requests for a week to search and reopen' }
 ] as const;
 
