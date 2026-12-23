@@ -1,5 +1,6 @@
+import { searchText } from './searchText.ts';
+
 const lc = (value: unknown): string => String(value ?? '').toLowerCase();
-const firstOf = (value: unknown): unknown => (Array.isArray(value) ? value[0] : value);
 
 export const matchesMailSearch = (item: any, term: string): boolean =>
     lc(item?.subject ?? item?.mail?.subject).includes(term) ||
@@ -7,27 +8,12 @@ export const matchesMailSearch = (item: any, term: string): boolean =>
     lc(item?.to ?? item?.mail?.to).includes(term);
 
 export const matchesLogSearch = (item: any, term: string): boolean =>
-    lc(item?.message).includes(term) || lc(item?.level).includes(term) || lc(firstOf(item?.context)).includes(term);
+    lc(item?.message).includes(term) || lc(item?.level).includes(term) || searchText(item?.context).includes(term);
 
 export const matchesProfilerSearch = (item: any, term: string): boolean => lc(item?.label).includes(term);
 
-export const matchesDumpSearch = (item: any, term: string): boolean => {
-    if (lc(item?.with_label?.label).includes(term)) {
-        return true;
-    }
-
-    const content = item?.[item?.type];
-
-    if (typeof content === 'string') {
-        return content.toLowerCase().includes(term);
-    }
-
-    if (content && typeof content === 'object') {
-        return lc(content.value ?? content.dump ?? content.label).includes(term);
-    }
-
-    return false;
-};
+export const matchesDumpSearch = (item: any, term: string): boolean =>
+    lc(item?.with_label?.label).includes(term) || searchText(item?.[item?.type]).includes(term);
 
 export const matchesScreenSearch = (screenName: string, item: any, term: string): boolean => {
     if (!term) {
