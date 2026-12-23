@@ -121,7 +121,7 @@ const onTabKeys = (event: KeyboardEvent) => {
     }
     if (!next) return;
     event.preventDefault();
-    if (next !== screenStore.screen) toggleScreen(next, true);
+    if (next !== screenStore.screen) toggleScreen(next);
 };
 
 onBeforeUnmount(() => {
@@ -138,12 +138,10 @@ const group = (items) => groupByTime(items, 'second');
 
 const groupedDumps = computed(() => group(dumpsBagFiltered.value));
 
-const groupedSplitDumps = computed(() => {
-    if (!splitPanesStore.splitConfig?.screenName) {
-        return {};
-    }
-    return group(payloadStore.get(splitPanesStore.splitConfig.screenName));
-});
+const splitDumps = computed(() =>
+    payloadStore.matching(payloadStore.get(splitPanesStore.splitConfig?.screenName ?? ''))
+);
+const groupedSplitDumps = computed(() => group(splitDumps.value));
 
 const screenWindowItems = computed(() => {
     if (!inScreenWindow.value) return [];
@@ -161,7 +159,7 @@ const handleSplitScreen = (screenName: string, orientation: 'vertical' | 'horizo
 
     const previousSplitScreen = splitPanesStore.splitConfig?.screenName;
     if (previousSplitScreen && previousSplitScreen !== screenName) {
-        screenStore.toggleVisible(previousSplitScreen);
+        screenStore.show(previousSplitScreen);
     }
 
     splitPanesStore.setSplit(screenName, orientation);
@@ -170,7 +168,7 @@ const handleSplitScreen = (screenName: string, orientation: 'vertical' | 'horizo
     if (screenStore.screen === screenName) {
         const nextScreen = screenStore.getNext(screenName);
         if (nextScreen) {
-            toggleScreen(nextScreen.screen_name, true);
+            toggleScreen(nextScreen.screen_name);
         }
     }
 };
@@ -184,8 +182,8 @@ const handleCloseSplit = () => {
     splitPanesStore.clearSplit();
     settingsStore.setSplitPaneScreen(null);
     if (splitScreenName) {
-        screenStore.toggleVisible(splitScreenName);
-        toggleScreen(splitScreenName, true);
+        screenStore.show(splitScreenName);
+        toggleScreen(splitScreenName);
     }
 };
 
@@ -325,7 +323,7 @@ provide('sharedBackdrop', {
                                     extra-class="w-full h-full min-h-0 text-base"
                                     :yaml-config="yamlConfig"
                                     :open-screen-window="openScreenWindow"
-                                    :dumps-bag-filtered="dumpsBagFiltered"
+                                    :dumps-bag-filtered="splitDumps"
                                     :grouped-dumps="groupedSplitDumps"
                                 />
                             </div>

@@ -32,7 +32,7 @@ export function useMcpBridge() {
         const term = q.toLowerCase();
         return [
             ...payloadStore.payload.filter((item) => matchesDumpSearch(item, term)),
-            ...Object.values(logStore.logs).filter((item) => matchesLogSearch(item, term))
+            ...Object.values(logStore.all).filter((item) => matchesLogSearch(item, term))
         ];
     };
 
@@ -96,7 +96,7 @@ export function useMcpBridge() {
 
         switch (kind) {
             case 'logs':
-                return limited(logStore.logs);
+                return limited(logStore.all);
             case 'dumps':
                 return limited(payloadStore.payload);
             case 'project-info':

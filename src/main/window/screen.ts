@@ -13,7 +13,7 @@ export const SCREEN_HEIGHT = 746;
 
 let screenWindowOptions: BrowserWindowConstructorOptions;
 
-const createScreenWindow = (mainEvent: BrowserWindow, screen: String) => {
+const createScreenWindow = (screen: String) => {
     screenWindowOptions = {
         width: SCREEN_WIDTH,
         height: SCREEN_HEIGHT,
@@ -73,12 +73,6 @@ const createScreenWindow = (mainEvent: BrowserWindow, screen: String) => {
                   slashes: true
               }) + `?${qs}`
     );
-
-    window.on('closed', () => {
-        if (!mainEvent.isDestroyed()) {
-            mainEvent.webContents.send('screen-window:closed', { screen });
-        }
-    });
 
     ipcMain.on('screen-window:toggle-always-on-top', (event, arg) => {
         if (!window.isDestroyed()) {

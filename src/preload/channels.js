@@ -152,7 +152,6 @@ export const RECEIVE = [
     'screen',
     'screen-window:closed',
     'screen-window:is-always-on-top',
-    'screen-window:xdebug-closed',
     'send-command-error',
     'settings:env-xdebug-file-contents',
     'ssh:connect-response',

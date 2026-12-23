@@ -58,7 +58,7 @@ export function useIpcHandlers() {
     const revealDump = (_event: IpcRendererEvent, target: { id?: unknown; screen?: unknown }) => {
         if (typeof target?.id !== 'string') return;
         const id = target.id;
-        if (typeof target.screen === 'string' && !nav.inScreenWindow.value) nav.toggleScreen(target.screen, true);
+        if (typeof target.screen === 'string' && !nav.inScreenWindow.value) nav.toggleScreen(target.screen);
         setTimeout(() => {
             selectedId.value = id;
             document.getElementById(id)?.scrollIntoView({ block: 'center' });
@@ -101,7 +101,7 @@ export function useIpcHandlers() {
         ipc.send('local-shortcut:get');
         ipc.send('storage.get');
 
-        nav.toggleScreen('home');
+        nav.toggleScreen(screenStore.screen);
 
         if (settingsStore.settings.split_pane_screen) {
             splitPanesStore.setSplit(

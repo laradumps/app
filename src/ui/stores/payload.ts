@@ -49,18 +49,20 @@ export const usePayloadStore = defineStore('payload', {
             }
             return map;
         },
-        dumpsBagFiltered(state): Payload[] {
+        matching(): (dumps: Payload[]) => Payload[] {
             const search = useGlobalSearchStore().search.toLowerCase();
-            const colorStore = useColorStore();
+            const { colors } = useColorStore();
 
-            return state.filteredPayload
-                .filter((dump) => !search || matchesDumpSearch(dump, search))
-                .filter((dump) => {
-                    if (colorStore.colors.length > 0 && dump.color) {
-                        return colorStore.colors.includes(dump.color);
-                    }
-                    return true;
-                });
+            return (dumps) =>
+                dumps.filter(
+                    (dump) =>
+                        dump.type !== 'screen' &&
+                        (!search || matchesDumpSearch(dump, search)) &&
+                        (!colors.length || !dump.color || colors.includes(dump.color))
+                );
+        },
+        dumpsBagFiltered(state): Payload[] {
+            return this.matching(state.filteredPayload);
         }
     },
     actions: {

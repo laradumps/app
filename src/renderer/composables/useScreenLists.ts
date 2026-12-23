@@ -18,7 +18,7 @@ export function useScreenLists() {
         const stores: Record<string, any> = {
             logs: settingsStore.settings.tail_log_enabled
                 ? { ...tailLogStore.entries, ...tailLogStore.incoming }
-                : { ...logStore.logs, ...logStore.incoming },
+                : logStore.all,
             profiler: profileStore.profiles
         };
 

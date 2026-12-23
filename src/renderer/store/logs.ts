@@ -45,7 +45,8 @@ const trim = (items: Record<string, Log>, max: number) => {
         return;
     }
 
-    keys.sort((a, b) => (items[a].created_at < items[b].created_at ? -1 : 1));
+    const time = (id: string) => new Date(items[id].created_at).getTime();
+    keys.sort((a, b) => time(a) - time(b));
 
     const toRemove = keys.length - max;
     for (let i = 0; i < toRemove; i++) {
@@ -68,6 +69,9 @@ export const useLogStore = defineStore('logStore', {
     getters: {
         pageSize(): number {
             return PAGE_SIZE;
+        },
+        all(): Record<string, Log> {
+            return { ...this.logs, ...this.incoming };
         },
         incomingCount(): number {
             return Object.keys(this.incoming).length;
