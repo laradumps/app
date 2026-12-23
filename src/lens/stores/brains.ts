@@ -1,4 +1,4 @@
-import { IdeHandle } from '@ui/types/IdeHandle';
+import type { IdeHandle } from '@ui/types/IdeHandle';
 import { defineStore } from 'pinia';
 
 export type BrainAction = {
@@ -27,7 +27,11 @@ export type BrainWorkflow = {
     applicationPath: string | null;
     startedAt: string | null;
     updatedAt: string | null;
+    firstSeen: number;
+    lastSeen: number;
     className: string;
+    ownStatus: BrainAction['status'] | null;
+    failure: Record<string, unknown> | null;
     ide_handle?: IdeHandle | null;
 
     workflow: {
@@ -67,27 +71,40 @@ export const useBrainStore = defineStore('brainStore', {
                 stale: 'stale'
             };
             const status = statusMap[statusRaw] ?? 'stale';
-            const microtimeRaw = payload.brain.meta?.microtime;
-            const microtime = typeof microtimeRaw === 'number' ? Math.round(microtimeRaw * 1000) : Date.now();
-
             const actionPayload = payload.brain.payload ?? null;
             const actionMeta = payload.brain.meta ?? null;
+            const seconds = [actionMeta?.microtime, actionMeta?.timestamp, payload.sent_at].find(
+                (value) => typeof value === 'number'
+            );
+            const microtime = seconds === undefined ? Date.now() : Math.round(seconds * 1000);
 
             this._removeOldestBrainsIfExceedsLimit();
 
             if (!this.brains[runWorkflowId]) {
-                this.initializeBrainWorkflow(runWorkflowId, applicationPath, className, ideHandle);
+                this.initializeBrainWorkflow(runWorkflowId, applicationPath, className, microtime, ideHandle);
             }
 
             const brain = this.brains[runWorkflowId];
-            const at = payload.date_time ? new Date(payload.date_time) : new Date();
+            const at = new Date(payload.date_time ?? microtime);
             brain.updatedAt = (Number.isNaN(at.getTime()) ? new Date() : at).toISOString();
 
             if (!brain.startedAt && status === 'processing') {
                 brain.startedAt = brain.updatedAt;
             }
 
-            if (eventType === 'action') {
+            brain.firstSeen = Math.min(brain.firstSeen, microtime);
+            brain.lastSeen = Math.max(brain.lastSeen, microtime);
+
+            const isWorkflowEvent =
+                eventType !== 'action' ||
+                typeof actionMeta?.timestamp === 'number' ||
+                (brain.ownStatus !== null && className === brain.className);
+
+            if (isWorkflowEvent) {
+                brain.className = className ?? brain.className;
+                brain.ownStatus = status;
+                brain.failure = status === 'error' ? actionMeta : null;
+            } else {
                 if (!className) return;
 
                 const actionClass = className;
@@ -134,7 +151,10 @@ export const useBrainStore = defineStore('brainStore', {
             brain.workflow = {
                 id: brain.id,
                 name: brain.className,
-                status: this._computeSummaryStatus(summaryActions),
+                status: this._computeSummaryStatus([
+                    ...summaryActions.map((action) => action.status),
+                    ...(brain.ownStatus ? [brain.ownStatus] : [])
+                ]),
                 actions: brain.workflow.actions
             };
         },
@@ -179,30 +199,40 @@ export const useBrainStore = defineStore('brainStore', {
             return summaryList;
         },
 
-        _computeSummaryStatus(summaryActions: WorkflowSummaryAction[]): string {
-            if (summaryActions.some((t) => t.status === 'error')) {
+        _computeSummaryStatus(statuses: string[]): string {
+            if (statuses.includes('error')) {
                 return 'error';
             }
 
-            if (summaryActions.some((t) => t.status === 'processing')) {
+            if (statuses.includes('processing')) {
                 return 'processing';
             }
 
-            if (summaryActions.length > 0 && summaryActions.every((t) => t.status === 'processed')) {
+            if (statuses.length > 0 && statuses.every((status) => status === 'processed')) {
                 return 'processed';
             }
 
             return 'pending';
         },
 
-        initializeBrainWorkflow(id: string, applicationPath: string | null, className: string, ideHandle?: IdeHandle) {
+        initializeBrainWorkflow(
+            id: string,
+            applicationPath: string | null,
+            className: string,
+            seenAt: number,
+            ideHandle?: IdeHandle
+        ) {
             this.brains[id] = {
                 id,
                 run_workflow_id: id,
                 applicationPath,
                 startedAt: null,
                 updatedAt: null,
+                firstSeen: seenAt,
+                lastSeen: seenAt,
                 className,
+                ownStatus: null,
+                failure: null,
                 ide_handle: ideHandle ?? null,
                 workflow: {
                     id,

@@ -48,15 +48,7 @@ const effectiveItems = computed<Record<string, BrainWorkflow>>(() => {
     return hasLocal ? localWorkflowItems.value : brainStore.brains;
 });
 
-const workflowMs = (workflowEntry: BrainWorkflow) => {
-    const actions = workflowEntry.workflow.actions;
-    if (!actions.length) return -1;
-
-    const first = Math.min(...actions.map((action) => action.firstSeen ?? action.timestamp));
-    const last = Math.max(...actions.map((action) => action.lastSeen ?? action.timestamp));
-
-    return !first || !last || last < first ? -1 : last - first;
-};
+const workflowMs = (workflowEntry: BrainWorkflow) => workflowEntry.lastSeen - workflowEntry.firstSeen;
 
 const filteredAndSortedProcesses = computed(() => {
     forceRerenderCounter.value;
@@ -247,6 +239,20 @@ const tabClass = (active: boolean) => [
                             }}</span>
                         </div>
                     </div>
+
+                    <p
+                        v-if="
+                            isOpen(workflowEntry.run_workflow_id) &&
+                            workflowEntry.failure &&
+                            !openActions.some((action) => action.status === 'error')
+                        "
+                        class="px-3 sm:px-3.5 pb-2.5 font-mono text-xs break-words text-(--lens-error)"
+                    >
+                        {{ workflowEntry.failure.error }}
+                        <span class="text-faint"
+                            >{{ workflowEntry.failure.file }}:{{ workflowEntry.failure.line }}</span
+                        >
+                    </p>
 
                     <div
                         v-if="isOpen(workflowEntry.run_workflow_id) && openActions.length"
