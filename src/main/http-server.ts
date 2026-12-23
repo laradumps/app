@@ -345,7 +345,8 @@ app.get('/api/mcp/project-info', async (req, res) => {
     try {
         const result = await queryRenderer('project-info');
         if (sendDown(res, result)) return;
-        if (!result.body?.data) return res.status(503).send({ error: 'Store not initialized' });
+        if (result.body?.disabled) return res.status(503).send({ error: 'MCP is turned off in LaraDumps settings' });
+        if (!result.body?.data) return res.status(404).send({ error: 'No project is selected in LaraDumps' });
         res.send(result.body.data);
     } catch (e) {
         console.error('[MCP Project Info Error]', e);
