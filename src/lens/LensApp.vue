@@ -736,7 +736,6 @@ const tabIcon = (tab: string): string | null => {
 const tabLabel = (tab: string) => {
     if (tab === 'home') return 'Home';
     if (tab === 'timeline') return 'Timeline';
-    if (tab === 'profiler') return 'Profiler';
     if (tab === 'compare') return 'Compare';
     if (tab === 'history') return 'History';
     if (tab === 'inspect') return 'Inspect';
@@ -1630,6 +1629,27 @@ onUnmounted(() => {
                         :aria-label="`Pause ${TAB_LABELS[activeTab]}`"
                         aria-pressed="false"
                         @click="toggleMute(activeTab)"
+                    >
+                        <svg
+                            class="w-[0.9375rem] h-[0.9375rem]"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2"
+                            aria-hidden="true"
+                        >
+                            <path d="M9 5v14M15 5v14" />
+                        </svg>
+                    </button>
+                    <button
+                        v-else-if="!lensPaused && activeTab !== 'settings'"
+                        type="button"
+                        class="w-7 h-7 inline-flex items-center justify-center rounded-md text-muted hover:bg-(--lens-raised) hover:text-(--lens-strong) cursor-pointer"
+                        title="Pause Lens in this browser"
+                        aria-label="Pause Lens in this browser"
+                        aria-pressed="false"
+                        data-lens-part="pause-lens"
+                        @click="togglePause"
                     >
                         <svg
                             class="w-[0.9375rem] h-[0.9375rem]"

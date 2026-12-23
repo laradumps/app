@@ -31,7 +31,8 @@ export const HIDEABLE_TABS = [
     'inertia',
     'cache',
     'artisan',
-    'auth'
+    'auth',
+    'profiler'
 ] as const;
 export type HideableTab = (typeof HIDEABLE_TABS)[number];
 
@@ -47,7 +48,8 @@ export const HIDEABLE_TAB_LABELS: Record<HideableTab, string> = {
     http: 'HTTP',
     cache: 'Cache',
     artisan: 'Artisan',
-    auth: 'Auth'
+    auth: 'Auth',
+    profiler: 'Profiler'
 };
 
 export const LENS_OBSERVERS = [
