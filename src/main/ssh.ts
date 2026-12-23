@@ -2,9 +2,9 @@ import { AcceptConnection, Client, ConnectConfig, TcpConnectionDetails } from 's
 import { readFileSync } from 'fs';
 import { app, dialog, ipcMain, Notification } from 'electron';
 import path from 'path';
-import net from 'net';
 import { serverToken } from './settings';
 import { ConnectionConfig } from '../shared/types/ssh';
+import { createRelay } from './ssh-relay';
 import { fingerprint, hostId, hostKeyStatus, readKnownHosts, trustHost } from './ssh-host-keys';
 
 const knownHostsFile = () => path.join(app.getPath('userData'), 'ssh-known-hosts.json');
@@ -97,6 +97,8 @@ class SSHClient {
     }
 
     async forwardIn(port: number): Promise<void> {
+        const relay = createRelay({ port, token: serverToken, screen: this.name, newWindow: this.newWindow });
+
         return new Promise((resolve, reject) => {
             this.conn
                 .forwardIn('localhost', port, (err: unknown) => {
@@ -105,63 +107,8 @@ class SSHClient {
                     }
                     resolve();
                 })
-                .on('tcp connection', (info: TcpConnectionDetails, accept: AcceptConnection) => {
-                    // Forward the connection to the local application
-                    const stream = accept();
-                    const localSocket = net.connect(port, '127.0.0.1', () => {
-                        let buffer = '';
-                        let expectedLength = 0;
-
-                        stream.on('data', async (data: Buffer) => {
-                            try {
-                                buffer += data.toString();
-
-                                if (expectedLength === 0) {
-                                    const contentLengthMatch = buffer.match(/Content-Length:\s*(\d+)/);
-                                    if (contentLengthMatch) {
-                                        expectedLength = parseInt(contentLengthMatch[1], 10);
-                                    }
-                                }
-
-                                const jsonStartIndex = buffer.indexOf('{');
-                                if (expectedLength > 0 && buffer.length >= expectedLength + jsonStartIndex) {
-                                    const jsonString = buffer.substring(
-                                        jsonStartIndex,
-                                        jsonStartIndex + expectedLength
-                                    );
-
-                                    // A v5 frame from the remote package: every item opens on this connection's screen.
-                                    const frame = JSON.parse(jsonString);
-                                    for (const item of Array.isArray(frame?.items) ? frame.items : []) {
-                                        if (item?.type === 'patch') continue;
-                                        item.ui = { ...item.ui, screen: this.name, ...(this.newWindow ? { window: true } : {}) };
-                                    }
-
-                                    await fetch(`http://${info.destIP}:${info.destPort}/v5/ingest`, {
-                                        method: 'POST',
-                                        headers: { 'Content-Type': 'application/json', 'X-LaraDumps-Token': serverToken() },
-                                        body: JSON.stringify(frame)
-                                    });
-
-                                    buffer = buffer.substring(jsonStartIndex + expectedLength);
-                                    expectedLength = 0;
-                                }
-                            } catch (postError) {
-                                new Notification({
-                                    title: 'SSH',
-                                    body: 'Error sending HTTP POST'
-                                }).show();
-                                console.error('Error sending HTTP POST:', postError);
-                            }
-                        });
-
-                        localSocket.pipe(stream);
-                    });
-
-                    localSocket.on('error', (err) => {
-                        console.error('Local socket error:', err);
-                        stream.end();
-                    });
+                .on('tcp connection', (_info: TcpConnectionDetails, accept: AcceptConnection) => {
+                    relay.emit('connection', accept());
                 });
         });
     }
@@ -186,9 +133,9 @@ export const init = async () => {
 };
 
 export const connect = async (event: any, config: any, data: any = {}) => {
-    sshClient = new SSHClient(config);
+    const client = new SSHClient(config);
     try {
-        await sshClient.connect();
+        await client.connect();
 
         if (data.notify) {
             new Notification({
@@ -204,11 +151,13 @@ export const connect = async (event: any, config: any, data: any = {}) => {
     } catch (error: any) {
         handleConnectionFailed(event, config, error, data);
     } finally {
-        sshClient.disconnect();
+        client.disconnect();
     }
 };
 
 export const listen = async (event: any, config: ConnectionConfig) => {
+    sshClient?.disconnect();
+    tunnel = null;
     sshClient = new SSHClient(config);
     try {
         await sshClient.connect();
