@@ -1328,22 +1328,16 @@ onMounted(() => {
         }
         ajaxTimer = setTimeout(fetchWaiting, 800);
     };
-    onLivewire = (entry: LivewireEntry) => {
-        const run = () => {
-            if (!entry.request || !cleared.has(entry.request)) livewireStore.live(entry);
-        };
-        if (closed()) park(run);
-        else run();
+    const liveLivewire = (entry: LivewireEntry) => {
+        if (!entry.request || !cleared.has(entry.request)) livewireStore.live(entry);
     };
-    if (!inTab) for (const entry of window.__laradumpsLensLivewire ?? []) onLivewire(entry);
-    onInertia = (entry: InertiaEntry) => {
-        const run = () => {
-            if (!entry.request || !cleared.has(entry.request)) inertiaStore.live(entry);
-        };
-        if (closed()) park(run);
-        else run();
+    onLivewire = (entry: LivewireEntry) => (closed() ? park(() => liveLivewire(entry)) : liveLivewire(entry));
+    if (!inTab) for (const entry of window.__laradumpsLensLivewire ?? []) liveLivewire(entry);
+    const liveInertia = (entry: InertiaEntry) => {
+        if (!entry.request || !cleared.has(entry.request)) inertiaStore.live(entry);
     };
-    if (!inTab) for (const entry of window.__laradumpsLensInertia ?? []) onInertia(entry);
+    onInertia = (entry: InertiaEntry) => (closed() ? park(() => liveInertia(entry)) : liveInertia(entry));
+    if (!inTab) for (const entry of window.__laradumpsLensInertia ?? []) liveInertia(entry);
     onAjax = (requestId: string) => {
         if (pageFull.value || closed()) return;
         if (away()) {

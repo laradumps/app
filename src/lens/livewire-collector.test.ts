@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { readFileSync } from 'node:fs';
 import { collectLivewire, unwrap, type LivewireEntry } from './livewire-collector.ts';
 
 const snapshot = (id: string, data: Record<string, unknown>) =>
@@ -122,4 +123,10 @@ test('components already on the page and those that start later are recorded onc
             ['c2', 'cart', true, 'page1', { qty: 1 }, {}, []]
         ]
     );
+});
+
+test('LensApp replays the queued Livewire and Inertia entries on mount instead of parking them', () => {
+    const source = readFileSync(new URL('./LensApp.vue', import.meta.url), 'utf8');
+    assert.match(source, /for \(const entry of window\.__laradumpsLensLivewire \?\? \[\]\) liveLivewire\(entry\)/);
+    assert.match(source, /for \(const entry of window\.__laradumpsLensInertia \?\? \[\]\) liveInertia\(entry\)/);
 });
