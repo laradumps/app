@@ -67,7 +67,6 @@ export interface Settings {
     window_blur_opacity: number;
     window_opacity: number;
     show_dump_notifications: boolean;
-    survey_invite_dismissed: number;
     /** Required in X-LaraDumps-Token from anything that is not a local page on this machine. Never synced. */
     server_token: string;
 }
