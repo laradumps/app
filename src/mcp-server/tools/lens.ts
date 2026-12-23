@@ -52,7 +52,7 @@ export function registerLensTools(server: McpServer) {
         {
             description:
                 'Inspect one request LaraDumps Lens recorded: route, status, timing, exceptions and error logs, failed queries, ' +
-                'queries grouped by shape with N+1, duplicate and slow flags and an eager-loading hint, outgoing HTTP calls, jobs, ' +
+                'queries grouped by shape with N+1, duplicate and slow flags and an eager-loading hint, the profile (slowest code paths), outgoing HTTP calls, jobs, ' +
                 'mail, logs, dumps and timeline. Secrets are redacted.',
             inputSchema: {
                 id: z.string().describe('The request id from lens_requests, or "latest" for the newest one')

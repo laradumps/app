@@ -1,9 +1,11 @@
 import { ipcMain, BrowserWindow } from 'electron';
 import * as settings from './settings';
-import { createMcpServer, McpServerInstance } from '../mcp-server';
+import type { McpHandler } from '../mcp-server';
+import http from 'node:http';
+import { listenMcp } from '../mcp-server/listen';
 import os from 'os';
 
-let mcpServerInstance: McpServerInstance | null = null;
+let mcpServerInstance: { stop: () => Promise<void> } | null = null;
 let consolePipeBroken = false;
 let mcpStartTime: Date | null = null;
 const mcpLogsBuffer: string[] = [];
@@ -67,7 +69,7 @@ export const startMcpServer = async () => {
     mcpStartTime = new Date();
 
     try {
-        mcpServerInstance = await createMcpServer(port, (message, type) => {
+        const log = (message: string, type?: 'info' | 'error') => {
             let enhancedMessage = message;
 
             if (mcpStartTime) {
@@ -77,7 +79,30 @@ export const startMcpServer = async () => {
             }
 
             sendLog(enhancedMessage, type);
-        });
+        };
+
+        let handler: Promise<McpHandler> | null = null;
+        const load = () =>
+            (handler ??= import('../mcp-server').then((mcp) => {
+                log('Loading MCP tools for the first client');
+                return mcp.createMcpHandler(log);
+            }));
+
+        const httpServer = await listenMcp(async (req: http.IncomingMessage, res: http.ServerResponse) => {
+            try {
+                (await load()).handle(req, res);
+            } catch (error) {
+                log(`MCP request failed: ${error}`, 'error');
+                if (!res.headersSent) res.writeHead(500).end('Internal Server Error');
+            }
+        }, port);
+
+        mcpServerInstance = {
+            stop: async () => {
+                if (handler) await (await handler).stop();
+                httpServer.close();
+            }
+        };
 
         sendLog(`MCP Server started successfully`, 'success');
         sendLog(`   URL: http://127.0.0.1:${port}/mcp`, 'success');

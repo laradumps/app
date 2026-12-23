@@ -42,6 +42,7 @@ export interface Settings {
     show_ssh_button: boolean;
     limit_dumps: number;
     mcp_enabled: boolean;
+    mcp_default_on: boolean;
     mcp_port: number;
     limit_laravel_logs: number;
     memory_guard_enabled: boolean;

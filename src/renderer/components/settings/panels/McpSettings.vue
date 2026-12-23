@@ -21,17 +21,19 @@ const tools = [
     { name: 'get_log_details', description: 'Full details of one log, by ID.' },
     { name: 'get_dumps', description: 'All dumps.' },
     { name: 'get_project_info', description: 'The current project.' },
-    { name: 'search_dumps', description: 'Search dumps and logs.' },
     { name: 'lens_requests', description: 'Requests Lens recorded, with N+1, slow and error flags.' },
-    { name: 'lens_request', description: 'One Lens request: queries by shape, errors, jobs, HTTP calls, timeline.' },
+    {
+        name: 'lens_request',
+        description: 'One Lens request: queries by shape, errors, profile, jobs, HTTP calls, timeline.'
+    },
+    { name: 'analyze_profiler', description: 'Where the time of profiled requests went.' },
     { name: 'analyze_last_exception', description: 'Prompt: analyze the latest exception or error log.' },
-    { name: 'summarize_logs', description: 'Prompt: summarize recent application logs.' }
+    { name: 'summarize_logs', description: 'The last 50 logs.' }
 ];
 
 const actions = [
     { name: 'clear_dumps', description: 'Clear all dumps.' },
     { name: 'clear_logs', description: 'Clear all logs.' },
-    { name: 'confetti', description: 'Fire confetti on the main window.' },
     { name: 'toggle_env', description: 'Turn an environment or watcher on or off for the current project.' }
 ];
 

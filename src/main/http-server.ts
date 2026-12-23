@@ -391,7 +391,6 @@ const runAction = async (res, kind: string, params: Record<string, unknown>, dis
     }
 };
 
-app.post('/api/mcp/confetti', (req, res) => runAction(res, 'action:confetti', {}, 'Store or confetti not initialized'));
 app.post('/api/mcp/clear-logs', (req, res) => runAction(res, 'action:clear-logs', {}, 'Store not initialized'));
 app.post('/api/mcp/clear-dumps', (req, res) =>
     runAction(res, 'action:clear-dumps', {}, 'Store or clearAll not initialized')

@@ -117,6 +117,7 @@ const loadSettings = (): Settings => {
 
     settings.version = app.getVersion();
     if (!settings.server_token) settings.server_token = DEFAULT_SERVER_TOKEN;
+    if (!settings.mcp_default_on) Object.assign(settings, { mcp_enabled: true, mcp_default_on: true });
 
     setSettings(settings);
     return settings;
