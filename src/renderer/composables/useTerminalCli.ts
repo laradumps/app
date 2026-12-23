@@ -74,7 +74,7 @@ export function useTerminalCli() {
 
     const output = (entry: Omit<TerminalOutputEntry, 'id' | 'time'>) => {
         if (isTerminal.value) pushTerminalOutput(entry);
-        else toast.show(entry.lines.map((line) => line.text).join(' · '), entry.tone);
+        else toast.show(entry.lines.map((line) => line.text.replace(/^[✔✖●○]\s*/u, '')).join(' · '), entry.tone);
     };
 
     const engine = new TerminalCliEngine();
