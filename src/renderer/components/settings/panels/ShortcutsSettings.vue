@@ -20,6 +20,7 @@ onMounted(() => {
 onBeforeUnmount(() => {
     // The page mounts this panel on every visit: without this each visit adds a listener.
     window.ipcRenderer.removeListener('app:local-shortcut::list', onShortcutList);
+    if (editMode.value) window.ipcRenderer.send('settings.init-shortcuts');
 });
 
 const loadSavedShortcuts = () => {

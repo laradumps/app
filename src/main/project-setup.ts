@@ -2,7 +2,7 @@ import { app, BrowserWindow, dialog, IpcMainEvent, Notification } from 'electron
 import path from 'path';
 import os from 'os';
 import fs from 'fs';
-import { exec, execSync } from 'child_process';
+import { exec, execFile } from 'child_process';
 import { Logger } from './logger/logger';
 import { IpcLogDriver } from './logger/ipc-log-driver';
 import { ConsoleLogDriver } from './logger/console-log-driver';
@@ -20,29 +20,23 @@ import { composerRequire } from '../shared/install-command';
 
 const isWindows = process.platform === 'win32';
 
-let cachedShellPath: string | null = null;
+let shellPath: Promise<string> | null = null;
 
-const getLoginShellPath = (): string => {
-    if (cachedShellPath !== null) return cachedShellPath;
-    cachedShellPath = '';
+const readLoginShellPath = (): Promise<string> =>
+    new Promise((resolve) => {
+        if (isWindows) return resolve('');
 
-    if (isWindows) return cachedShellPath;
-
-    try {
         const shell = process.env.SHELL || (process.platform === 'linux' ? '/bin/bash' : '/bin/zsh');
-        const out = execSync(`${shell} -ilc 'printf "__LD_PATH__%s__LD_PATH__" "$PATH"'`, {
-            encoding: 'utf8',
-            timeout: 5000,
-            stdio: ['ignore', 'pipe', 'ignore']
-        });
-        const match = out.match(/__LD_PATH__([\s\S]*?)__LD_PATH__/);
-        cachedShellPath = (match ? match[1] : '').trim();
-    } catch (_e) {
-        cachedShellPath = '';
-    }
+        const child = execFile(
+            shell,
+            ['-ilc', 'printf "__LD_PATH__%s__LD_PATH__" "$PATH"'],
+            { encoding: 'utf8', timeout: 5000 },
+            (_error, stdout) => resolve((stdout.match(/__LD_PATH__([\s\S]*?)__LD_PATH__/)?.[1] ?? '').trim())
+        );
+        child.stdin?.end();
+    });
 
-    return cachedShellPath;
-};
+const getLoginShellPath = (): Promise<string> => (shellPath ??= readLoginShellPath());
 
 const laragonPhpDir = (): string[] => {
     const root = 'C:\\laragon\\bin\\php';
@@ -90,7 +84,7 @@ const notifyOnce = (title: string, body: string) => {
     setTimeout(() => (notifyLock = false), 1000);
 };
 
-const buildPath = (): string => {
+const buildPath = async (): Promise<string> => {
     const isDarwin = process.platform === 'darwin';
     const isLinux = process.platform === 'linux';
     const staticPaths = isDarwin
@@ -100,7 +94,7 @@ const buildPath = (): string => {
           : '';
 
     const segments = [
-        getLoginShellPath(),
+        await getLoginShellPath(),
         getCommonShimDirs().join(path.delimiter),
         staticPaths,
         process.env.PATH ?? ''
@@ -114,11 +108,12 @@ const buildPath = (): string => {
     return segments.filter((dir) => (seen.has(dir) ? false : (seen.add(dir), true))).join(path.delimiter);
 };
 
-const runCommand = (command: string, cwd: string): Promise<string> => {
+const runCommand = async (command: string, cwd: string): Promise<string> => {
+    const PATH = await buildPath();
     return new Promise((resolve, reject) => {
         const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => key.toUpperCase() !== 'PATH'));
 
-        exec(command, { cwd, env: { ...env, PATH: buildPath() } }, (error, stdout, stderr) => {
+        exec(command, { cwd, env: { ...env, PATH } }, (error, stdout, stderr) => {
             if (error) {
                 console.error(stderr || error.message);
                 reject(Object.assign(new Error(stderr || error.message), { code: error.code }));
@@ -239,7 +234,7 @@ const installLaraDumps = async (projectPath: string, logger: Logger): Promise<Ru
         const msg = (e as Error)?.message || String(e);
         errors.push(`Binary: ${msg}`);
         logger.error(`LaraDumps binary initialization failed. Details: ${errors.join(' | ')}`);
-        logger.error(`PATH used: ${buildPath()}`);
+        logger.error(`PATH used: ${await buildPath()}`);
         throw new Error(`Failed to initialize via Sail, PHP, and binary. Details: ${errors.join(' | ')}`);
     }
 };

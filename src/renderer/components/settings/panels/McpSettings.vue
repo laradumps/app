@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { useSettingsStore } from '@ui/stores/settings';
 import { useMcpStore } from '@/store/mcp';
 import { useToastStore } from '@ui/stores/toast';
@@ -59,22 +59,19 @@ const copyMcpCommand = (command: string) => {
     toast.show('Command copied', 'success');
 };
 
+const mcpConfig = computed(() => {
+    const url = `http://127.0.0.1:${settingsStore.settings.mcp_port}/mcp`;
+    if (mcpClient.value === 'claude') return `claude mcp add laradumps ${url} --transport http`;
+
+    const config =
+        mcpClient.value === 'cursor'
+            ? { mcpServers: { laradumps: { url } } }
+            : { $schema: 'https://opencode.ai/config.json', mcp: { laradumps: { type: 'remote', url } } };
+    return JSON.stringify(config, null, 2);
+});
+
 const copyMcpConfig = () => {
-    const port = settingsStore.settings.mcp_port;
-    let config: unknown;
-
-    if (mcpClient.value === 'cursor') {
-        config = { mcpServers: { laradumps: { url: `http://127.0.0.1:${port}/mcp` } } };
-    } else if (mcpClient.value === 'opencode') {
-        config = {
-            $schema: 'https://opencode.ai/config.json',
-            mcp: { LaraDumps: { type: 'remote', url: `http://127.0.0.1:${port}/mcp` } }
-        };
-    } else {
-        config = `claude mcp add laradumps http://127.0.0.1:${port}/mcp --transport http`;
-    }
-
-    navigator.clipboard.writeText(typeof config === 'string' ? config : JSON.stringify(config, null, 2));
+    navigator.clipboard.writeText(mcpConfig.value);
     toast.show(mcpClient.value === 'claude' ? 'Command copied' : 'Configuration copied', 'success');
 };
 </script>
@@ -191,32 +188,7 @@ const copyMcpConfig = () => {
                         Copy
                     </button>
                 </div>
-                <pre
-                    v-if="mcpClient === 'cursor'"
-                    class="ld-mcp-code"
-                ><code>{
-  "mcpServers": {
-    "LaraDumps": {
-       "url": "http://127.0.0.1:{{ settingsStore.settings.mcp_port }}/mcp"
-    }
-  }
-}</code></pre>
-                <pre
-                    v-if="mcpClient === 'claude'"
-                    class="ld-mcp-code"
-                ><code>claude mcp add laradumps http://127.0.0.1:{{ settingsStore.settings.mcp_port }}/mcp --transport http</code></pre>
-                <pre
-                    v-if="mcpClient === 'opencode'"
-                    class="ld-mcp-code"
-                ><code>{
-  "$schema": "https://opencode.ai/config.json",
-  "mcp": {
-    "LaraDumps": {
-       "type": "remote",
-       "url": "http://127.0.0.1:{{ settingsStore.settings.mcp_port }}/mcp"
-    }
-  }
-}</code></pre>
+                <pre class="ld-mcp-code"><code>{{ mcpConfig }}</code></pre>
             </section>
 
             <section class="flex flex-col gap-2">

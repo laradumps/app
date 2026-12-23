@@ -134,6 +134,30 @@ test('terminal CLI engine: executes both bare and slash commands', async () => {
     assert.equal(await engine.runCommand('free search term', ctx), false);
 });
 
+test('terminal CLI engine: zoom starts from the zoom of the window', async () => {
+    const engine = new TerminalCliEngine();
+    const { ctx, calls } = createMockContext({ zoom: 1.5 });
+
+    await engine.runCommand('/zoom in', ctx);
+    await engine.runCommand('/zoom out', ctx);
+    await engine.runCommand('/zoom reset', ctx);
+
+    assert.ok(calls.includes('setZoom:1.6'));
+    assert.ok(calls.includes('setZoom:1.4'));
+    assert.ok(calls.includes('setZoom:1'));
+});
+
+test('terminal CLI engine: without a place to print, status and unknown commands answer in a toast', async () => {
+    const engine = new TerminalCliEngine();
+    const { ctx, calls } = createMockContext();
+
+    await engine.runCommand('/status', ctx);
+    await engine.runCommand('/nope', ctx);
+
+    assert.ok(calls.some((call) => call.startsWith('notify:info:project My Shop · screen #home (live)')));
+    assert.ok(calls.some((call) => call.startsWith('notify:error:Terminal: Command not found "/nope"')));
+});
+
 test('terminal CLI engine: manages history correctly', async () => {
     const engine = new TerminalCliEngine();
     const { ctx } = createMockContext();

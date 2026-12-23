@@ -151,3 +151,19 @@ test('contract v5: short type names reach the renderer as its v4 types; long nam
     );
     assert.equal(outdated, 1);
 });
+
+test('contract v5: a long label, screen or color is cut instead of losing the dump', () => {
+    const { messages, errors } = frameToInternal({
+        v: 5,
+        client: 'laradumps-core/5',
+        items: [
+            { id: 'a', type: 'dump', body: { dump: 1 }, ui: { label: 'l'.repeat(900), screen: 's'.repeat(200) } },
+            { id: 'b', type: 'patch', body: { ref: 'a', set: { label: 'p'.repeat(900) } } }
+        ]
+    });
+
+    assert.deepEqual(errors, []);
+    assert.equal(messages[0].with_label.label.length, 400);
+    assert.equal(messages[0].to_screen.screen_name.length, 120);
+    assert.equal(messages[1].with_label.label.length, 400);
+});

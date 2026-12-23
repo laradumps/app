@@ -49,7 +49,8 @@ const defaultSettings = DEFAULT_SETTINGS;
 
 export const init = async () => {
     ipcMain.on('settings.store', async (_event: any, data: Settings) => {
-        await setSettings(data);
+        const { window_x, window_y, window_width, window_height } = getSettings() as Record<string, any>;
+        await setSettings({ ...data, window_x, window_y, window_width, window_height } as Settings);
     });
     ipcMain.on('settings.init-shortcuts', initShortcuts);
     ipcMain.on('settings.clear-shortcuts', clearShortcuts);

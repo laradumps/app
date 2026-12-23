@@ -8,6 +8,7 @@ import { projectTitle, useProjectSwitching, type Project } from '@/composables/u
 import { useThemeLayout } from '@ui/composables/useThemeLayout';
 import { useOnboardingStore } from '@/store/onboarding';
 import { useWindowsNative } from '@ui/composables/useWindowsNative';
+import { useCurrentProject } from '@ui/stores/current-project';
 
 const props = withDefaults(defineProps<{ variant?: 'footer' | 'title'; subtitle?: string }>(), {
     variant: 'footer',
@@ -30,6 +31,7 @@ const IPC_EVENTS = {
     MAIN_PROJECT_SETUP: 'main:project-setup'
 } as const;
 
+const currentProjectStore = useCurrentProject();
 const selectedProject = ref<Project>({} as Project);
 const isNewProject = ref(false);
 const windowHeight = ref(window.innerHeight);
@@ -190,9 +192,13 @@ const removeProject = (project: Project) => {
             window.ipcRenderer.send(IPC_EVENTS.STORAGE_REMOVE, projectPath);
             window.ipcRenderer.send(IPC_EVENTS.STORAGE_GET);
 
-            const [firstProject] = projects.value;
-            if (firstProject) {
-                setActiveProject(firstProject);
+            const next = projects.value.find((item) => item.path !== projectPath);
+            if (currentProjectStore.projectInfo?.path === projectPath) {
+                if (next) setActiveProject(next);
+                else {
+                    currentProjectStore.remove();
+                    selectedProject.value = {} as Project;
+                }
             }
         }
 

@@ -39,6 +39,7 @@ const view = inject<Ref<string>>('menuView', ref('root'));
 const listening = computed(() => sshStore.connections.find((c: ConnectionConfig) => c.id === listenId.value)?.name);
 
 const onMenuSsh = (event: Event) => {
+    event.preventDefault();
     const { action, id } = (event as CustomEvent<{ action: string; id?: number }>).detail;
     if (action === 'add') addConnection();
     else if (action === 'edit' && id) editConnection(id);
