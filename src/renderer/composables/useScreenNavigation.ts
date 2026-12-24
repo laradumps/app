@@ -83,7 +83,7 @@ export function useScreenNavigation() {
 
     const disableTailLog = () => {
         ipc.send('tail-log:stop');
-        tailLogStore.reset();
+        tailLogStore.clear();
     };
 
     const persistEnvironments = () => {
@@ -234,7 +234,7 @@ export function useScreenNavigation() {
     };
 
     const handleTailEntries = (_: IpcRendererEvent, batch: any[]) => tailLogStore.addBatch(batch);
-    const handleTailReset = () => tailLogStore.reset();
+    const handleTailReset = () => tailLogStore.clear();
     const handleTailMeta = (_: IpcRendererEvent, meta: { filePath?: string }) => tailLogStore.setMeta(meta);
     const handleTailError = (_: IpcRendererEvent, error: string) => tailLogStore.setError(error);
     const handleTailFilePicked = (_: IpcRendererEvent, { filePath }: { filePath: string }) => {

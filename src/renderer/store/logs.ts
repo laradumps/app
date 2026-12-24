@@ -5,6 +5,7 @@ import { IdeHandle } from '@ui/types/IdeHandle';
 import { useSettingsStore } from '@ui/stores/settings';
 import { mergeRepeat, type RepeatInfo } from '@ui/utils/repeats';
 import { sameProject } from '@ui/utils/projectPath';
+import { MAX_SHOWN, PAGE_SIZE, bucketFor, dropOldestLogs, dropWaiting, showWaiting } from '@/utils/pagedBuckets';
 
 export type Log = {
     log_id: string;
@@ -33,25 +34,6 @@ export type Log = {
 type State = {
     logs: Record<string, Log>;
     incoming: Record<string, Log>;
-};
-
-const PAGE_SIZE = 25;
-const MAX_LOADED_PAGES = 5;
-const MAX_BUFFERED_PAGES = 5;
-
-const trim = (items: Record<string, Log>, max: number) => {
-    const keys = Object.keys(items);
-    if (keys.length <= max) {
-        return;
-    }
-
-    const time = (id: string) => new Date(items[id].created_at).getTime();
-    keys.sort((a, b) => time(a) - time(b));
-
-    const toRemove = keys.length - max;
-    for (let i = 0; i < toRemove; i++) {
-        delete items[keys[i]];
-    }
 };
 
 let persistTimer: ReturnType<typeof setTimeout> | null = null;
@@ -84,7 +66,7 @@ export const useLogStore = defineStore('logStore', {
                 return Math.max(PAGE_SIZE, limit);
             }
 
-            return PAGE_SIZE * MAX_LOADED_PAGES;
+            return MAX_SHOWN;
         }
     },
     actions: {
@@ -92,7 +74,7 @@ export const useLogStore = defineStore('logStore', {
             if (dropIncoming) {
                 this.incoming = {};
             }
-            trim(this.logs, maxItems);
+            dropOldestLogs(this.logs, maxItems);
             this.store();
         },
         add(content: Payload) {
@@ -107,18 +89,12 @@ export const useLogStore = defineStore('logStore', {
             const rawId = content.log_application.context[1];
             const log_id = `log_${rawId}`;
 
-            const bucket = this.logs[log_id]
-                ? this.logs
-                : this.incoming[log_id]
-                  ? this.incoming
-                  : this._bucketForNewLog();
+            const bucket = bucketFor(this.logs, this.incoming, log_id);
 
             if (!bucket[log_id]) {
                 this._initialize(bucket, content);
 
-                if (bucket === this.incoming) {
-                    trim(this.incoming, this.pageSize * MAX_BUFFERED_PAGES);
-                }
+                if (bucket === this.incoming) dropWaiting(this.incoming);
             }
         },
         _mergeRepeat(content: Payload): boolean {
@@ -145,21 +121,9 @@ export const useLogStore = defineStore('logStore', {
             }
             return false;
         },
-        _bucketForNewLog(): Record<string, Log> {
-            return Object.keys(this.logs).length >= this.pageSize ? this.incoming : this.logs;
-        },
         loadIncoming(loadAll = false) {
-            const values = Object.values(this.incoming).sort(
-                (a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
-            );
-            const page = loadAll ? values : values.slice(0, this.pageSize);
-
-            for (const log of page) {
-                this.logs[log.log_id] = log;
-                delete this.incoming[log.log_id];
-            }
-
-            trim(this.logs, this.maxItems);
+            showWaiting(this.logs, this.incoming, loadAll);
+            dropOldestLogs(this.logs, this.maxItems);
             this.store();
         },
         store() {
