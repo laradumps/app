@@ -1,7 +1,25 @@
 import { BrowserWindow, BrowserWindowConstructorOptions, ipcMain, nativeTheme } from 'electron';
+import { join, resolve } from 'path';
+import { format } from 'url';
+import { isMac, isWindows } from '../platform';
+import { getSettings } from '../settings';
 import { isOverlayPayload } from './overlay-payload.ts';
 
-const isWindows = process.platform === 'win32';
+const isDev = process.env.NODE_ENV === 'development';
+
+export const pagePreferences: BrowserWindowConstructorOptions['webPreferences'] = {
+    contextIsolation: true,
+    nodeIntegration: false,
+    sandbox: true,
+    preload: resolve(__dirname, 'preload.cjs')
+};
+
+export function loadPage(window: BrowserWindow, query: string): void {
+    const page = isDev
+        ? 'http://localhost:4999'
+        : format({ pathname: join(__dirname, 'app', 'index.html'), protocol: 'file:', slashes: true });
+    window.loadURL(`${page}?${query}`);
+}
 
 /**
  * Windows: no system title bar, but the real minimize/maximize/close (with Snap Layouts) drawn over the app's own bar.
@@ -22,6 +40,24 @@ export function windowsChrome(options: BrowserWindowConstructorOptions): void {
 const MATERIALS = ['mica', 'tabbed', 'acrylic'] as const;
 export const windowsMaterial = (stored: unknown): (typeof MATERIALS)[number] =>
     MATERIALS.includes(stored as (typeof MATERIALS)[number]) ? (stored as (typeof MATERIALS)[number]) : 'mica';
+
+const VIBRANCIES: BrowserWindowConstructorOptions['vibrancy'][] = ['fullscreen-ui', 'hud', 'sidebar', 'under-window'];
+
+export function applyBlur(options: BrowserWindowConstructorOptions): boolean {
+    const { window_blur, window_blur_mode } = getSettings();
+    if (!window_blur || !(isMac || isWindows) || nativeTheme.prefersReducedTransparency) return false;
+
+    options.backgroundColor = '#00000000';
+    if (isWindows) {
+        options.backgroundMaterial = windowsMaterial(window_blur_mode);
+        return true;
+    }
+
+    const stored = window_blur_mode as BrowserWindowConstructorOptions['vibrancy'];
+    options.vibrancy = VIBRANCIES.includes(stored) ? stored : 'under-window';
+    options.visualEffectState = 'followWindow';
+    return true;
+}
 
 ipcMain.on('main:set-background-material', (event, value: unknown) => {
     if (!isWindows || !MATERIALS.includes(value as (typeof MATERIALS)[number])) return;

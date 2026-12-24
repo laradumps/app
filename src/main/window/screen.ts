@@ -1,92 +1,30 @@
-import { app, BrowserWindow, BrowserWindowConstructorOptions, ipcMain, nativeTheme } from 'electron';
-import { join, resolve } from 'path';
-import { format } from 'url';
+import { BrowserWindow, BrowserWindowConstructorOptions } from 'electron';
+import { isMac } from '../platform';
 import * as settings from '../settings';
-import { windowsChrome, windowsMaterial } from './chrome';
+import { applyBlur, loadPage, pagePreferences, windowsChrome } from './chrome';
 import { appIconPath } from './app-icon';
-
-const isDev = process.env.NODE_ENV === 'development';
-const isMac: boolean = process.platform === 'darwin';
 
 export const SCREEN_WIDTH = 880;
 export const SCREEN_HEIGHT = 746;
 
-let screenWindowOptions: BrowserWindowConstructorOptions;
-
-const createScreenWindow = (screen: String) => {
-    screenWindowOptions = {
+export const createScreenWindow = (screen: string): BrowserWindow => {
+    const options: BrowserWindowConstructorOptions = {
         width: SCREEN_WIDTH,
         height: SCREEN_HEIGHT,
         show: false,
         resizable: true,
         alwaysOnTop: true,
-        ...(isMac ? { titleBarStyle: 'hiddenInset' as const } : {}),
-        webPreferences: {
-            spellcheck: true,
-            contextIsolation: true,
-            nodeIntegration: false,
-            sandbox: true,
-            preload: resolve(__dirname, 'preload.cjs')
-        }
+        ...(isMac ? { titleBarStyle: 'hiddenInset' as const, trafficLightPosition: { x: 12, y: 11 } } : {}),
+        icon: appIconPath(settings.getSettings().app_icon),
+        webPreferences: pagePreferences
     };
 
-    screenWindowOptions.icon = appIconPath(settings.getSettings().app_icon);
+    windowsChrome(options);
+    const blurActive = applyBlur(options);
 
-    windowsChrome(screenWindowOptions);
-
-    if (isMac) {
-        screenWindowOptions.trafficLightPosition = { x: 12, y: 11 };
-    }
-
-    const blurActive =
-        !!settings.getSettings().window_blur &&
-        (isMac || process.platform === 'win32') &&
-        !nativeTheme.prefersReducedTransparency;
-    if (blurActive) {
-        screenWindowOptions.backgroundColor = '#00000000';
-        if (isMac) {
-            const validModes: BrowserWindowConstructorOptions['vibrancy'][] = [
-                'fullscreen-ui',
-                'hud',
-                'sidebar',
-                'under-window'
-            ];
-            const stored = settings.getSettings().window_blur_mode as BrowserWindowConstructorOptions['vibrancy'];
-            screenWindowOptions.vibrancy = validModes.includes(stored) ? stored : 'under-window';
-            screenWindowOptions.visualEffectState = 'followWindow';
-        } else {
-            screenWindowOptions.backgroundMaterial = windowsMaterial(settings.getSettings().window_blur_mode);
-        }
-    }
-
-    const window = new BrowserWindow(screenWindowOptions);
-
+    const window = new BrowserWindow(options);
     window.setMenu(null);
-
-    const qs = `screen=${screen}${blurActive ? '&blur=1' : ''}`;
-    window.loadURL(
-        isDev
-            ? `http://localhost:4999?${qs}`
-            : format({
-                  pathname: join(__dirname, 'app', 'index.html'),
-                  protocol: 'file:',
-                  slashes: true
-              }) + `?${qs}`
-    );
-
-    ipcMain.on('screen-window:toggle-always-on-top', (event, arg) => {
-        if (!window.isDestroyed()) {
-            setTimeout(() => window.setAlwaysOnTop(arg), 200);
-        }
-    });
-
-    ipcMain.on('screen-window:is-always-on-top', (): void => {
-        if (!window.isDestroyed()) {
-            window.webContents.send('screen-window:is-always-on-top', { is_always_on_top: window.isAlwaysOnTop() });
-        }
-    });
+    loadPage(window, `screen=${screen}${blurActive ? '&blur=1' : ''}`);
 
     return window;
 };
-
-export { createScreenWindow };

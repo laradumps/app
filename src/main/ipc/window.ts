@@ -40,70 +40,51 @@ export function registerWindowHandlers(deps: WindowHandlersDeps): void {
         sendScreenWindowUpdate(args.screen, args.payload, args.logs, args.append, args.limit);
     });
 
-    ipcMain.on('screen-window:show', (_event, arg) => {
-        const mainWindow = deps.getMainWindow();
-        let screenWindow: BrowserWindow;
-        const screenExist = deps.windowsMap.has(arg.screen);
+    const openScreenWindow = (screen: string): BrowserWindow => {
+        const screenWindow = createScreenWindow(screen);
+        const primary = electronScreen.getPrimaryDisplay().id;
+        const external = electronScreen.getAllDisplays().find((display) => display.id !== primary);
 
-        if (!screenExist) {
-            screenWindow = createScreenWindow(arg.screen);
-            if (arg.position.length > 0) {
-                !screenWindow.isDestroyed() && screenWindow.setPosition(arg.position.x, arg.position.y);
-            } else {
-                const displays = electronScreen.getAllDisplays();
-                const externalDisplay = displays.find((d) => d.id !== electronScreen.getPrimaryDisplay().id);
-
-                if (externalDisplay) {
-                    const { x, y, width, height } = externalDisplay.bounds;
-                    const windowWidth = SCREEN_WIDTH;
-                    const windowHeight = SCREEN_HEIGHT;
-                    const newX = x + (width - windowWidth) / 2;
-                    const newY = y + (height - windowHeight) / 2;
-                    !screenWindow.isDestroyed() &&
-                        screenWindow.setBounds({ x: newX, y: newY, width: windowWidth, height: windowHeight });
-                } else {
-                    !screenWindow.isDestroyed() && screenWindow.center();
-                }
-            }
+        if (external) {
+            const { x, y, width, height } = external.bounds;
+            screenWindow.setBounds({
+                x: x + (width - SCREEN_WIDTH) / 2,
+                y: y + (height - SCREEN_HEIGHT) / 2,
+                width: SCREEN_WIDTH,
+                height: SCREEN_HEIGHT
+            });
         } else {
-            screenWindow = deps.windowsMap.get(arg.screen)!;
-            if (!screenWindow || screenWindow.isDestroyed()) {
-                screenWindow = createScreenWindow(arg.screen);
-            }
-        }
-
-        if (!screenWindow.isDestroyed() && !screenWindow.isVisible()) {
-            screenWindow.show();
-        }
-
-        if (!screenWindow.isDestroyed() && deps.isDev) {
-            screenWindow.webContents.openDevTools();
-        }
-
-        deps.windowsMap.set(arg.screen, screenWindow);
-
-        const sendEnableMessage = () => {
-            if (!screenWindow.isDestroyed()) {
-                screenWindow.webContents.send('app:screen-window-enable', {
-                    screen: arg.screen,
-                    payload: arg.payload,
-                    logs: arg.logs || {}
-                });
-            }
-        };
-
-        if (!screenWindow.isDestroyed()) {
-            screenExist ? sendEnableMessage() : screenWindow.webContents.once('did-finish-load', () => sendEnableMessage());
+            screenWindow.center();
         }
 
         screenWindow.on('closed', () => {
-            deps.windowsMap.delete(arg.screen);
-            try {
-                if (mainWindow && !mainWindow.isDestroyed()) {
-                    mainWindow.webContents.send('screen-window:closed', arg.screen);
-                }
-            } catch {}
+            deps.windowsMap.delete(screen);
+            const mainWindow = deps.getMainWindow();
+            if (mainWindow && !mainWindow.isDestroyed()) {
+                mainWindow.webContents.send('screen-window:closed', screen);
+            }
         });
+
+        deps.windowsMap.set(screen, screenWindow);
+        return screenWindow;
+    };
+
+    ipcMain.on('screen-window:show', (_event, arg) => {
+        const existing = deps.windowsMap.get(arg.screen);
+        const screenWindow = existing ?? openScreenWindow(arg.screen);
+
+        if (!screenWindow.isVisible()) screenWindow.show();
+        if (deps.isDev) screenWindow.webContents.openDevTools();
+
+        const enable = () =>
+            screenWindow.webContents.send('app:screen-window-enable', {
+                screen: arg.screen,
+                payload: arg.payload,
+                logs: arg.logs || {}
+            });
+
+        if (existing) enable();
+        else screenWindow.webContents.once('did-finish-load', enable);
     });
 
     ipcMain.on('main:toggle-always-on-top', (_event, arg) => {

@@ -19,5 +19,5 @@ export function openNewScreenWindow(
 ): void {
     screenStore.hidden(screen);
     screenStore.markDetached(screen);
-    ipc.send('screen-window:show', { screen, ...data, position: {} });
+    ipc.send('screen-window:show', { screen, ...data });
 }

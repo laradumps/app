@@ -66,8 +66,7 @@ export function useScreenNavigation() {
             screen,
             payload: deepClone(payloadStore.get(screen)),
             logs: deepClone(logStore.all),
-            profiles: deepClone(profileStore.profiles),
-            position: {}
+            profiles: deepClone(profileStore.profiles)
         });
 
         if (screen === screenStore.screen) toggleScreen(screenStore.getNext(screen)?.screen_name ?? 'home');

@@ -11,7 +11,7 @@ const KNOWN_INTERNAL_MAIN_ON = new Set(['dump', 'dump_group']);
 const KNOWN_UNUSED_SEND = new Set(['storage.get-app-url']);
 const KNOWN_UNUSED_INVOKE = new Set();
 const KNOWN_UNUSED_RECEIVE = new Set(['storage.get-app-url.reply']);
-const TEMPLATE_WINDOW_PREFIXES = ['main', 'screen-window'];
+const TEMPLATE_WINDOW_PREFIXES = ['main'];
 
 function walkSourceFiles(dir) {
     const out = [];

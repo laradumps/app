@@ -1,10 +1,7 @@
 import { BrowserWindow, ipcMain, screen } from 'electron';
-import { join, resolve } from 'path';
-import { format } from 'url';
 import { getTrayBounds } from '../tray';
 import * as settings from '../settings';
-
-const isDev = process.env.NODE_ENV === 'development';
+import { loadPage, pagePreferences } from './chrome';
 
 const WINDOW_WIDTH = 380;
 const INITIAL_HEIGHT = 120;
@@ -79,26 +76,12 @@ const createWindow = (): BrowserWindow => {
         alwaysOnTop: true,
         skipTaskbar: true,
         fullscreenable: false,
-        webPreferences: {
-            contextIsolation: true,
-            nodeIntegration: false,
-            sandbox: true,
-            preload: resolve(__dirname, 'preload.cjs')
-        }
+        webPreferences: pagePreferences
     });
 
     win.setMenu(null);
 
-    const qs = 'notification=1';
-    win.loadURL(
-        isDev
-            ? `http://localhost:4999?${qs}`
-            : format({
-                  pathname: join(__dirname, 'app', 'index.html'),
-                  protocol: 'file:',
-                  slashes: true
-              }) + `?${qs}`
-    );
+    loadPage(win, 'notification=1');
 
     win.webContents.on('did-finish-load', () => {
         if (!win.isDestroyed()) {

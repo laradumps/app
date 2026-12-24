@@ -4,6 +4,7 @@ import os from 'os';
 import fs from 'fs';
 import { exec, execFile } from 'child_process';
 import { createLogger, type Logger } from './logger';
+import { isLinux, isMac, isWindows } from './platform';
 import { withFileMovedAside } from './config-backup';
 import {
     failureDetail,
@@ -16,15 +17,13 @@ import {
 } from './project-checks';
 import { composerRequire } from '../shared/install-command';
 
-const isWindows = process.platform === 'win32';
-
 let shellPath: Promise<string> | null = null;
 
 const readLoginShellPath = (): Promise<string> =>
     new Promise((resolve) => {
         if (isWindows) return resolve('');
 
-        const shell = process.env.SHELL || (process.platform === 'linux' ? '/bin/bash' : '/bin/zsh');
+        const shell = process.env.SHELL || (isLinux ? '/bin/bash' : '/bin/zsh');
         const child = execFile(
             shell,
             ['-ilc', 'printf "__LD_PATH__%s__LD_PATH__" "$PATH"'],
@@ -83,9 +82,7 @@ const notifyOnce = (title: string, body: string) => {
 };
 
 const buildPath = async (): Promise<string> => {
-    const isDarwin = process.platform === 'darwin';
-    const isLinux = process.platform === 'linux';
-    const staticPaths = isDarwin
+    const staticPaths = isMac
         ? '/opt/homebrew/bin:/usr/local/bin:/opt/local/bin:/usr/bin:/bin:/usr/sbin:/sbin'
         : isLinux
           ? '/usr/local/bin:/usr/bin:/bin'

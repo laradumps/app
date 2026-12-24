@@ -20,7 +20,7 @@ import {
 } from './crash-report';
 import { autoUpdater } from 'electron-updater';
 import { navigationDecision } from './external-url';
-import { windowsChrome, windowsMaterial } from './window/chrome';
+import { applyBlur, loadPage, pagePreferences, windowsChrome } from './window/chrome';
 import { windowsTaskbar } from './window/windows-taskbar';
 import { appIconPath, applyAppIcon } from './window/app-icon';
 import { isLinux, isMac, isWindows } from './platform';
@@ -30,7 +30,7 @@ import { openExternalSafe, registerFileHandlers } from './ipc/files';
 import { registerProjectHandlers } from './ipc/project';
 import { registerWindowHandlers } from './ipc/window';
 
-import { join, resolve } from 'path';
+import { join } from 'path';
 import fs from 'fs';
 import * as ssh from './ssh';
 
@@ -50,7 +50,6 @@ import { bindHttpWindow, closeHttpServer, setRendererReady, startHttpServer, typ
 
 import { createMenu } from './main-menu';
 import * as notificationWindow from './window/notification';
-import { format } from 'url';
 import { LENS_ONLY_TYPES, RETIRED_TYPES, isDumpType } from '../shared/dumpTypes';
 import { passesHibernation } from './tray-status';
 
@@ -195,12 +194,7 @@ function createWindow(): BrowserWindow {
         alwaysOnTop: false,
         center: true,
         ...(isMac ? { titleBarStyle: 'hiddenInset' as const } : {}),
-        webPreferences: {
-            contextIsolation: true,
-            nodeIntegration: false,
-            sandbox: true,
-            preload: resolve(__dirname, 'preload.cjs')
-        },
+        webPreferences: pagePreferences,
         show: false,
         icon: appIconPath(settings.getSettings().app_icon)
     };
@@ -216,25 +210,7 @@ function createWindow(): BrowserWindow {
         }
     }
 
-    blurActive =
-        !!settings.getSettings().window_blur && (isMac || isWindows) && !nativeTheme.prefersReducedTransparency;
-    if (blurActive) {
-        browserWindowOptions.backgroundColor = '#00000000';
-        if (isMac) {
-            const validModes: BrowserWindowConstructorOptions['vibrancy'][] = [
-                'fullscreen-ui',
-                'hud',
-                'sidebar',
-                'under-window'
-            ];
-            const stored = settings.getSettings().window_blur_mode as BrowserWindowConstructorOptions['vibrancy'];
-            browserWindowOptions.vibrancy = validModes.includes(stored) ? stored : 'under-window';
-            // Inactive windows lose their material, like every other Mac window.
-            browserWindowOptions.visualEffectState = 'followWindow';
-        } else {
-            browserWindowOptions.backgroundMaterial = windowsMaterial(settings.getSettings().window_blur_mode);
-        }
-    }
+    blurActive = applyBlur(browserWindowOptions);
 
     const window: BrowserWindow = new BrowserWindow(browserWindowOptions);
 
@@ -242,16 +218,7 @@ function createWindow(): BrowserWindow {
 
     applyWindowOpacity(window);
 
-    const qs = `screen=default${blurActive ? '&blur=1' : ''}`;
-    window.loadURL(
-        isDev
-            ? `http://localhost:4999?${qs}`
-            : format({
-                  pathname: join(__dirname, 'app', 'index.html'),
-                  protocol: 'file:',
-                  slashes: true
-              }) + `?${qs}`
-    );
+    loadPage(window, `screen=default${blurActive ? '&blur=1' : ''}`);
 
     window.on('moved', (): void => {
         if (!isMac) return;
