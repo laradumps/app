@@ -177,7 +177,7 @@ const onOtherContextOpen = (e: Event) => {
 
 const props = defineProps<{
     payload: Payload;
-    showTime: boolean;
+    showTime?: boolean;
     fileInHeader?: boolean;
     burstRole?: 'single' | 'first' | 'middle' | 'last';
     burstCount?: number;
@@ -472,7 +472,7 @@ onUnmounted(() => {
                     "
                 >
                     <span
-                        v-if="!isCleanDump && !settingsStore.settings.grouped_by_time"
+                        v-if="!isCleanDump && showTime"
                         class="shrink-0 font-medium tabular-nums text-base-content/55"
                         >{{ dayjs(payload.date_time).format('HH:mm:ss') }}</span
                     >
@@ -604,7 +604,7 @@ onUnmounted(() => {
                         class="ld-mac-meta-tail ml-auto flex shrink-0 items-center gap-2 transition-opacity group-hover/item:opacity-0"
                     >
                         <span
-                            v-if="settingsStore.settings.grouped_by_time"
+                            v-if="!showTime"
                             class="ld-mac-meta-time tabular-nums text-ld-xs text-base-content/45"
                             :title="dayjs(payload.date_time).format('YYYY-MM-DD HH:mm:ss')"
                             >{{

@@ -55,10 +55,7 @@ const burstRoleFor = (idx: number, total: number, collapsed: boolean): 'single' 
         data-ld-part="dumps"
         class="w-full mb-10"
         v-if="dumpsBagFiltered.length > 0"
-        :class="{
-            'flex flex-col-reverse': settingsStore.settings.dump_order === 'normal',
-            'pt-2': !settingsStore.settings.grouped_by_time && !isCleanDump
-        }"
+        :class="{ 'flex flex-col-reverse': settingsStore.settings.dump_order === 'normal' }"
     >
         <div
             v-for="(group, groupKey) in groupedDumps"
@@ -66,7 +63,7 @@ const burstRoleFor = (idx: number, total: number, collapsed: boolean): 'single' 
             class="w-full"
         >
             <div
-                v-if="!isCleanDump && settingsStore.settings.grouped_by_time && group.length > 1"
+                v-if="!isCleanDump && group.length > 1"
                 data-ld-part="group"
                 class="z-70 flex items-center gap-2.5 py-2 text-xs bg-base-200 ld-on-surface backdrop-blur-md"
                 :class="[props.groupStickyClass, 'pl-10 pr-4']"
@@ -118,7 +115,6 @@ const burstRoleFor = (idx: number, total: number, collapsed: boolean): 'single' 
                 <DumpItem
                     class="w-full group text-sm"
                     :payload="payload"
-                    :show-time="!settingsStore.settings.grouped_by_time"
                     :file-in-header="
                         !isCleanDump && nativeSkin && groupKey !== 'ungrouped' && groupFile(group) !== null
                     "

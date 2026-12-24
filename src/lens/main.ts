@@ -128,13 +128,7 @@ function openDrawer(boot: LensBoot) {
     const pinia = createPinia();
     app.use(pinia);
 
-    const settings = keepAttributes(
-        document.documentElement,
-        ['data-theme', 'data-ld-font', 'style'],
-        () => useSettingsStore(pinia).settings
-    );
-    // Payloads carry no date_time, and the request list already groups them.
-    settings.grouped_by_time = false;
+    keepAttributes(document.documentElement, ['data-theme', 'data-ld-font', 'style'], () => useSettingsStore(pinia));
     app.use(i18n);
     app.directive('safe-html', vSafeHtml);
     app.provide('lensDrawerOpen', drawerOpen);

@@ -33,8 +33,7 @@ export default {
         show_badge_count: '显示徽章计数 (macOS, linux)',
         show_ssh_button: '显示 SSH 按钮',
         dumps: 'Dumps',
-        shortcut_placeholder: '在此输入...',
-        grouped_by_time: '按时间分组'
+        shortcut_placeholder: '在此输入...'
     },
     copy: '复制',
     delete: '删除',
