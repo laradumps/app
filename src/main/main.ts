@@ -218,20 +218,32 @@ function createWindow(): BrowserWindow {
 
     loadPage(window, `screen=default${blurActive ? '&blur=1' : ''}`);
 
+    let bounds = {};
+    let boundsTimer: ReturnType<typeof setTimeout> | undefined;
+    const saveBounds = () => {
+        clearTimeout(boundsTimer);
+        if (Object.keys(bounds).length === 0) return;
+        settings.setSettings({ ...settings.getSettings(), ...bounds });
+        bounds = {};
+    };
+    const saveBoundsSoon = (changed: Record<string, number>) => {
+        Object.assign(bounds, changed);
+        clearTimeout(boundsTimer);
+        boundsTimer = setTimeout(saveBounds, 300);
+    };
+
     window.on('moved', (): void => {
         if (!isMac) return;
         const [window_x, window_y] = window.getPosition();
-        settings.setSettings({ ...settings.getSettings(), window_x, window_y });
+        saveBoundsSoon({ window_x, window_y });
     });
 
     window.on('resize', (): void => {
-        const [width, height] = window.getSize();
-        settings.setSettings({
-            ...settings.getSettings(),
-            window_width: width,
-            window_height: height
-        });
+        const [window_width, window_height] = window.getSize();
+        saveBoundsSoon({ window_width, window_height });
     });
+
+    window.on('close', saveBounds);
 
     // DevTools fires did-start-loading and the page does not remount, so renderer:ready
     // would stay false and dumps would sit in the buffer.
