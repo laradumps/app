@@ -6,7 +6,6 @@ export type {
     XdebugEnvironmentInfo,
     XdebugEnvKind,
     XdebugInstallStrategy,
-    XdebugPlannedAction,
     XdebugRestartStrategy,
     XdebugRuntime,
     XdebugSetupPlan,
