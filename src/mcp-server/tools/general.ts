@@ -1,69 +1,18 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
-import { fetchData, API_URL } from '../utils.js';
+import { failure, fetchData, json, text } from '../utils.js';
 
-type McpTextContent = {
-    type: 'text';
-    text: string;
-};
-
-type McpToolResponse = {
-    content: McpTextContent[];
-};
-
-function textResponse(text: string): McpToolResponse {
-    return {
-        content: [
-            {
-                type: 'text',
-                text
-            }
-        ]
-    };
-}
-
-function errorResponse(error: unknown): McpToolResponse {
-    const message = error instanceof Error ? error.message : typeof error === 'string' ? error : JSON.stringify(error);
-
-    return textResponse(`Error: ${message}`);
-}
-
-async function fetchTool(endpoint: string, limit?: number): Promise<McpToolResponse> {
+async function fetchTool(endpoint: string, limit?: number) {
     const data = await fetchData(endpoint);
+    if (data.error) return failure(data.error);
 
-    if (data.error) {
-        return errorResponse(data.error);
-    }
-
-    if (limit) {
-        let items = Array.isArray(data) ? data : Object.values(data);
-        items = items.slice(-limit);
-        return textResponse(JSON.stringify(items, null, 2));
-    }
-
-    return textResponse(JSON.stringify(data, null, 2));
+    return json(limit ? data.slice(-limit) : data);
 }
 
-async function executeCommand(endpoint: string, successMessage: string): Promise<McpToolResponse> {
-    try {
-        const response = await fetch(`${API_URL}/${endpoint}`, {
-            method: 'POST'
-        });
+async function executeCommand(endpoint: string, successMessage: string) {
+    const data = await fetchData(endpoint, {});
 
-        if (!response.ok) {
-            return errorResponse(`HTTP Error: ${response.statusText}`);
-        }
-
-        const data = await response.json();
-
-        if (data.error) {
-            return errorResponse(data.error);
-        }
-
-        return textResponse(successMessage);
-    } catch (error) {
-        return errorResponse(error);
-    }
+    return data.error ? failure(data.error) : text(successMessage);
 }
 
 export function registerGeneralTools(server: McpServer) {
@@ -107,12 +56,9 @@ export function registerGeneralTools(server: McpServer) {
         },
         async ({ env, action }) => {
             const data = await fetchData('toggle-env', { env, action });
+            if (data.error) return failure(data.error);
 
-            if (data.error) {
-                return errorResponse(data.error);
-            }
-
-            return textResponse(`Successfully set ${env} to ${data.enabled ? 'enabled' : 'disabled'}`);
+            return text(`Successfully set ${env} to ${data.enabled ? 'enabled' : 'disabled'}`);
         }
     );
 }

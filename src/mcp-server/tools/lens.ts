@@ -1,8 +1,6 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
-import { fetchData } from '../utils.js';
-
-const text = (value: string) => ({ content: [{ type: 'text' as const, text: value }] });
+import { failure, fetchData, text } from '../utils.js';
 
 /**
  * Lens: what the Laravel package recorded per request (queries, N+1, errors, logs, jobs, HTTP calls, timeline),
@@ -40,7 +38,7 @@ export function registerLensTools(server: McpServer) {
             const query = params.toString();
 
             const data = await fetchData(`lens/requests${query ? `?${query}` : ''}`);
-            if (data.error) return text(`Error: ${data.error}`);
+            if (data.error) return failure(data.error);
             if (!Array.isArray(data.rows) || data.rows.length === 0) return text('No Lens requests match.');
 
             return text(JSON.stringify(data, null, 2) + '\n\nNext: lens_request with one of these ids (or "latest").');
@@ -60,7 +58,7 @@ export function registerLensTools(server: McpServer) {
         },
         async ({ id }) => {
             const data = await fetchData(`lens/requests/${encodeURIComponent(id)}`);
-            if (data.error) return text(`Error: ${data.error}`);
+            if (data.error) return failure(data.error);
             return text(typeof data.markdown === 'string' ? data.markdown : JSON.stringify(data, null, 2));
         }
     );

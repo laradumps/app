@@ -10,12 +10,6 @@ import { listenMcp } from './listen';
 import http from 'http';
 import crypto from 'crypto';
 
-export interface McpServerInstance {
-    server: McpServer | null;
-    httpServer: http.Server | null;
-    stop: () => void;
-}
-
 export interface McpHandler {
     handle: http.RequestListener;
     stop: () => Promise<void>;
@@ -166,30 +160,19 @@ export function createMcpHandler(logger: Logger = console.error): McpHandler {
     return { handle: app, stop: closeSessions };
 }
 
-export async function createMcpServer(port: number = 0, logger: Logger = console.error): Promise<McpServerInstance> {
+async function runStandalone(port: number, logger: Logger = console.error): Promise<void> {
     logger('Creating MCP Server instance...');
 
     if (port > 0) {
         const handler = createMcpHandler(logger);
-        const httpServer = await listenMcp(handler.handle, port);
+        await listenMcp(handler.handle, port);
         logger(`LaraDumps MCP Server running on Streamable HTTP mode at http://127.0.0.1:${port}/mcp`);
-
-        return {
-            server: null,
-            httpServer,
-            stop: async () => {
-                await handler.stop();
-                httpServer.close();
-            }
-        };
+        return;
     }
 
     logger('Stdio mode - For standalone/Claude Desktop execution');
-    const stdioServer = buildServer();
-    await stdioServer.connect(new StdioServerTransport());
+    await buildServer().connect(new StdioServerTransport());
     logger('LaraDumps MCP Server running on Stdio mode');
-
-    return { server: stdioServer, httpServer: null, stop: () => stdioServer.close() };
 }
 
 const isStandalone = process.argv[1]?.endsWith('mcp-server.js');
@@ -207,7 +190,7 @@ if (isStandalone) {
     const portIndex = args.indexOf('--port');
     const port = portIndex !== -1 ? parseInt(args[portIndex + 1], 10) : 0;
 
-    createMcpServer(port).catch((err) => {
+    runStandalone(port).catch((err) => {
         console.error('Server failed to start:', err);
         process.exit(1);
     });
