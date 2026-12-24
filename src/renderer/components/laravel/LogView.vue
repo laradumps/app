@@ -4,21 +4,16 @@ import { computed, ref, watch, nextTick, onMounted } from 'vue';
 import dayjs from 'dayjs';
 import {
     PlayIcon,
-    ClipboardDocumentIcon,
-    CheckIcon,
-    ChevronDownIcon,
     ArrowPathIcon,
-    FolderOpenIcon,
     ExclamationTriangleIcon,
     DocumentMinusIcon,
     EllipsisHorizontalIcon
 } from '@heroicons/vue/24/outline';
 
 import { Log, useLogStore } from '@/store/logs';
-import { useTailLogStore, DiscoveredLogFile } from '@/store/tail-log';
+import { useTailLogStore } from '@/store/tail-log';
 import ViewToolbar from '@/components/common/ViewToolbar.vue';
 import PauseBanner from '@/components/common/PauseBanner.vue';
-import MenuRow from '@/components/navbar/MenuRow.vue';
 import { useColorStore } from '@ui/stores/colors';
 import ThemeBuddyGroups from '@/components/theme/ThemeBuddyGroups.vue';
 import { useThemeLayout } from '@ui/composables/useThemeLayout';
@@ -29,13 +24,12 @@ import ListTail from '@/components/app/ListTail.vue';
 import { useGlobalSearchStore } from '@ui/stores/global-search';
 import IconPause from '@/components/Icons/IconPause.vue';
 import { usePauseLogsStore } from '@/store/pauses';
-import DumpQuery from '@ui/dumps/DumpQuery.vue';
 import DumpLink from '@ui/dumps/DumpLink.vue';
 import RepeatBadge from '@ui/repeats/RepeatBadge.vue';
-import RepeatOccurrences from '@ui/repeats/RepeatOccurrences.vue';
-import CodeSnippetPanel from '@/components/laravel/CodeSnippet.vue';
-import { copyLogToMarkdown } from '@/utils/logToMarkdown';
-import { isDumpTree } from '@ui/utils/dumpTree';
+import LogDetails from '@/components/laravel/LogDetails.vue';
+import LogOption from '@/components/laravel/LogOption.vue';
+import TailFilePicker from '@/components/laravel/TailFilePicker.vue';
+import { BUCKET_DOT, showOrigin } from '@/components/laravel/logRow';
 import { matchesLogSearch } from '@ui/utils/searchMatchers';
 import { levelClasses, levelBucket, LEVEL_BUCKETS, type LevelBucket } from '@ui/utils/logLevel';
 import { useSettingsStore } from '@ui/stores/settings';
@@ -72,18 +66,7 @@ const store = computed(() => (isTail.value ? tailLogStore : logStore));
 const expandedLogId = ref<string | null>(null);
 const { isOpen, toggle: toggleLogExpand, onRowKeydown } = useRowExpand(expandedLogId);
 const levelFilter = ref<LevelBucket | null>(null);
-const copiedLogId = ref<string | null>(null);
-const detailTab = ref<Record<string, 'context' | 'request'>>({});
-const activeDetailTab = (log: Log): 'context' | 'request' => {
-    const saved = detailTab.value[log.log_id];
-    if (saved) return saved;
-    if (contextOf(log)) return 'context';
-    if (hasRequest(log)) return 'request';
-    return 'context';
-};
-const setDetailTab = (id: string, tab: 'context' | 'request') => {
-    detailTab.value[id] = tab;
-};
+const detailTab = ref<Record<string, 'context' | 'request' | undefined>>({});
 
 const sourceLogs = computed<Record<string, Log>>(() => {
     if (props.inScreenWindow) return props.items || {};
@@ -125,9 +108,9 @@ const logs = computed(() => {
         )
         .filter((log) => matchesLogSearch(log, term))
         .filter((log) => levelFilter.value === null || levelBucket(log.level) === levelFilter.value)
-        .sort(
-            (a, b) => new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime() || seq(b) - seq(a)
-        );
+        .map((log) => ({ log, time: new Date(log.created_at || 0).getTime() }))
+        .sort((a, b) => b.time - a.time || seq(b.log) - seq(a.log))
+        .map(({ log }) => log);
 });
 
 const visibleLimit = ref(logStore.pageSize);
@@ -245,16 +228,6 @@ const toggleLevelBuddy = (dot: string) => {
     handleConfigChanged('app.observers.logs', Object.fromEntries(controls.map((control) => [control.key, observe])));
 };
 
-const copyToMarkdown = async (log: Log) => {
-    try {
-        await copyLogToMarkdown(log);
-        copiedLogId.value = log.log_id;
-        setTimeout(() => (copiedLogId.value = null), 2000);
-    } catch (error) {
-        console.error('Failed to copy:', error);
-    }
-};
-
 const clear = () => {
     if (!isTail.value && pauseLogsStore.is_paused) pauseLogsStore.toggle();
 
@@ -264,55 +237,6 @@ const clear = () => {
     visibleLimit.value = logStore.pageSize;
 };
 
-const showOrigin = (log: Log) => {
-    const { class_name, line } = log.ide_handle;
-    return class_name !== 'empty' && !(class_name === 'unknown' && String(line) === '0');
-};
-
-const rawContext = (log: Log): any => (Array.isArray(log.context) ? log.context[0] : log.context);
-
-const isEmptyTree = (context: any) =>
-    isDumpTree(context) && context.ld !== null && (context.ld as any).t === 'a' && !(context.ld as any).n;
-
-const contextOf = (log: Log) => {
-    const context = rawContext(log);
-    return context && !isEmptyTree(context) ? context : null;
-};
-
-const canCopy = (log: Log) => Boolean(log.code_snippet?.length) && !isEmptyTree(rawContext(log));
-
-const hasRequest = (log: Log) =>
-    Boolean(
-        log.requests &&
-        ((log.requests as any).headers ||
-            (log.requests as any).body ||
-            Object.keys((log.requests as any)?.routeContext || {}).length > 0 ||
-            (log.queries && log.queries.length > 0))
-    );
-
-const fileName = computed(() => tailLogStore.filePath.split(/[\\/]/).pop() || '');
-
-const refreshFiles = () => tailLogStore.refreshFiles(currentProjectStore.projectInfo?.path);
-
-const blurMenu = () => (document.activeElement as HTMLElement)?.blur();
-
-const selectFile = (filePath: string) => {
-    blurMenu();
-    if (!filePath || filePath === tailLogStore.filePath) return;
-    tailLogStore.setMeta({ filePath });
-    window.ipcRenderer.send('tail-log:start', { filePath, projectPath: currentProjectStore.projectInfo?.path });
-};
-
-const shortDir = (file: DiscoveredLogFile) => {
-    const home = currentProjectStore.projectInfo?.path ?? '';
-    return home && file.dir.startsWith(home) ? file.dir.slice(home.length).replace(/^[\\/]/, '') || '.' : file.dir;
-};
-
-const pickFile = () => {
-    window.ipcRenderer.send('tail-log:pick-file');
-    blurMenu();
-};
-
 const clearFile = async () => {
     if (await confirmAction(t('confirm.empty_log_title'), t('confirm.empty_log_message'))) {
         window.ipcRenderer.send('tail-log:clear-file');
@@ -320,15 +244,8 @@ const clearFile = async () => {
 };
 
 onMounted(() => {
-    if (isTail.value) refreshFiles();
+    if (isTail.value) tailLogStore.refreshFiles(currentProjectStore.projectInfo?.path);
 });
-
-const BUCKET_DOT: Record<LevelBucket, string> = {
-    error: 'bg-error',
-    warning: 'bg-warning',
-    info: 'bg-info',
-    debug: 'bg-base-content/35'
-};
 
 const BUCKET_BADGE: Record<LevelBucket, string> = {
     error: 'bg-error/14 text-error',
@@ -437,87 +354,7 @@ const toolButton = (active: boolean) => [
                         </button>
                     </div>
 
-                    <div
-                        v-if="isTail"
-                        class="dropdown dropdown-bottom dropdown-start inline-flex items-center shrink-0"
-                    >
-                        <button
-                            tabindex="0"
-                            type="button"
-                            :aria-label="$t('tail_log.log_files')"
-                            :title="tailLogStore.filePath || $t('tail_log.log_files')"
-                            class="inline-flex items-center gap-1.5 h-6 max-w-36 px-2 rounded-ld-sm border border-base-content/12 bg-base-content/[0.02] font-mono text-ld-xs font-medium leading-none text-base-content/90 hover:bg-base-content/[0.06] cursor-pointer transition-colors"
-                            @click="refreshFiles()"
-                        >
-                            <span
-                                aria-hidden="true"
-                                class="size-1.5 rounded-full bg-success shrink-0"
-                            ></span>
-                            <span class="truncate">{{ fileName || 'laravel.log' }}</span>
-                            <ChevronDownIcon class="size-3 text-base-content/45 shrink-0" />
-                        </button>
-                        <div
-                            tabindex="0"
-                            role="menu"
-                            :aria-label="$t('tail_log.log_files')"
-                            class="dropdown-content mt-2 z-[200] w-72 max-h-[60vh] overflow-y-auto p-1.5 rounded-ld-lg border border-base-content/15 bg-base-300 shadow-2xl"
-                        >
-                            <div class="flex items-center justify-between px-2.5 pt-0.5 pb-1">
-                                <span
-                                    class="text-ld-2xs font-semibold uppercase tracking-[0.06em] text-base-content/40"
-                                    >{{ $t('tail_log.log_files') }}</span
-                                >
-                                <button
-                                    type="button"
-                                    class="grid place-items-center size-5 rounded text-base-content/50 hover:bg-base-content/10 hover:text-base-content cursor-pointer"
-                                    :aria-label="$t('tail_log.rescan')"
-                                    @click.stop="refreshFiles()"
-                                >
-                                    <ArrowPathIcon
-                                        class="size-3"
-                                        :class="{ 'animate-spin': tailLogStore.loadingFiles }"
-                                    />
-                                </button>
-                            </div>
-                            <p
-                                v-if="!tailLogStore.loadingFiles && tailLogStore.availableFiles.length === 0"
-                                class="px-2.5 py-3 text-center text-xs text-base-content/45"
-                            >
-                                {{ $t('tail_log.no_log_files_found') }}
-                            </p>
-                            <button
-                                v-for="file in tailLogStore.availableFiles"
-                                :key="file.path"
-                                type="button"
-                                role="menuitemradio"
-                                :aria-checked="file.path === tailLogStore.filePath"
-                                :title="file.path"
-                                class="flex items-center justify-between gap-2 w-full px-2.5 py-1.5 rounded-md text-xs text-base-content/90 hover:bg-base-content/8 cursor-pointer transition-colors"
-                                @click="selectFile(file.path)"
-                            >
-                                <span class="flex items-center gap-2 min-w-0">
-                                    <CheckIcon
-                                        class="size-3.5 text-primary shrink-0"
-                                        :class="{ invisible: file.path !== tailLogStore.filePath }"
-                                    />
-                                    <span class="truncate font-mono text-ld-xs">{{ file.name }}</span>
-                                </span>
-                                <span class="shrink-0 font-mono text-ld-2xs text-base-content/40">{{
-                                    shortDir(file)
-                                }}</span>
-                            </button>
-                            <div class="my-1.5 h-px bg-base-content/10"></div>
-                            <button
-                                type="button"
-                                role="menuitem"
-                                class="flex items-center gap-2 w-full px-2.5 py-1.5 rounded-md text-xs text-base-content/85 hover:bg-base-content/8 hover:text-base-content cursor-pointer transition-colors"
-                                @click="pickFile()"
-                            >
-                                <FolderOpenIcon class="size-3.5 text-base-content/55 shrink-0" />
-                                <span>{{ $t('tail_log.choose_another_file') }}</span>
-                            </button>
-                        </div>
-                    </div>
+                    <TailFilePicker v-if="isTail" />
                 </div>
             </template>
 
@@ -609,25 +446,11 @@ const toolButton = (active: boolean) => [
                         aria-label="Log options"
                         class="dropdown-content mt-2 z-[200] w-60 max-h-[70vh] overflow-y-auto p-1.5 rounded-ld-lg border border-base-content/15 bg-base-300 shadow-2xl"
                     >
-                        <button
-                            type="button"
-                            role="menuitemcheckbox"
-                            :aria-checked="displayLastLog"
-                            class="flex items-center justify-between gap-3 w-full px-2.5 py-1.5 rounded-md text-xs text-base-content/90 hover:bg-base-content/8 cursor-pointer transition-colors"
-                            @click.stop="displayLastLog = !displayLastLog"
-                        >
-                            <span>Auto expand newest log</span>
-                            <span
-                                aria-hidden="true"
-                                class="relative inline-flex items-center shrink-0 w-7 h-4 rounded-full transition-colors"
-                                :class="displayLastLog ? 'bg-primary' : 'bg-base-content/20'"
-                            >
-                                <span
-                                    class="size-3 rounded-full bg-white shadow-xs transition-transform"
-                                    :class="displayLastLog ? 'translate-x-3.5' : 'translate-x-0.5'"
-                                ></span>
-                            </span>
-                        </button>
+                        <LogOption
+                            label="Auto expand newest log"
+                            :checked="displayLastLog"
+                            @toggle="displayLastLog = !displayLastLog"
+                        />
 
                         <button
                             v-if="isTail && tailLogStore.filePath"
@@ -647,29 +470,13 @@ const toolButton = (active: boolean) => [
                             >
                                 laradumps.yaml · app.observers.logs
                             </p>
-                            <button
+                            <LogOption
                                 v-for="control in yamlLogLevels"
                                 :key="control.key"
-                                type="button"
-                                role="menuitemcheckbox"
-                                :aria-checked="control.enabled"
-                                class="flex items-center justify-between gap-3 w-full px-2.5 py-1.5 rounded-md text-xs text-base-content/90 hover:bg-base-content/8 cursor-pointer transition-colors"
-                                @click.stop="
-                                    handleConfigChanged('app.observers.logs', { [control.key]: !control.enabled })
-                                "
-                            >
-                                <span class="truncate">{{ control.label }}</span>
-                                <span
-                                    aria-hidden="true"
-                                    class="relative inline-flex items-center shrink-0 w-7 h-4 rounded-full transition-colors"
-                                    :class="control.enabled ? 'bg-primary' : 'bg-base-content/20'"
-                                >
-                                    <span
-                                        class="size-3 rounded-full bg-white shadow-xs transition-transform"
-                                        :class="control.enabled ? 'translate-x-3.5' : 'translate-x-0.5'"
-                                    ></span>
-                                </span>
-                            </button>
+                                :label="control.label"
+                                :checked="control.enabled"
+                                @toggle="handleConfigChanged('app.observers.logs', { [control.key]: !control.enabled })"
+                            />
                         </template>
                     </div>
                 </div>
@@ -783,230 +590,11 @@ const toolButton = (active: boolean) => [
                             >
                         </div>
 
-                        <div
+                        <LogDetails
                             v-if="isOpen(log.log_id)"
-                            class="px-3.5 pt-0.5 pb-3.5 flex flex-col gap-2.5"
-                        >
-                            <div
-                                class="grid gap-2.5"
-                                :class="
-                                    log.repeat || contextOf(log) || hasRequest(log)
-                                        ? 'grid-cols-1 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]'
-                                        : 'grid-cols-1'
-                                "
-                            >
-                                <div
-                                    class="min-w-0 overflow-hidden px-3 py-2.5 rounded-lg border border-base-content/10 bg-base-200/80"
-                                >
-                                    <div class="flex items-center justify-between gap-2 mb-2">
-                                        <span
-                                            class="text-ld-2xs font-semibold uppercase tracking-wider text-base-content/40"
-                                            >Message &amp; Stack Trace</span
-                                        >
-                                        <DumpLink
-                                            v-if="showOrigin(log)"
-                                            :ide-handler="log.ide_handle"
-                                            truncate
-                                            :max-length="32"
-                                            class="font-mono text-ld-xs text-info hover:underline"
-                                        />
-                                    </div>
-
-                                    <div
-                                        class="font-mono text-xs leading-[1.55] font-semibold text-base-content whitespace-pre-wrap break-words"
-                                        v-text="log.message"
-                                    ></div>
-
-                                    <CodeSnippetPanel
-                                        v-if="log.code_snippet?.length"
-                                        :key="log.log_id"
-                                        class="mt-2.5"
-                                        :code-snippet="log.code_snippet"
-                                        :ide-handle="log.ide_handle"
-                                        :level-bucket="levelBucket(log.level)"
-                                        :project-path="currentProjectStore.projectInfo?.path"
-                                    />
-                                </div>
-
-                                <div
-                                    v-if="log.repeat || contextOf(log) || hasRequest(log)"
-                                    class="min-w-0 flex flex-col gap-2.5"
-                                >
-                                    <RepeatOccurrences
-                                        v-if="log.repeat"
-                                        :repeat="log.repeat"
-                                        :last="log.created_at"
-                                        :bar="BUCKET_DOT[levelBucket(log.level)]"
-                                    />
-                                    <div
-                                        v-if="contextOf(log) || hasRequest(log)"
-                                        class="min-w-0 max-h-80 overflow-auto px-3 py-2.5 rounded-lg border border-base-content/10 bg-base-200/80"
-                                    >
-                                        <div class="flex items-center justify-between gap-2 mb-2">
-                                            <span
-                                                class="text-ld-2xs font-semibold uppercase tracking-wider text-base-content/40"
-                                                >Details</span
-                                            >
-                                            <div class="flex items-center gap-1">
-                                                <button
-                                                    v-if="contextOf(log)"
-                                                    type="button"
-                                                    class="px-2 py-0.5 rounded-ld-sm border text-ld-xs font-medium cursor-pointer transition-colors"
-                                                    :class="
-                                                        activeDetailTab(log) === 'context'
-                                                            ? 'border-base-content/20 bg-base-content/10 text-base-content'
-                                                            : 'border-base-content/10 text-base-content/55 hover:text-base-content'
-                                                    "
-                                                    @click="setDetailTab(log.log_id, 'context')"
-                                                >
-                                                    {{ $t('tail_log.context') }}
-                                                </button>
-                                                <button
-                                                    v-if="hasRequest(log)"
-                                                    type="button"
-                                                    class="px-2 py-0.5 rounded-ld-sm border text-ld-xs font-medium cursor-pointer transition-colors"
-                                                    :class="
-                                                        activeDetailTab(log) === 'request'
-                                                            ? 'border-base-content/20 bg-base-content/10 text-base-content'
-                                                            : 'border-base-content/10 text-base-content/55 hover:text-base-content'
-                                                    "
-                                                    @click="setDetailTab(log.log_id, 'request')"
-                                                >
-                                                    Request
-                                                </button>
-                                            </div>
-                                        </div>
-
-                                        <div
-                                            v-if="contextOf(log) && activeDetailTab(log) === 'context'"
-                                            class="text-xs font-mono"
-                                            :aria-label="$t('tail_log.context')"
-                                        >
-                                            <div v-safe-html="contextOf(log)"></div>
-                                        </div>
-
-                                        <div
-                                            v-else-if="hasRequest(log) && activeDetailTab(log) === 'request'"
-                                            class="space-y-3 text-xs"
-                                        >
-                                            <div
-                                                v-if="Object.keys(log.requests?.routeContext || {}).length > 0"
-                                                class="space-y-1"
-                                            >
-                                                <span
-                                                    class="text-ld-2xs font-semibold uppercase tracking-wider text-base-content/40"
-                                                    >Routing</span
-                                                >
-                                                <div class="space-y-1 font-mono text-ld-xs">
-                                                    <div
-                                                        v-if="log.requests.routeContext?.routeName"
-                                                        class="flex justify-between gap-2 px-2 py-1 rounded bg-base-content/[0.04]"
-                                                    >
-                                                        <span class="text-base-content/45">route</span>
-                                                        <span class="text-base-content text-right break-all">{{
-                                                            log.requests.routeContext.routeName
-                                                        }}</span>
-                                                    </div>
-                                                    <div
-                                                        v-if="log.requests.routeContext?.controller"
-                                                        class="flex justify-between gap-2 px-2 py-1 rounded bg-base-content/[0.04]"
-                                                    >
-                                                        <span class="text-base-content/45">controller</span>
-                                                        <span class="text-base-content text-right break-all">{{
-                                                            log.requests.routeContext.controller
-                                                        }}</span>
-                                                    </div>
-                                                    <div
-                                                        v-if="log.requests.routeContext?.middleware"
-                                                        class="flex justify-between gap-2 px-2 py-1 rounded bg-base-content/[0.04]"
-                                                    >
-                                                        <span class="text-base-content/45">middleware</span>
-                                                        <span class="text-base-content text-right break-all">{{
-                                                            log.requests.routeContext.middleware
-                                                        }}</span>
-                                                    </div>
-                                                </div>
-                                            </div>
-
-                                            <div
-                                                v-if="
-                                                    log.requests.headers && Object.keys(log.requests.headers).length > 0
-                                                "
-                                                class="space-y-1"
-                                            >
-                                                <span
-                                                    class="text-ld-2xs font-semibold uppercase tracking-wider text-base-content/40"
-                                                    >Headers</span
-                                                >
-                                                <div class="space-y-1 font-mono text-ld-xs">
-                                                    <div
-                                                        v-for="(value, key) in log.requests.headers"
-                                                        :key="key"
-                                                        class="flex justify-between gap-2 px-2 py-1 rounded bg-base-content/[0.04]"
-                                                    >
-                                                        <span class="text-base-content/45 shrink-0">{{ key }}</span>
-                                                        <span class="text-base-content text-right break-all">{{
-                                                            value
-                                                        }}</span>
-                                                    </div>
-                                                </div>
-                                            </div>
-
-                                            <div
-                                                v-if="log.requests.body"
-                                                class="space-y-1"
-                                            >
-                                                <span
-                                                    class="text-ld-2xs font-semibold uppercase tracking-wider text-base-content/40"
-                                                    >Body</span
-                                                >
-                                                <pre
-                                                    class="overflow-x-auto rounded bg-base-content/[0.04] px-2.5 py-1.5 font-mono text-ld-xs text-base-content"
-                                                ><code>{{ log.requests.body }}</code></pre>
-                                            </div>
-
-                                            <div
-                                                v-if="log.queries && log.queries.length > 0"
-                                                class="space-y-1.5"
-                                            >
-                                                <span
-                                                    class="text-ld-2xs font-semibold uppercase tracking-wider text-base-content/40"
-                                                    >Queries</span
-                                                >
-                                                <div
-                                                    v-for="(query, queryIndex) in log.queries"
-                                                    :key="queryIndex"
-                                                    class="rounded bg-base-content/[0.04] p-2"
-                                                >
-                                                    <DumpQuery :query="query" />
-                                                </div>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <div
-                                v-if="canCopy(log)"
-                                class="flex items-center justify-end"
-                            >
-                                <button
-                                    type="button"
-                                    class="inline-flex items-center gap-1.5 h-6 px-2.5 rounded-ld-sm border border-base-content/15 bg-base-content/[0.04] text-ld-xs font-medium text-base-content/80 hover:bg-base-content/10 hover:text-base-content cursor-pointer transition-colors"
-                                    @click="copyToMarkdown(log)"
-                                >
-                                    <CheckIcon
-                                        v-if="copiedLogId === log.log_id"
-                                        class="size-3 text-success"
-                                    />
-                                    <ClipboardDocumentIcon
-                                        v-else
-                                        class="size-3"
-                                    />
-                                    <span>{{ copiedLogId === log.log_id ? 'Copied!' : $t('copy_to_markdown') }}</span>
-                                </button>
-                            </div>
-                        </div>
+                            v-model:tab="detailTab[log.log_id]"
+                            :log="log"
+                        />
                     </li>
                 </ol>
 
