@@ -29,7 +29,6 @@ export function useProjectSwitching(hooks: Hooks = {}) {
 
     const applyActiveProject = (project: Project) => {
         currentProjectStore.set(project);
-        window.ipcRenderer.send('storage.set-active', project.project);
         window.ipcRenderer.send('storage.get-environments', project.path);
         window.ipcRenderer.send('storage.get-yaml', project.path);
         hooks.onActivate?.(project);

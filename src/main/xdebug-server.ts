@@ -1,21 +1,15 @@
 import net from 'net';
-import { EventEmitter } from 'events';
 import { BrowserWindow } from 'electron';
 import { XDebugYml } from '../shared/types/xdebug';
 import { Socket } from 'node:net';
 import { watcherPath } from './watcher';
 
-class XDebugServer extends EventEmitter {
+class XDebugServer {
     private static instance: XDebugServer;
     private serverSocket: net.Server | null = null;
     private clientSocket: net.Socket | null = null;
     private sockets: Set<net.Socket> = new Set();
     private mainWindow: BrowserWindow;
-
-    constructor() {
-        super();
-        this.setMaxListeners(100);
-    }
 
     public static getInstance(): XDebugServer {
         if (!XDebugServer.instance) {
@@ -40,8 +34,6 @@ class XDebugServer extends EventEmitter {
             this.clientSocket = socket;
             this.sockets.add(socket);
             this.mainWindow = mainWindow;
-
-            this.emit('connection');
 
             let buffer = Buffer.alloc(0);
 

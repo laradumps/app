@@ -31,10 +31,8 @@ import { registerProjectHandlers } from './ipc/project';
 import { registerWindowHandlers } from './ipc/window';
 
 import { join } from 'path';
-import fs from 'fs';
 import * as ssh from './ssh';
 
-import './watcher';
 import './ipc';
 
 import * as electronStore from './storage';
@@ -50,7 +48,7 @@ import { bindHttpWindow, closeHttpServer, setRendererReady, startHttpServer, typ
 
 import { createMenu } from './main-menu';
 import * as notificationWindow from './window/notification';
-import { LENS_ONLY_TYPES, RETIRED_TYPES, isDumpType } from '../shared/dumpTypes';
+import { RETIRED_TYPES, isDumpType } from '../shared/dumpTypes';
 import { passesHibernation } from './tray-status';
 
 const isDev: boolean = process.env.NODE_ENV === 'development';
@@ -303,7 +301,7 @@ function revealDump(id: string, screen: string): void {
 
 function dispatchDump(arg: DumpMessage): void {
     if (!arg || !isDumpType(arg.type)) {
-        if (RETIRED_TYPES.includes(arg?.type) || LENS_ONLY_TYPES.includes(arg?.type)) return;
+        if (RETIRED_TYPES.includes(arg?.type)) return;
         console.warn('Ignoring dump with unknown "type":', arg?.type);
         return;
     }
@@ -334,7 +332,6 @@ function setBadgeCount(_count: number): void {
 
 registerDumpHandlers({
     getMainWindow: () => mainWindow,
-    dispatchDump,
     decrementBadge: () => {
         if (badgeCount > 0) badgeCount -= 1;
         setBadgeCount(badgeCount);
@@ -468,10 +465,6 @@ app.on('window-all-closed', (): void => {
 });
 
 app.on('activate', (): void => {
-    if (BrowserWindow.getAllWindows().length === 0) {
-        createWindow();
-        return;
-    }
     if (mainWindow && !mainWindow.isDestroyed() && !mainWindow.isVisible() && process.uptime() > 5) mainWindow.show();
 });
 

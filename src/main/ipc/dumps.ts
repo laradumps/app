@@ -1,22 +1,12 @@
 import { BrowserWindow, ipcMain } from 'electron';
-import type { DumpMessage } from '../http-server';
 
 export interface DumpHandlersDeps {
     getMainWindow: () => BrowserWindow | undefined;
-    dispatchDump: (arg: DumpMessage) => void;
     decrementBadge: () => void;
     incrementBadge: (reset?: boolean) => void;
 }
 
 export function registerDumpHandlers(deps: DumpHandlersDeps): void {
-    ipcMain.on('dump', (_event: Electron.IpcMainEvent, arg: DumpMessage): void => {
-        deps.dispatchDump(arg);
-    });
-
-    ipcMain.on('dump_group', (event: Electron.IpcMainEvent, arg): void => {
-        event.sender.send('dump_group', arg);
-    });
-
     ipcMain.on('badge-icon.decrement', (): void => {
         deps.decrementBadge();
     });

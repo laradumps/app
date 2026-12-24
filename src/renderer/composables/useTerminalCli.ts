@@ -177,7 +177,6 @@ export function useTerminalCli() {
                 );
                 if (found) {
                     currentProjectStore.set(found);
-                    window.ipcRenderer.send('storage.set-active', found.project);
                     window.ipcRenderer.send('storage.get-environments', found.path);
                     window.ipcRenderer.send('storage.get-yaml', found.path);
                     return true;

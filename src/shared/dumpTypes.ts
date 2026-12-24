@@ -48,8 +48,6 @@ export const fromWire = (type: string, body: unknown): string => {
     return SHORT_TYPES[type] ?? type;
 };
 
-export const LENS_ONLY_TYPES: string[] = [];
-
 export const RETIRED_OBSERVERS = [
     'cache',
     'scheduled_commands',
