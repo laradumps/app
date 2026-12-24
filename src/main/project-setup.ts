@@ -3,9 +3,7 @@ import path from 'path';
 import os from 'os';
 import fs from 'fs';
 import { exec, execFile } from 'child_process';
-import { Logger } from './logger/logger';
-import { IpcLogDriver } from './logger/ipc-log-driver';
-import { ConsoleLogDriver } from './logger/console-log-driver';
+import { createLogger, type Logger } from './logger';
 import { withFileMovedAside } from './config-backup';
 import {
     failureDetail,
@@ -175,9 +173,8 @@ const installLaraDumps = async (projectPath: string, logger: Logger): Promise<Ru
             }
         } catch (e) {
             const msg = (e as Error)?.message || String(e);
-            console.warn(`DDEV failed. Retrying with Sail/PHP...`, msg);
             errors.push(`DDEV: ${msg}`);
-            logger.warn(`DDEV failed. Retrying with Sail/PHP...`, msg);
+            logger.warn(`DDEV failed. Retrying with Sail/PHP... Error: ${msg}`);
         }
 
         const sailPath = path.join(projectPath, 'vendor', 'bin', isWindows ? 'sail.bat' : 'sail');
@@ -185,28 +182,24 @@ const installLaraDumps = async (projectPath: string, logger: Logger): Promise<Ru
         if (fs.existsSync(sailPath)) {
             logger.info(`Laravel Sail found. Retrying with Sail...`);
             try {
-                console.log(`Using Sail to run artisan commands.`, sailPath);
                 logger.info(`Using Sail to run artisan commands...`);
                 logger.info(`Executing: ${sailPath} artisan ds:init "${projectPath}"`);
                 await runCommand(`${sailPath} artisan ds:init "${projectPath}"`, projectPath);
                 return 'sail';
             } catch (e) {
                 const msg = (e as Error)?.message || String(e);
-                console.warn(`Sail failed. Retrying with PHP...`, msg);
                 errors.push(`Sail: ${msg}`);
                 logger.warn(`Sail failed. Retrying with PHP... Error: ${msg}`);
             }
         }
 
         try {
-            console.log(`Using PHP to run artisan commands.`, artisanPath);
             logger.info(`Using PHP to run artisan commands: php artisan ds:init "${projectPath}"`);
             await runCommand(`php artisan ds:init "${projectPath}"`, projectPath);
             logger.info(`PHP initialization successful.`);
             return 'php';
         } catch (e) {
             const msg = (e as Error)?.message || String(e);
-            console.warn(`PHP artisan failed. Retrying with LaraDumps binary...`, msg);
             errors.push(`PHP: ${msg}`);
             logger.warn(`PHP artisan failed. Retrying with LaraDumps binary... Error: ${msg}`);
         }
@@ -216,7 +209,6 @@ const installLaraDumps = async (projectPath: string, logger: Logger): Promise<Ru
         ? path.join(projectPath, 'vendor', 'bin', 'laradumps.bat')
         : path.join(projectPath, 'vendor', 'bin', 'laradumps');
 
-    console.log(`Using binary commands.`, bin);
     logger.info(`Using LaraDumps binary: ${bin}`);
 
     if (!fs.existsSync(bin)) {
@@ -328,10 +320,11 @@ const runInstall = async (
 };
 
 const composerAutoInstall = async (mainWindow: BrowserWindow, selectedDir: string): Promise<void> => {
-    const logger = new Logger([
-        new ConsoleLogDriver(),
-        new IpcLogDriver(mainWindow, CHANNELS.PROJECT_SETUP_LOGS, { step: 'setup-logs' })
-    ]);
+    const logger = createLogger((entry) => {
+        if (!mainWindow.isDestroyed()) {
+            mainWindow.webContents.send(CHANNELS.PROJECT_SETUP_LOGS, { step: 'setup-logs', ...entry });
+        }
+    });
     const report = (payload: Record<string, unknown>) =>
         mainWindow.webContents.send(CHANNELS.COMPOSER_AUTO_INSTALL, payload);
 
@@ -391,10 +384,7 @@ const installPickedProject = async (mainWindow: BrowserWindow, projectPath: stri
     const report = (payload: Record<string, unknown>) => {
         if (!mainWindow.isDestroyed()) mainWindow.webContents.send(CHANNELS.PROJECT_INSTALL_PROGRESS, payload);
     };
-    const logger = new Logger([
-        new ConsoleLogDriver(),
-        { log: (entry) => report({ log: `[${entry.level}] ${entry.message}` }) }
-    ]);
+    const logger = createLogger((entry) => report({ log: `[${entry.level}] ${entry.message}` }));
 
     try {
         const installed = await runInstall(projectPath, logger, (step, state, command) =>
