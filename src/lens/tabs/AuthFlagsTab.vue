@@ -1,14 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
 import type { RequestRecord } from '../request-tree';
-
-export type GateRow = {
-    id: string;
-    ability: string;
-    result: 'allowed' | 'denied';
-    target: string;
-    source: string;
-};
+import type { GateRow } from '../recorded-rows';
 
 type CatalogFlag = {
     name: string;

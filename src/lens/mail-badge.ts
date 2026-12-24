@@ -1,4 +1,4 @@
-import type { DynamicScreen } from './tabs/DynamicScreenTab.vue';
+import type { DynamicScreen } from './recorded-rows';
 
 const isMailNotification = (cells: unknown[]) =>
     cells[0] === 'Notification' && String(cells[2] ?? '').startsWith('mail → ');

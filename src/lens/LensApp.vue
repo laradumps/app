@@ -30,9 +30,9 @@ import RequestPicker from './RequestPicker.vue';
 import { setSlowQueryMs, slowQueryMs } from './query-stats';
 import RequestList, { methodOf, SCOPES, type RequestScope } from './RequestList.vue';
 import QueriesTab from './tabs/QueriesTab.vue';
-import AuthFlagsTab, { type GateRow } from './tabs/AuthFlagsTab.vue';
-import CacheTab, { type CacheRow } from './tabs/CacheTab.vue';
-import ArtisanTab, { type ArtisanRow } from './tabs/ArtisanTab.vue';
+import AuthFlagsTab from './tabs/AuthFlagsTab.vue';
+import CacheTab from './tabs/CacheTab.vue';
+import ArtisanTab from './tabs/ArtisanTab.vue';
 import ContextMenu from './ContextMenu.vue';
 import BaselineControl from './BaselineControl.vue';
 import UpdateNotice from './UpdateNotice.vue';
@@ -43,27 +43,27 @@ import HistoryTab from './tabs/HistoryTab.vue';
 import LivewireTab, { type LivewireRow } from './tabs/LivewireTab.vue';
 import InertiaTab from './tabs/InertiaTab.vue';
 import HomeTab from './tabs/HomeTab.vue';
-import DynamicScreenTab, { type DynamicScreen } from './tabs/DynamicScreenTab.vue';
+import DynamicScreenTab from './tabs/DynamicScreenTab.vue';
 import { buildSpans } from './spans';
 import { profileOf } from './profile';
 import LogsTab from './tabs/LogsTab.vue';
 import { mailBadgeCount } from './mail-badge';
 import JobsTab from './tabs/JobsTab.vue';
 import HttpTab from './tabs/HttpTab.vue';
-import { hasDump, jobDuration, jobStatusClasses, logTime, requestLabel, type DataTab } from './records';
+import { logTime, type DataTab } from './records';
+import { artisanRows, cacheRows, gateRows, screensOf } from './recorded-rows';
+import JobCard from './JobCard.vue';
+import SubTabs from './SubTabs.vue';
+import { TAB_ICONS } from './tab-icons';
 import SettingsTab from './tabs/SettingsTab.vue';
 import {
     HIDEABLE_TAB_LABELS,
     hiddenTabsWithCounts,
     readSettings,
     writeSettings,
-    type HideableTab,
-    type LensObserverKey,
-    type LensObserversState,
-    type LensStoreState,
-    type LensPluginState,
-    observerSavedNotice
+    type HideableTab
 } from './settings';
+import { useLensConfig } from './composables/useLensConfig';
 import { useLensTheme } from './composables/useLensTheme';
 import { useLensPolling } from './composables/useLensPolling';
 import { useLensResize } from './composables/useLensResize';
@@ -183,100 +183,26 @@ const savedState = readStoredState();
 
 const settings = ref(readSettings());
 watch(settings, writeSettings);
-const plugins = ref<LensPluginState[]>([]);
-const legacyLivewireOn = ref(false);
-const livewireOn = computed(() => {
-    const plugin = plugins.value.find((entry) => entry.id === 'livewire');
-    return plugin ? plugin.active : legacyLivewireOn.value;
-});
-const inertiaOn = computed(() => plugins.value.some((entry) => entry.id === 'inertia' && entry.active));
-type ConfigDiff = { missing: string[]; removed: string[]; legacy: boolean };
-const configDiff = ref<ConfigDiff | null>(null);
-const configFixing = ref(false);
-const configFixed = ref(false);
-const configDiffCount = computed(() =>
-    configDiff.value
-        ? configDiff.value.missing.length + configDiff.value.removed.length + (configDiff.value.legacy ? 1 : 0)
-        : 0
-);
-const configDiffTitle = computed(() => {
-    if (!configDiff.value) return '';
-    const parts: string[] = [];
-    if (configDiff.value.missing.length) parts.push(`Add: ${configDiff.value.missing.join(', ')}`);
-    if (configDiff.value.removed.length) parts.push(`Prune: ${configDiff.value.removed.join(', ')}`);
-    if (configDiff.value.legacy) parts.push('Migrate v1 → v2');
-    return parts.join(' · ');
-});
-const syncConfig = async () => {
-    if (configFixing.value) return;
-    configFixing.value = true;
-    try {
-        const res = await lensJson('/sync-config', { method: 'POST' });
-        if (res?.ok) {
-            configDiff.value = res.config_diff ?? { missing: [], removed: [], legacy: false };
-            configFixed.value = true;
-            setTimeout(() => (configFixed.value = false), 2500);
-        }
-    } finally {
-        configFixing.value = false;
-    }
-};
-const observers = ref<LensObserversState>({});
-const observerBusy = ref<string | null>(null);
-const observerNotice = ref<string | null>(null);
-const observerError = ref<string | null>(null);
-const store = ref<LensStoreState | null>(null);
-const storeError = ref<string | null>(null);
-const setStoreLimit = async (limitMb: number) => {
-    storeError.value = null;
-    try {
-        const response = await fetch(api.url('/store'), {
-            method: 'POST',
-            headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
-            cache: 'no-store',
-            body: JSON.stringify({ limit_mb: limitMb })
-        });
-        const res = await response.json().catch(() => null);
-        if (response.ok && res?.store) store.value = res.store as LensStoreState;
-        else storeError.value = res?.error ?? `Could not update laradumps.yaml (HTTP ${response.status}).`;
-    } catch {
-        storeError.value = 'Could not update laradumps.yaml.';
-    }
-};
-const toggleYamlObserver = async (key: string) => {
-    if (observerBusy.value) return;
-    observerBusy.value = key;
-    observerNotice.value = null;
-    observerError.value = null;
-    const plugin = plugins.value.find((entry) => entry.id === key);
-    const current = plugin ? plugin.enabled : Boolean(observers.value[key as LensObserverKey]);
-    const nextEnabled = !current;
-    try {
-        const response = await fetch(api.url('/observers'), {
-            method: 'POST',
-            headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
-            cache: 'no-store',
-            body: JSON.stringify({ observer: key, enabled: nextEnabled })
-        });
-        const res = await response.json().catch(() => null);
-        if (response.ok && res?.ok && res.observers && typeof res.observers === 'object') {
-            observers.value = res.observers as LensObserversState;
-            if (Array.isArray(res.plugins)) plugins.value = res.plugins as LensPluginState[];
-            if (typeof res.livewire === 'boolean') legacyLivewireOn.value = res.livewire;
-            observerNotice.value = observerSavedNotice(key, nextEnabled, plugins.value);
-        } else {
-            observerError.value =
-                res?.error ??
-                (response.status === 404
-                    ? 'This project needs the updated laradumps PHP package (POST /observers returned 404).'
-                    : `Could not update laradumps.yaml (HTTP ${response.status}).`);
-        }
-    } catch {
-        observerError.value = 'Could not update laradumps.yaml.';
-    } finally {
-        observerBusy.value = null;
-    }
-};
+const {
+    plugins,
+    legacyLivewireOn,
+    livewireOn,
+    inertiaOn,
+    configDiff,
+    configFixing,
+    configFixed,
+    configDiffCount,
+    configDiffTitle,
+    syncConfig,
+    observers,
+    observerBusy,
+    observerNotice,
+    observerError,
+    store,
+    storeError,
+    setStoreLimit,
+    toggleYamlObserver
+} = useLensConfig(api);
 const peekedTab = ref<HideableTab | null>(null);
 const hiddenTabs = computed(
     () =>
@@ -388,27 +314,6 @@ const togglePin = () => {
 };
 
 const TAB_LABELS: Record<string, string> = HIDEABLE_TAB_LABELS;
-const TAB_ICONS: Record<string, string> = {
-    home: '<path d="M3 10.5L12 3l9 7.5" /><path d="M5 9.5V20h14V9.5" />',
-    timeline: '<path d="M3 6h9M7 12h11M5 18h8" />',
-    profiler: '<circle cx="12" cy="13" r="8" /><path d="M12 9v4l2.5 2.5M9 2h6" />',
-    logs: '<path d="M5 4h14v16H5z" /><path d="M9 9h6M9 13h6M9 17h4" />',
-    queries:
-        '<ellipse cx="12" cy="5.5" rx="7.5" ry="3" /><path d="M4.5 5.5v6.5c0 1.66 3.36 3 7.5 3s7.5-1.34 7.5-3V5.5" /><path d="M4.5 12v6.5c0 1.66 3.36 3 7.5 3s7.5-1.34 7.5-3V12" />',
-    jobs: '<path d="M12 3L3 8l9 5 9-5-9-5z" /><path d="M3 13l9 5 9-5" /><path d="M3 18l9 5 9-5" />',
-    mail: '<rect x="3" y="5" width="18" height="14" rx="2" /><path d="M3 7l9 6 9-6" />',
-    brain: '<circle cx="6" cy="12" r="2.5" /><circle cx="18" cy="6" r="2.5" /><circle cx="18" cy="18" r="2.5" /><path d="M8.3 10.9l7.4-3.8M8.3 13.1l7.4 3.8" />',
-    http: '<circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18" />',
-    livewire: '<path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z" />',
-    inertia: '<path d="M12 3l9 5-9 5-9-5 9-5z" /><path d="M3 13l9 5 9-5" />',
-    cache: '<path d="M21 8l-9-5-9 5 9 5 9-5z" /><path d="M3 8v8l9 5 9-5V8" /><path d="M12 13v8" />',
-    artisan: '<path d="M4 17l6-5-6-5" /><path d="M12 19h8" />',
-    auth: '<path d="M12 3l7 3v5c0 5-3.2 8.5-7 10-3.8-1.5-7-5-7-10V6l7-3z" />',
-    compare: '<path d="M7 4v16M7 4l-3 3M7 4l3 3M17 20V4M17 20l-3-3M17 20l3-3" />',
-    dumps: '<path d="M8 9l-3 3 3 3M16 9l3 3-3 3M13.5 6l-3 12" />',
-    inspect: '<circle cx="11" cy="11" r="7" /><path d="M21 21l-4.35-4.35" />',
-    history: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8" /><path d="M3 3v5h5" /><path d="M12 7v5l3 2" />'
-};
 const { mutedTabs, toggleMute, saveState } = useLensPersistence({
     inTab,
     activeTab,
@@ -556,66 +461,11 @@ const durationLabel = computed(() => {
     return ms >= 1000 ? `${(ms / 1000).toFixed(2)}s` : `${ms.toFixed(2)}ms`;
 });
 
-const shownGates = computed<GateRow[]>(() => {
-    const raw = selectedRecord.value?.payloads ?? [];
-    const out: GateRow[] = [];
-    for (const p of raw) {
-        if (p?.type !== 'gate') continue;
-        const body = p.body ?? p.gate ?? {};
-        const src = p.src?.file ? `${String(p.src.file).split(/[\\/]/).pop()}:${p.src.line ?? ''}` : '';
-        out.push({
-            id: String(p.id ?? out.length),
-            ability: String(body.ability ?? ''),
-            result: body.result === 'allowed' ? 'allowed' : 'denied',
-            target: String(body.target ?? ''),
-            source: src
-        });
-    }
-    return out;
-});
+const shownGates = computed(() => gateRows(selectedRecord.value));
+const shownCache = computed(() => cacheRows(selectedRecord.value));
+const shownArtisan = computed(() => artisanRows(selectedRecord.value));
 
-const payloadSource = (p: any) => (p.src?.file ? `${String(p.src.file).split(/[\\/]/).pop()}:${p.src.line ?? ''}` : '');
-const shownCache = computed<CacheRow[]>(() =>
-    (selectedRecord.value?.payloads ?? [])
-        .filter((p: any) => p?.type === 'cache')
-        .map((p: any, i: number) => {
-            const body = p.body ?? {};
-            return {
-                id: String(p.id ?? i),
-                op: String(body.op ?? ''),
-                key: String(body.key ?? ''),
-                store: String(body.store ?? ''),
-                value: body.value,
-                expiration: body.expiration ?? null,
-                source: payloadSource(p)
-            };
-        })
-);
-const shownArtisan = computed<ArtisanRow[]>(() =>
-    (selectedRecord.value?.payloads ?? [])
-        .filter((p: any) => p?.type === 'command' || p?.type === 'schedule')
-        .map((p: any, i: number) => {
-            const body = p.body ?? {};
-            const schedule = p.type === 'schedule';
-            return {
-                id: String(p.id ?? i),
-                kind: schedule ? 'schedule' : 'command',
-                command: String(body.command ?? ''),
-                exitCode: typeof body.exit_code === 'number' ? body.exit_code : null,
-                detail: schedule ? [body.expression, body.description].filter(Boolean).join(' · ') : '',
-                arguments: schedule ? undefined : body.arguments,
-                options: schedule ? undefined : body.options,
-                output: schedule ? String(body.output ?? '') : '',
-                source: payloadSource(p)
-            };
-        })
-);
-
-const dynamicScreens = computed<DynamicScreen[]>(() =>
-    (selectedRecord.value?.payloads ?? [])
-        .filter((p: any) => p?.type === 'lens_screen' && p.body?.id)
-        .map((p: any) => p.body as DynamicScreen)
-);
+const dynamicScreens = computed(() => screensOf(selectedRecord.value));
 const queriesScreens = computed(() => dynamicScreens.value.filter((s) => s.group === 'queries'));
 const mailScreens = computed(() => dynamicScreens.value.filter((s) => s.group === 'mail'));
 const standaloneScreens = computed(() => dynamicScreens.value.filter((s) => s.group === 'standalone'));
@@ -783,7 +633,6 @@ const selectedJob = computed(() =>
         ? (jobs.value.find((j) => j.record_id === selectedRecord.value!.id) ?? null)
         : null
 );
-const formatMs = (ms: number) => (ms >= 1000 ? `${(ms / 1000).toFixed(2)}s` : `${Math.round(ms)}ms`);
 const jobQueryGroups = computed(() => {
     const selected = selectedRequestId.value;
     if (!selected) return [];
@@ -1110,6 +959,13 @@ const onTabKey = (e: KeyboardEvent) => {
 };
 
 const reloadPage = () => window.location.reload();
+const pageNotice = computed(() => {
+    if (isExpired.value) return { text: 'Page data expired. Reload to record new activity.' };
+    if (pageLimit.value)
+        return { part: 'page-limit', text: 'Recording limit reached for this page. Reload to start fresh.' };
+    if (pageFull.value) return { part: 'page-full', text: '2 MB page buffer full. Reload to record newer requests.' };
+    return null;
+});
 
 const AJAX_TRIES = 3;
 let ajaxTimer: ReturnType<typeof setTimeout> | null = null;
@@ -1746,38 +1602,16 @@ onUnmounted(() => {
         </header>
 
         <div
-            v-if="isExpired && !barOnly"
-            class="px-3 sm:px-4 py-1.5 bg-(--lens-error-soft) border-b border-(--lens-error-ring) text-(--lens-error) text-xs flex items-center justify-between gap-2"
+            v-if="pageNotice && !barOnly"
+            class="px-3 sm:px-4 py-1.5 border-b text-xs flex items-center justify-between gap-2"
+            :class="
+                isExpired
+                    ? 'bg-(--lens-error-soft) border-(--lens-error-ring) text-(--lens-error)'
+                    : 'bg-(--lens-warn-soft) border-(--lens-warn-ring) text-(--lens-warn)'
+            "
+            :data-lens-part="pageNotice.part"
         >
-            <span>Page data expired. Reload to record new activity.</span>
-            <button
-                type="button"
-                class="shrink-0 underline font-semibold cursor-pointer"
-                @click="reloadPage"
-            >
-                Reload
-            </button>
-        </div>
-        <div
-            v-else-if="pageLimit && !barOnly"
-            class="px-3 sm:px-4 py-1.5 bg-(--lens-warn-soft) border-b border-(--lens-warn-ring) text-(--lens-warn) text-xs flex items-center justify-between gap-2"
-            data-lens-part="page-limit"
-        >
-            <span>Recording limit reached for this page. Reload to start fresh.</span>
-            <button
-                type="button"
-                class="shrink-0 underline font-semibold cursor-pointer"
-                @click="reloadPage"
-            >
-                Reload
-            </button>
-        </div>
-        <div
-            v-else-if="pageFull && !barOnly"
-            class="px-3 sm:px-4 py-1.5 bg-(--lens-warn-soft) border-b border-(--lens-warn-ring) text-(--lens-warn) text-xs flex items-center justify-between gap-2"
-            data-lens-part="page-full"
-        >
-            <span>2 MB page buffer full. Reload to record newer requests.</span>
+            <span>{{ pageNotice.text }}</span>
             <button
                 type="button"
                 class="shrink-0 underline font-semibold cursor-pointer"
@@ -1844,84 +1678,14 @@ onUnmounted(() => {
                     </div>
                     <pre class="mt-1 font-mono whitespace-pre-wrap break-words">{{ selectedRecord.exception }}</pre>
                 </div>
-                <details
+                <JobCard
                     v-if="selectedRecord?.kind === 'job' && DATA_TABS.includes(activeTab) && activeTab !== 'jobs'"
                     :key="selectedRecord.id"
-                    class="group shrink-0 text-xs border-b border-line"
-                    data-lens-part="job-card"
-                >
-                    <summary
-                        class="flex items-center gap-2 px-3 sm:px-4 py-2 cursor-pointer list-none hover:bg-(--lens-inset)"
-                    >
-                        <span
-                            class="w-1.5 h-1.5 shrink-0 rounded-full"
-                            :class="
-                                jobStatusClasses(
-                                    selectedJob?.status ?? (selectedRecord.status >= 500 ? 'Failed' : 'Processed')
-                                ).dot
-                            "
-                        ></span>
-                        <span
-                            class="shrink-0 lowercase text-ld-xs"
-                            data-lens-part="job-status"
-                            :class="
-                                jobStatusClasses(
-                                    selectedJob?.status ?? (selectedRecord.status >= 500 ? 'Failed' : 'Processed')
-                                ).text
-                            "
-                            >{{ selectedJob?.status ?? (selectedRecord.status >= 500 ? 'Failed' : 'Processed') }}</span
-                        >
-                        <span
-                            class="min-w-0 truncate font-mono text-base-content"
-                            :title="selectedRecord.path"
-                            >{{ selectedRecord.path }}</span
-                        >
-                        <span class="hidden sm:inline shrink-0 text-muted">
-                            · queued by
-                            <button
-                                v-if="selectedRecord.parent && requests.some((r) => r.id === selectedRecord!.parent)"
-                                type="button"
-                                class="font-mono text-(--lens-strong) hover:text-(--lens-accent-text) hover:underline cursor-pointer"
-                                @click.stop.prevent="selectRequest(selectedRecord.parent)"
-                            >
-                                {{ requestLabel(requests, selectedRecord.parent) }}
-                            </button>
-                            <span v-else>an earlier request</span>
-                        </span>
-                        <span class="ml-auto shrink-0 text-muted tabular-nums">{{
-                            selectedJob ? jobDuration(selectedJob) : formatMs(selectedRecord.duration_ms)
-                        }}</span>
-                        <span
-                            class="shrink-0 text-muted transition-transform group-open:rotate-90"
-                            aria-hidden="true"
-                            >›</span
-                        >
-                    </summary>
-                    <div class="pr-3 pb-3 pl-4 sm:pl-6 space-y-2 max-h-[min(16rem,40cqh)] overflow-auto">
-                        <div
-                            v-if="selectedJob?.exception"
-                            class="font-mono text-(--lens-error) break-all"
-                        >
-                            {{ selectedJob.exception }}
-                        </div>
-                        <div
-                            v-if="selectedJob && hasDump(selectedJob.dump)"
-                            v-safe-html="selectedJob.dump"
-                        ></div>
-                        <p
-                            v-else-if="selectedJob && !selectedJob.exception"
-                            class="text-muted"
-                        >
-                            No payload recorded for this job.
-                        </p>
-                        <p
-                            v-else-if="!selectedJob"
-                            class="text-muted"
-                        >
-                            Waiting for job record…
-                        </p>
-                    </div>
-                </details>
+                    :record="selectedRecord"
+                    :job="selectedJob"
+                    :requests="requests"
+                    @select="selectRequest"
+                />
                 <div
                     v-if="latestWithTab"
                     class="shrink-0 flex items-center gap-2 px-3 sm:px-4 py-1.5 text-xs text-muted border-b border-line"
@@ -2056,30 +1820,11 @@ onUnmounted(() => {
                     </div>
 
                     <template v-else-if="activeTab === 'queries'">
-                        <div
-                            v-if="queriesSubTabs.length > 1"
-                            class="flex items-center gap-1 px-3 sm:px-4 py-1.5 border-b border-line bg-(--lens-inset) overflow-x-auto no-sb"
-                        >
-                            <button
-                                v-for="sub in queriesSubTabs"
-                                :key="sub.id"
-                                type="button"
-                                class="shrink-0 inline-flex items-center gap-1.5 h-6 px-2.5 rounded-md text-ld-xs font-medium cursor-pointer transition-colors"
-                                :class="
-                                    activeQueriesSubTab === sub.id
-                                        ? 'bg-(--lens-accent-soft) text-(--lens-accent-text)'
-                                        : 'text-muted hover:text-(--lens-strong) hover:bg-(--lens-raised)'
-                                "
-                                @click="queriesSubTab = sub.id"
-                            >
-                                <span>{{ sub.label }}</span>
-                                <span
-                                    v-if="sub.count"
-                                    class="font-mono text-[10px] opacity-75 tabular-nums"
-                                    >{{ sub.count }}</span
-                                >
-                            </button>
-                        </div>
+                        <SubTabs
+                            :tabs="queriesSubTabs"
+                            :active="activeQueriesSubTab"
+                            @select="queriesSubTab = $event"
+                        />
                         <QueriesTab
                             v-if="activeQueriesSubTab === 'sql'"
                             :key="selectedRequestId ?? 'all'"
@@ -2223,30 +1968,11 @@ onUnmounted(() => {
                     </div>
 
                     <template v-else-if="activeTab === 'mail'">
-                        <div
-                            v-if="mailSubTabs.length > 1"
-                            class="flex items-center gap-1 px-3 sm:px-4 py-1.5 border-b border-line bg-(--lens-inset) overflow-x-auto no-sb"
-                        >
-                            <button
-                                v-for="sub in mailSubTabs"
-                                :key="sub.id"
-                                type="button"
-                                class="shrink-0 inline-flex items-center gap-1.5 h-6 px-2.5 rounded-md text-ld-xs font-medium cursor-pointer transition-colors"
-                                :class="
-                                    activeMailSubTab === sub.id
-                                        ? 'bg-(--lens-accent-soft) text-(--lens-accent-text)'
-                                        : 'text-muted hover:text-(--lens-strong) hover:bg-(--lens-raised)'
-                                "
-                                @click="mailSubTab = sub.id"
-                            >
-                                <span>{{ sub.label }}</span>
-                                <span
-                                    v-if="sub.count"
-                                    class="font-mono text-[10px] opacity-75 tabular-nums"
-                                    >{{ sub.count }}</span
-                                >
-                            </button>
-                        </div>
+                        <SubTabs
+                            :tabs="mailSubTabs"
+                            :active="activeMailSubTab"
+                            @select="mailSubTab = $event"
+                        />
                         <div
                             v-if="activeMailSubTab === 'emails'"
                             class="h-full overflow-auto"
@@ -2263,30 +1989,11 @@ onUnmounted(() => {
                     </template>
 
                     <template v-else-if="activeTab === 'inspect'">
-                        <div
-                            v-if="inspectSubTabs.length > 1"
-                            class="flex items-center gap-1 px-3 sm:px-4 py-1.5 border-b border-line bg-(--lens-inset) overflow-x-auto no-sb"
-                        >
-                            <button
-                                v-for="sub in inspectSubTabs"
-                                :key="sub.id"
-                                type="button"
-                                class="shrink-0 inline-flex items-center gap-1.5 h-6 px-2.5 rounded-md text-ld-xs font-medium cursor-pointer transition-colors"
-                                :class="
-                                    activeInspectSubTab === sub.id
-                                        ? 'bg-(--lens-accent-soft) text-(--lens-accent-text)'
-                                        : 'text-muted hover:text-(--lens-strong) hover:bg-(--lens-raised)'
-                                "
-                                @click="inspectSubTab = sub.id"
-                            >
-                                <span>{{ sub.label }}</span>
-                                <span
-                                    v-if="sub.count"
-                                    class="font-mono text-[10px] opacity-75 tabular-nums"
-                                    >{{ sub.count }}</span
-                                >
-                            </button>
-                        </div>
+                        <SubTabs
+                            :tabs="inspectSubTabs"
+                            :active="activeInspectSubTab"
+                            @select="inspectSubTab = $event"
+                        />
                         <AuthFlagsTab
                             v-if="activeInspectSubTab === 'auth'"
                             :auth="selectedRecord?.auth ?? null"

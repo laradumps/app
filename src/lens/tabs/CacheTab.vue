@@ -1,16 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import DumpValue from '@ui/dumps/DumpValue.vue';
-
-export type CacheRow = {
-    id: string;
-    op: string;
-    key: string;
-    store: string;
-    value?: unknown;
-    expiration?: number | null;
-    source: string;
-};
+import type { CacheRow } from '../recorded-rows';
 
 const props = defineProps<{ rows: CacheRow[] }>();
 

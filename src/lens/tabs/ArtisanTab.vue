@@ -1,17 +1,6 @@
 <script setup lang="ts">
 import DumpValue from '@ui/dumps/DumpValue.vue';
-
-export type ArtisanRow = {
-    id: string;
-    kind: 'command' | 'schedule';
-    command: string;
-    exitCode: number | null;
-    detail: string;
-    arguments?: unknown;
-    options?: unknown;
-    output?: string;
-    source: string;
-};
+import type { ArtisanRow } from '../recorded-rows';
 
 defineProps<{ rows: ArtisanRow[] }>();
 </script>
