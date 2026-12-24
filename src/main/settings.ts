@@ -1,6 +1,5 @@
 import { DEFAULT_SETTINGS } from '../shared/settings/defaults';
 import { Settings, Shortcut } from '../shared/settings/types';
-import { applyShortcutUpdate, buildShortcutList, ShortcutUpdatePayload } from './shortcuts';
 import { app, ipcMain } from 'electron';
 import { DEFAULT_SERVER_TOKEN } from './server-auth';
 import { removeWindowShortcut, setWindowShortcut } from './window-shortcuts';
@@ -53,16 +52,7 @@ export const init = async () => {
         await setSettings({ ...data, window_x, window_y, window_width, window_height } as Settings);
     });
     ipcMain.on('settings.init-shortcuts', initShortcuts);
-    ipcMain.on('settings.clear-shortcuts', clearShortcuts);
-    ipcMain.on('local-shortcut:get', (event) => {
-        event.reply('app:local-shortcut::list', buildShortcutList(getSettings().shortcuts));
-    });
-    ipcMain.on('local-shortcut:set', async (_event, payload: ShortcutUpdatePayload) => {
-        const current = getSettings();
-        const { updated, changed } = applyShortcutUpdate(current.shortcuts, payload);
-        if (!changed) return;
-        await setSettings({ ...current, shortcuts: updated });
-    });
+    ipcMain.on('settings.clear-shortcuts', unregisterShortcuts);
 };
 
 let token = '';
@@ -79,12 +69,6 @@ export const setSettings = async (data: Settings) => {
 };
 
 const unregisterShortcuts = () => Object.keys(getSettings().shortcuts).forEach(removeWindowShortcut);
-
-const clearShortcuts = (event) => {
-    unregisterShortcuts();
-
-    event.reply('app:local-shortcut-clear');
-};
 
 export const initShortcuts = (event) => {
     unregisterShortcuts();
