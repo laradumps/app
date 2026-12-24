@@ -92,7 +92,7 @@ import type { BrainWorkflow } from './stores/brains';
 import { pairHttpCalls } from './http-calls';
 import { watchPageModal } from './page-modal';
 import { aiContext, copiedLabel, safePath, type AiItem } from './ai-context';
-import { pageRequestsOf, withPastRequest } from './past-requests';
+import { itemsInView, offPageIdsOf, pageRequestsOf, withPastRequest } from './past-requests';
 import {
     BAR_HEIGHT,
     clampInitialDrawerHeight,
@@ -339,6 +339,9 @@ const requests = ref<RequestRecord[]>([]);
 const loaded = ref(new Set<string>());
 const selectedRequestId = ref<string | null>(null);
 provide('laradumps.lens.request', selectedRequestId);
+const backendIds = reactive(new Set<string>());
+const offPageIds = computed(() => offPageIdsOf(requests.value, backendIds));
+const onPage = <T extends { request_id?: string | null }>(items: T[]) => itemsInView(items, null, offPageIds.value);
 const cursor = ref<string | null>(null);
 const isExpired = ref(false);
 const pageFull = ref(false);
@@ -384,7 +387,7 @@ if (document.body) {
 // Filter dumps by selected request id
 const screenDumps = computed(() => {
     const raw = payloadStore.payload.filter((item: Payload) => item.type !== 'screen');
-    if (!selectedRequestId.value) return raw;
+    if (!selectedRequestId.value) return onPage(raw);
     return raw.filter((item: Payload) => !item.request_id || item.request_id === selectedRequestId.value);
 });
 
@@ -435,7 +438,7 @@ const shownRequests = computed(() =>
 );
 
 const forRequest = <T extends { request_id: string }>(items: T[]) =>
-    selectedRequestId.value ? items.filter((i) => i.request_id === selectedRequestId.value) : items;
+    itemsInView(items, selectedRequestId.value, offPageIds.value);
 const shownLogs = computed(() => forRequest(logs.value));
 const queryStats = computed(() => queryStatsOf(forRequest(queriesStore.payload)));
 
@@ -650,9 +653,6 @@ const jobQueryGroups = computed(() => {
         }))
         .filter((g) => g.queries.length);
 });
-const hasOwnRequests = computed(() => requests.value.some((r) => !backendIds.has(r.id)));
-const onPage = <T extends { request_id: string }>(items: T[]) =>
-    backendIds.size && hasOwnRequests.value ? items.filter((i) => !backendIds.has(i.request_id)) : items;
 const pageRequests = computed(() => pageRequestsOf(requests.value, backendIds));
 const pageLogs = computed(() => onPage(logs.value));
 const pageJobs = computed(() => onPage(jobs.value));
@@ -692,15 +692,17 @@ const shownHttpCallsCount = computed(() => pairHttpCalls(shownHttpPayloads.value
 const shownBrains = computed(
     () =>
         Object.fromEntries(
-            Object.entries(brainStore.brains).filter(
-                ([run]) => !selectedRequestId.value || brainRuns.value[run] === selectedRequestId.value
+            Object.entries(brainStore.brains).filter(([run]) =>
+                selectedRequestId.value
+                    ? brainRuns.value[run] === selectedRequestId.value
+                    : !offPageIds.value.has(brainRuns.value[run])
             )
         ) as Record<string, BrainWorkflow>
 );
 // A job row in the list is the worker's record; its own entry lives with the request that queued it, so show that too.
 const shownJobs = computed(() => {
     const selected = selectedRequestId.value;
-    return selected ? jobs.value.filter((j) => j.request_id === selected || j.record_id === selected) : jobs.value;
+    return selected ? jobs.value.filter((j) => j.request_id === selected || j.record_id === selected) : pageJobs.value;
 });
 
 const livewireRows = computed<LivewireRow[]>(() =>
@@ -741,7 +743,6 @@ const shownInertia = computed(() => {
 const DATA_TABS: string[] = ['dumps', 'queries', 'livewire', 'inertia', 'logs', 'jobs', 'mail', 'brain', 'http'];
 const NAV_KINDS = ['page', 'redirect', 'inertia'];
 // Jobs finish in the queue worker on their own time; only what the browser did moves the selection.
-const backendIds = reactive(new Set<string>());
 const BACKGROUND_KINDS: RequestRecord['kind'][] = ['job', 'command', 'schedule', 'test'];
 const isBackground = (r: RequestRecord) => backendIds.has(r.id) || BACKGROUND_KINDS.includes(r.kind);
 const scopeCounts = computed(() => {
@@ -1359,6 +1360,7 @@ onUnmounted(() => {
                 <RequestPicker
                     ref="picker"
                     :requests="listedRequests"
+                    :total="pageRequests.length"
                     :scope="requestScope"
                     :scope-counts="scopeCounts"
                     :selected-id="selectedRequestId"

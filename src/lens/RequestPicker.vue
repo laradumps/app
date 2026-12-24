@@ -5,6 +5,7 @@ import RequestList, { methodColor, methodOf, pathOf, type RequestScope } from '.
 
 const props = defineProps<{
     requests: RequestRecord[];
+    total?: number;
     selectedId: string | null;
     counts: Record<string, Partial<Record<string, number>>>;
     nPlusOne: Set<string>;
@@ -109,7 +110,7 @@ onUnmounted(() => window.removeEventListener('pointerdown', onOutside, true));
             </template>
             <template v-else>
                 <span>All requests</span>
-                <span class="shrink-0 text-muted tabular-nums">{{ requests.length }}</span>
+                <span class="shrink-0 text-muted tabular-nums">{{ total ?? requests.length }}</span>
             </template>
             <svg
                 class="w-3 h-3 shrink-0 text-muted transition-transform"
