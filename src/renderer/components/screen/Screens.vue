@@ -9,25 +9,23 @@ import { useSplitPanesStore } from '@/store/split-panes';
 import { useGlobalSearchStore } from '@ui/stores/global-search';
 import { useSettingsStore } from '@ui/stores/settings';
 import EnvironmentDropdown from './EnvironmentDropdown.vue';
+import SidebarStatus from './SidebarStatus.vue';
 import type { Environment } from '../../../main/storage';
 import { ChevronLeftIcon, ChevronRightIcon, PlusIcon, Squares2X2Icon, XMarkIcon } from '@heroicons/vue/20/solid';
-import { Cog6ToothIcon } from '@heroicons/vue/24/outline';
 import { screenIcon } from './screen-icons';
-import { isSpecialEnvironment, SPECIAL_ENVIRONMENTS_LIST } from '@/constants';
-import { useSSHStore } from '@/store/ssh';
+import { isSpecialEnvironment } from '@/constants';
 import { matchesScreenSearch } from '@ui/utils/searchMatchers';
 import { useScreenLists } from '@/composables/useScreenLists';
+import { useAppMenus } from '@/composables/useAppMenus';
 import { useMacNative } from '@/composables/useMacNative';
-import { useNativeSkin, useWindowsNative } from '@ui/composables/useWindowsNative';
+import { useTabDrag } from '@/composables/useTabDrag';
+import { useTabOverflow } from '@/composables/useTabOverflow';
+import { useNativeSkin } from '@ui/composables/useWindowsNative';
 import { useThemeLayout } from '@ui/composables/useThemeLayout';
 import { appPlatform } from '../../../shared/platform';
-import { openSettings } from '@/composables/usePages';
 import { sidebarProjectHost } from '@/composables/useSidebarState';
 import { useOnboardingStore } from '@/store/onboarding';
-import { useSavedDumpsStore } from '@ui/stores/saved-dumps';
 import { useCurrentProject } from '@ui/stores/current-project';
-import { useXDebug } from '@/store/xdebug';
-import { isOn, lensEnabled, valueAt } from '../../../shared/laradumps-yaml';
 
 const props = defineProps<{
     environments?: Environment[];
@@ -60,8 +58,6 @@ const isVertical = computed(
 );
 const showIcons = computed(() => settingsStore.settings.show_screen_icons === true);
 
-const draggingScreen = ref<string | null>(null);
-let suppressClick = false;
 const showEnvironmentDropdown = ref(false);
 const tablistRef = ref<HTMLElement | null>(null);
 
@@ -77,31 +73,36 @@ const screensWithNewWindow = ['logs'];
 
 const canSplit = computed(() => navigableScreens().length > 1);
 
+const tabActions = (name: string) =>
+    [
+        isClosable(name) ? [{ id: 'close', label: 'Close Tab', run: () => closeTab(name) }] : [],
+        canSplit.value
+            ? [
+                  { id: 'split:vertical', label: 'Split Right', run: () => emit('splitScreen', name, 'vertical') },
+                  { id: 'split:horizontal', label: 'Split Bottom', run: () => emit('splitScreen', name, 'horizontal') }
+              ]
+            : [],
+        screensWithNewWindow.includes(name)
+            ? [{ id: 'window', label: 'Open in New Window', run: () => emit('openScreenWindow', name) }]
+            : []
+    ].filter((group) => group.length > 0);
+
 const onTabContextMenu = async (e: MouseEvent, screenName: string) => {
-    const canClose = isClosable(screenName);
-    const canOpenWindow = screensWithNewWindow.includes(screenName);
-    if (!canClose && !canSplit.value && !canOpenWindow) return;
+    const groups = tabActions(screenName);
+    if (!groups.length) return;
     e.preventDefault();
 
     if (nativeSkin.value) {
-        const items: Array<{ id?: string; label?: string; separator?: boolean }> = [];
-        if (canClose) {
-            items.push({ id: 'close', label: 'Close Tab' });
-        }
-        if (canSplit.value) {
-            if (items.length) items.push({ separator: true });
-            items.push({ id: 'split:vertical', label: 'Split Right' });
-            items.push({ id: 'split:horizontal', label: 'Split Bottom' });
-        }
-        if (canOpenWindow) {
-            if (items.length) items.push({ separator: true });
-            items.push({ id: 'window', label: 'Open in New Window' });
-        }
-        const picked = await window.ipcRenderer.invoke('menu:popup', { items });
-        if (picked === 'close') closeTab(screenName);
-        else if (picked === 'split:vertical') emit('splitScreen', screenName, 'vertical');
-        else if (picked === 'split:horizontal') emit('splitScreen', screenName, 'horizontal');
-        else if (picked === 'window') emit('openScreenWindow', screenName);
+        const picked = await window.ipcRenderer.invoke('menu:popup', {
+            items: groups.flatMap((group, index) => [
+                ...(index ? [{ separator: true }] : []),
+                ...group.map(({ id, label }) => ({ id, label }))
+            ])
+        });
+        groups
+            .flat()
+            .find((action) => action.id === picked)
+            ?.run();
         return;
     }
 
@@ -114,20 +115,6 @@ const closeContextMenu = () => {
 
 const setSidebarProjectHost = (el: unknown) => {
     sidebarProjectHost.value = el instanceof HTMLElement ? el : null;
-};
-
-const toggleXdebugAction = () => {
-    window.dispatchEvent(new CustomEvent('ld-menu-action', { detail: 'xdebug' }));
-};
-
-const onSplitScreen = (orientation: 'vertical' | 'horizontal') => {
-    emit('splitScreen', contextMenu.value.screenName, orientation);
-    closeContextMenu();
-};
-
-const onOpenScreenWindow = () => {
-    emit('openScreenWindow', contextMenu.value.screenName);
-    closeContextMenu();
 };
 
 const handleClickOutside = (e: MouseEvent) => {
@@ -217,12 +204,7 @@ const viewItems = computed(() =>
 
 const macNative = useMacNative();
 const nativeSkin = useNativeSkin();
-const winNative = useWindowsNative();
-const savedStore = useSavedDumpsStore();
-const MORE_ACTIONS = ['saved', 'clear-all'];
 const currentProjectStore = useCurrentProject();
-const xDebugStore = useXDebug();
-const LENS_ITEM = '__lens';
 const onlyHome = computed(() => {
     const visible = screenStore.allVisible();
     return (
@@ -233,142 +215,8 @@ const onlyHome = computed(() => {
         visible[0].screen_name === 'home'
     );
 });
-const sshStore = useSSHStore();
-const sshItems = () => [
-    ...sshStore.connections.map((connection) => ({
-        id: `ssh:listen:${connection.id}`,
-        label: connection.name,
-        checked: sshStore.listenId === connection.id
-    })),
-    ...(sshStore.connections.length
-        ? [
-              { separator: true },
-              {
-                  label: 'Edit Connection',
-                  submenu: sshStore.connections.map((connection) => ({
-                      id: `ssh:edit:${connection.id}`,
-                      label: `${connection.name}…`
-                  }))
-              }
-          ]
-        : []),
-    { id: 'ssh:add', label: 'Add Connection…' }
-];
-const environmentItems = () =>
-    SPECIAL_ENVIRONMENTS_LIST.map((env) => ({
-        id: `env:${env.value}`,
-        label: env.label,
-        checked: isOn(valueAt(props.yamlConfig, env.section)?.[env.value])
-    }));
-const toggleSpecialEnvironment = (value: string) => {
-    const env = SPECIAL_ENVIRONMENTS_LIST.find((item) => item.value === value);
-    const path = currentProjectStore.projectInfo?.path;
-    if (!env || !path) return;
-    window.ipcRenderer.send('storage.update-section', {
-        path,
-        section: env.section,
-        values: { [env.value]: !isOn(valueAt(props.yamlConfig, env.section)?.[env.value]) }
-    });
-    window.ipcRenderer.send('storage.get-environments', path);
-};
-const lensOn = computed(() => lensEnabled(props.yamlConfig));
-const toggleLens = () => {
-    if (!currentProjectStore.projectInfo?.path) return;
-    window.ipcRenderer.send('storage.update-section', {
-        path: currentProjectStore.projectInfo.path,
-        section: 'lens',
-        values: { enabled: !lensOn.value }
-    });
-};
-watch(
-    [lensOn, () => Boolean(currentProjectStore.projectInfo?.path)],
-    ([lens, hasProject]) => window.ipcRenderer.send('menu:state', { lens: hasProject ? lens : null }),
-    { immediate: true }
-);
-const runMenuItem = (id: string) => {
-    const [kind, action, value] = id.split(':');
-    if (kind === 'ssh') {
-        window.dispatchEvent(new CustomEvent('ld-ssh', { detail: { action, id: Number(value) || undefined } }));
-        return true;
-    }
-    if (kind === 'env') {
-        toggleSpecialEnvironment(action);
-        return true;
-    }
-    return false;
-};
-const onMenuBarAction = (_event: unknown, id: string) => {
-    if (id === 'lens') toggleLens();
-    else if (typeof id === 'string') runMenuItem(id);
-};
-watch(
-    () =>
-        macNative.value
-            ? { ssh: sshItems(), environments: currentProjectStore.projectInfo?.path ? environmentItems() : [] }
-            : null,
-    (items) => items && window.ipcRenderer.send('menu:state', JSON.parse(JSON.stringify(items))),
-    { immediate: true, deep: true }
-);
-const openMoreMenu = async (event: Event) => {
-    if (!nativeSkin.value) return;
-    const { x, right, y } = (event as CustomEvent<{ x?: number; right?: number; y?: number }>).detail ?? {};
-    const project = Boolean(currentProjectStore.projectInfo?.path);
-    const picked: string | null = await window.ipcRenderer.invoke('menu:popup', {
-        x,
-        right,
-        y,
-        items: [
-            ...(project ? [{ label: 'Environments', submenu: environmentItems() }] : []),
-            { id: 'saved', label: 'Saved Dumps', enabled: savedStore.count > 0 },
-            { id: 'clear-all', label: 'Clear All Screens' },
-            ...(macNative.value
-                ? [{ separator: true }, { id: 'settings', label: 'Settings…', accelerator: 'Cmd+,' }]
-                : [])
-        ]
-    });
-    if (!picked) return;
-    if (picked === 'settings') openSettings();
-    else if (MORE_ACTIONS.includes(picked)) window.dispatchEvent(new CustomEvent('ld-menu-action', { detail: picked }));
-    else runMenuItem(picked);
-};
+const { lensOn, toggleLens } = useAppMenus(() => props.yamlConfig);
 
-const openConnectionsMenu = async (event: Event) => {
-    const { x, right, y } = (event as CustomEvent<{ x?: number; right?: number; y?: number }>).detail ?? {};
-    const project = Boolean(currentProjectStore.projectInfo?.path);
-    const mcpLabel = settingsStore.settings.mcp_enabled
-        ? `MCP Server (:${settingsStore.settings.mcp_port || 3002})`
-        : 'MCP Server (Off)';
-    const picked: string | null = await window.ipcRenderer.invoke('menu:popup', {
-        x,
-        right,
-        y,
-        items: [
-            { id: 'xdebug', label: 'Xdebug', checked: xDebugStore.active },
-            { label: 'SSH', submenu: sshItems() },
-            { separator: true },
-            { id: '__mcp', label: mcpLabel, checked: Boolean(settingsStore.settings.mcp_enabled) },
-            ...(project ? [{ id: LENS_ITEM, label: 'Lens', checked: lensOn.value }] : [])
-        ]
-    });
-    if (!picked) return;
-    if (picked === LENS_ITEM) toggleLens();
-    else if (picked === '__mcp') openSettings('mcp');
-    else if (picked === 'xdebug') window.dispatchEvent(new CustomEvent('ld-menu-action', { detail: 'xdebug' }));
-    else runMenuItem(picked);
-};
-
-onMounted(() => {
-    window.addEventListener('ld-open-commands', openMoreMenu);
-    window.addEventListener('ld-open-connections', openConnectionsMenu);
-    window.addEventListener('ld-toggle-lens', toggleLens);
-    window.ipcRenderer.on('menu:action', onMenuBarAction);
-});
-onUnmounted(() => {
-    window.removeEventListener('ld-open-commands', openMoreMenu);
-    window.removeEventListener('ld-open-connections', openConnectionsMenu);
-    window.removeEventListener('ld-toggle-lens', toggleLens);
-    window.ipcRenderer.removeListener('menu:action', onMenuBarAction);
-});
 const useNativePopup = computed(
     () => nativeSkin.value || (isTerminal.value && (appPlatform === 'darwin' || appPlatform === 'win32'))
 );
@@ -420,163 +268,17 @@ const isClosable = (screenName) => isEnvironmentScreen(screenName);
 const closeTab = (screenName) => removeEnvironmentScreen(screenName);
 const closeTitle = () => 'Close view · turns the observer off';
 
-let cleanupDrag: (() => void) | null = null;
-
-const liveReorder = (clientX: number, clientY: number, sourceName: string) => {
-    const list = tablistRef.value;
-    if (!list) return;
-
-    const tabs = Array.from(list.querySelectorAll<HTMLElement>('[role="tab"][data-screen]')).filter(
-        (el) => el.offsetParent !== null
-    );
-    const currentIndex = tabs.findIndex((el) => el.dataset.screen === sourceName);
-    if (currentIndex === -1) return;
-
-    const coord = isVertical.value ? clientY : clientX;
-
-    // Check tabs to the left/above (moving earlier)
-    for (let i = 0; i < currentIndex; i++) {
-        const rect = tabs[i].getBoundingClientRect();
-        const mid = isVertical.value ? rect.top + rect.height / 2 : rect.left + rect.width / 2;
-        if (coord < mid) {
-            screenStore.reorder(sourceName, tabs[i].dataset.screen!, 'before');
-            return;
-        }
-    }
-
-    // Check tabs to the right/below (moving later)
-    for (let i = tabs.length - 1; i > currentIndex; i--) {
-        const rect = tabs[i].getBoundingClientRect();
-        const mid = isVertical.value ? rect.top + rect.height / 2 : rect.left + rect.width / 2;
-        if (coord > mid) {
-            screenStore.reorder(sourceName, tabs[i].dataset.screen!, 'after');
-            return;
-        }
-    }
-};
-
-const resolveSplitZone = (clientX: number, clientY: number): 'right' | 'bottom' | null => {
-    const mainEl = document.querySelector<HTMLElement>('[data-ld-part="window"] main');
-    if (!mainEl) return null;
-
-    const rect = mainEl.getBoundingClientRect();
-    if (clientX < rect.left || clientX > rect.right || clientY < rect.top || clientY > rect.bottom) {
-        return null;
-    }
-
-    const relX = (clientX - rect.left) / Math.max(rect.width, 1);
-    const relY = (clientY - rect.top) / Math.max(rect.height, 1);
-
-    return relY > 0.6 && relX < 0.65 ? 'bottom' : 'right';
-};
-
-const isOutsideTabBar = (clientX: number, clientY: number): boolean => {
-    const list = tablistRef.value;
-    if (!list) return false;
-    const rect = list.getBoundingClientRect();
-    const pad = 28;
-    return isVertical.value
-        ? clientX > rect.right + pad || clientX < rect.left - pad
-        : clientY > rect.bottom + pad || clientY < rect.top - pad;
-};
-
-const onTabPointerDown = (event: PointerEvent, screenName: string) => {
-    if (event.button !== 0) return;
-    if ((event.target as HTMLElement | null)?.closest('.ld-tab-x')) return;
-
-    const startX = event.clientX;
-    const startY = event.clientY;
-    const initialOrder = screenStore.screens.map((s) => s.screen_name);
-    let active = false;
-
-    const finish = (commit: boolean) => {
-        const splitZone = splitPanesStore.dragPreview?.zone ?? null;
-        splitPanesStore.dragPreview = null;
-        draggingScreen.value = null;
-        cleanupDrag?.();
-        cleanupDrag = null;
-
-        if (!active) return;
-
-        document.body.style.userSelect = '';
-        document.body.style.cursor = '';
-        suppressClick = true;
-        setTimeout(() => {
-            suppressClick = false;
-        }, 0);
-
-        if (commit && splitZone) {
-            screenStore.setOrder(initialOrder);
-            emit('splitScreen', screenName, splitZone === 'right' ? 'vertical' : 'horizontal');
-            return;
-        }
-
-        if (commit) {
-            const newOrder = screenStore.screens.map((s) => s.screen_name);
-            const changed = newOrder.some((name, idx) => name !== initialOrder[idx]);
-            const projectPath = currentProjectStore.projectInfo?.path;
-            if (changed && projectPath) {
-                window.ipcRenderer.send('storage.set-environments-order', {
-                    path: projectPath,
-                    order: newOrder
-                });
-            }
-        } else {
-            screenStore.setOrder(initialOrder);
-        }
-    };
-
-    const onMove = (e: PointerEvent) => {
-        if (!active) {
-            if (Math.hypot(e.clientX - startX, e.clientY - startY) < 6) return;
-            active = true;
-            draggingScreen.value = screenName;
-            document.body.style.userSelect = 'none';
-            document.body.style.cursor = 'grabbing';
-        }
-
-        if (canSplit.value && isOutsideTabBar(e.clientX, e.clientY)) {
-            splitPanesStore.dragPreview = {
-                screenName,
-                label: formattedScreenName(screenName),
-                zone: resolveSplitZone(e.clientX, e.clientY),
-                x: e.clientX,
-                y: e.clientY
-            };
-            return;
-        }
-
-        splitPanesStore.dragPreview = null;
-        liveReorder(e.clientX, e.clientY, screenName);
-    };
-
-    const onUp = () => finish(true);
-    const onCancel = () => finish(false);
-    const onKeyDown = (e: KeyboardEvent) => {
-        if (e.key === 'Escape') finish(false);
-    };
-
-    window.addEventListener('pointermove', onMove);
-    window.addEventListener('pointerup', onUp);
-    window.addEventListener('pointercancel', onCancel);
-    window.addEventListener('keydown', onKeyDown);
-
-    cleanupDrag = () => {
-        window.removeEventListener('pointermove', onMove);
-        window.removeEventListener('pointerup', onUp);
-        window.removeEventListener('pointercancel', onCancel);
-        window.removeEventListener('keydown', onKeyDown);
-    };
-};
+const { draggingScreen, onTabPointerDown, wasDragged } = useTabDrag({
+    tablist: tablistRef,
+    isVertical,
+    canSplit,
+    labelOf: (screenName) => formattedScreenName(screenName),
+    onSplit: (screenName, orientation) => emit('splitScreen', screenName, orientation)
+});
 
 const onTabClick = (screenName: string) => {
-    if (suppressClick) return;
-    emit('toggleScreen', screenName);
+    if (!wasDragged()) emit('toggleScreen', screenName);
 };
-
-onUnmounted(() => {
-    cleanupDrag?.();
-});
 
 const { screenLists } = useScreenLists();
 
@@ -630,79 +332,12 @@ watch(
 
 const hasUnseen = (name: string) => (screenSizes.value[name] ?? 0) > (seenCounts.value[name] ?? 0);
 
-const hiddenUnseen = ref<{ left: string | null; right: string | null }>({ left: null, right: null });
-const tabOverflow = ref({ left: false, right: false });
-
-const updateHiddenUnseen = () => {
-    const list = tablistRef.value;
-    const hidden: { left: string | null; right: string | null } = { left: null, right: null };
-
-    if (list && !isVertical.value) {
-        const box = list.getBoundingClientRect();
-
-        for (const tab of list.querySelectorAll<HTMLElement>('[data-screen]')) {
-            const name = tab.dataset.screen!;
-            if (!hasUnseen(name)) continue;
-
-            const rect = tab.getBoundingClientRect();
-            const middle = rect.left + rect.width / 2;
-
-            if (middle < box.left) hidden.left = name;
-            else if (middle > box.right - 12 && !hidden.right) hidden.right = name;
-        }
-    }
-
-    hiddenUnseen.value = hidden;
-    tabOverflow.value =
-        list && !isVertical.value
-            ? {
-                  left: list.scrollLeft > 1,
-                  right: list.scrollLeft + list.clientWidth < list.scrollWidth - 1
-              }
-            : { left: false, right: false };
-};
-
-const scrollTabs = (side: 'left' | 'right') => {
-    if (hiddenUnseen.value[side]) return revealTab(hiddenUnseen.value[side]);
-    const list = tablistRef.value;
-    list?.scrollBy({ left: (side === 'left' ? -1 : 1) * list.clientWidth * 0.75, behavior: 'smooth' });
-};
-
-let tablistResize: ResizeObserver | null = null;
-onMounted(() => {
-    tablistResize = new ResizeObserver(() => updateHiddenUnseen());
-    if (tablistRef.value) tablistResize.observe(tablistRef.value);
+const { hiddenUnseen, tabOverflow, tablistMask, scrollTabs, updateHiddenUnseen } = useTabOverflow({
+    tablist: tablistRef,
+    isVertical,
+    hasUnseen,
+    unseen: () => Object.keys(screenSizes.value).filter(hasUnseen)
 });
-onUnmounted(() => tablistResize?.disconnect());
-
-const tablistMask = computed(() => {
-    const left = tabOverflow.value.left ? 'transparent 18px, #000 48px' : '#000 0px';
-    const right = tabOverflow.value.right ? '#000 calc(100% - 48px), transparent calc(100% - 18px)' : '#000 100%';
-
-    return `linear-gradient(to right, ${left}, ${right})`;
-});
-
-const revealTab = (name: string | null) =>
-    name &&
-    tablistRef.value
-        ?.querySelector<HTMLElement>(`[data-screen="${CSS.escape(name)}"]`)
-        ?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
-
-watch(
-    [
-        () => Object.keys(screenSizes.value).filter(hasUnseen).join(),
-        () =>
-            screenStore
-                .allVisible()
-                .map((screen) => screen.screen_name)
-                .join(),
-        isVertical
-    ],
-    () => nextTick(updateHiddenUnseen)
-);
-
-onMounted(() => window.addEventListener('resize', updateHiddenUnseen));
-onUnmounted(() => window.removeEventListener('resize', updateHiddenUnseen));
 </script>
 
 <template>
@@ -926,70 +561,11 @@ onUnmounted(() => window.removeEventListener('resize', updateHiddenUnseen));
             </button>
         </div>
 
-        <div
+        <SidebarStatus
             v-if="isVertical"
-            class="mt-3 pt-3 border-t border-base-content/8 space-y-0.5 text-[0.78rem] select-none"
-        >
-            <div
-                class="ld-sidebar-heading px-2 pb-1 text-ld-2xs font-semibold uppercase tracking-wider text-base-content/45"
-            >
-                Environments
-            </div>
-            <button
-                type="button"
-                class="w-full h-7 px-2 rounded-md flex items-center justify-between text-base-content/65 hover:text-base-content hover:bg-base-content/6 cursor-pointer transition-colors"
-                @click="toggleXdebugAction"
-            >
-                <span>Xdebug</span>
-                <span
-                    class="ld-sidebar-value font-mono text-ld-2xs"
-                    :class="xDebugStore.active ? 'text-success font-medium' : 'text-base-content/45'"
-                    >{{ xDebugStore.active ? 'on' : 'off' }}</span
-                >
-            </button>
-            <button
-                type="button"
-                class="w-full h-7 px-2 rounded-md flex items-center justify-between text-base-content/65 hover:text-base-content hover:bg-base-content/6 cursor-pointer transition-colors"
-                @click="openSettings()"
-            >
-                <span>MCP Server</span>
-                <span
-                    class="ld-sidebar-value font-mono text-ld-2xs"
-                    :class="settingsStore.settings.mcp_enabled ? 'text-success font-medium' : 'text-base-content/45'"
-                    >{{
-                        settingsStore.settings.mcp_enabled ? `:${settingsStore.settings.mcp_port || 3002}` : 'off'
-                    }}</span
-                >
-            </button>
-            <button
-                v-if="currentProjectStore.projectInfo?.path"
-                type="button"
-                class="w-full h-7 px-2 rounded-md flex items-center justify-between text-base-content/65 hover:text-base-content hover:bg-base-content/6 cursor-pointer transition-colors"
-                @click="toggleLens"
-            >
-                <span>Lens</span>
-                <span
-                    class="ld-sidebar-value font-mono text-ld-2xs"
-                    :class="lensOn ? 'text-success font-medium' : 'text-base-content/45'"
-                    >{{ lensOn ? 'on' : 'off' }}</span
-                >
-            </button>
-        </div>
-
-        <div
-            v-if="isVertical"
-            class="mt-auto pt-2 border-t border-base-content/10 flex items-center justify-end gap-1 text-[0.78rem] select-none"
-        >
-            <button
-                type="button"
-                class="grid place-items-center size-7 rounded-md text-base-content/65 hover:text-base-content hover:bg-base-content/6 cursor-pointer transition-colors"
-                title="Settings"
-                aria-label="Settings"
-                @click="openSettings()"
-            >
-                <Cog6ToothIcon class="size-4" />
-            </button>
-        </div>
+            :lens-on="lensOn"
+            @toggle-lens="toggleLens"
+        />
 
         <Teleport
             v-if="!isVertical && !nativeSkin"
@@ -1039,39 +615,19 @@ onUnmounted(() => window.removeEventListener('resize', updateHiddenUnseen));
                 :style="{ left: contextMenu.x + 'px', top: contextMenu.y + 'px' }"
             >
                 <ul class="menu menu-compact p-0 text-xs">
-                    <li v-if="isClosable(contextMenu.screenName)">
+                    <li
+                        v-for="action in tabActions(contextMenu.screenName).flat()"
+                        :key="action.id"
+                    >
                         <a
+                            class="flex items-center gap-2 px-3 py-2 rounded-lg"
+                            :class="{ 'text-error': action.id === 'close' }"
                             @click="
-                                closeTab(contextMenu.screenName);
+                                action.run();
                                 closeContextMenu();
                             "
-                            class="flex items-center gap-2 px-3 py-2 rounded-lg text-error"
                         >
-                            Close Tab
-                        </a>
-                    </li>
-                    <li v-if="canSplit">
-                        <a
-                            @click="onSplitScreen('vertical')"
-                            class="flex items-center gap-2 px-3 py-2 rounded-lg"
-                        >
-                            Split Right
-                        </a>
-                    </li>
-                    <li v-if="canSplit">
-                        <a
-                            @click="onSplitScreen('horizontal')"
-                            class="flex items-center gap-2 px-3 py-2 rounded-lg"
-                        >
-                            Split Bottom
-                        </a>
-                    </li>
-                    <li v-if="screensWithNewWindow.includes(contextMenu.screenName)">
-                        <a
-                            @click="onOpenScreenWindow"
-                            class="flex items-center gap-2 px-3 py-2 rounded-lg"
-                        >
-                            Open in New Window
+                            {{ action.label }}
                         </a>
                     </li>
                 </ul>
