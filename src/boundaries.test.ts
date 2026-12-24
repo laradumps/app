@@ -83,3 +83,30 @@ test('each area imports only from the areas it may depend on', () => {
     }
     assert.deepEqual(broken, []);
 });
+
+test('every import, types included, points at a file', () => {
+    const endings = ['', '.ts', '.js', '.vue', '.d.ts', '/index.ts', '/index.js'];
+    const isFile = (target: string) =>
+        endings.some((ending) => fs.statSync(target + ending, { throwIfNoEntry: false })?.isFile());
+    const missing: string[] = [];
+    for (const file of files(SRC)) {
+        for (const match of fs.readFileSync(file, 'utf8').matchAll(IMPORT)) {
+            const spec = match[3] ?? match[4];
+            const target = resolve(spec.replace(/\?.*$/, ''), file);
+            if (target && !isFile(target) && !isFile(target.replace(/\.js$/, ''))) {
+                missing.push(`${path.relative(SRC, file)} -> ${spec}`);
+            }
+        }
+    }
+    assert.deepEqual(missing, []);
+});
+
+test('each window gets its own webPreferences, since Electron writes the window background into the object', () => {
+    const shared = files(path.join(SRC, 'main')).filter((file) =>
+        /webPreferences:\s*[\w$.]+\s*[,}\n]/.test(fs.readFileSync(file, 'utf8'))
+    );
+    assert.deepEqual(
+        shared.map((file) => path.relative(SRC, file)),
+        []
+    );
+});

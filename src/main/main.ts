@@ -192,7 +192,7 @@ function createWindow(): BrowserWindow {
         alwaysOnTop: false,
         center: true,
         ...(isMac ? { titleBarStyle: 'hiddenInset' as const } : {}),
-        webPreferences: pagePreferences,
+        webPreferences: pagePreferences(),
         show: false,
         icon: appIconPath(settings.getSettings().app_icon)
     };

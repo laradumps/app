@@ -24,7 +24,6 @@ if (isMac) window.ipcRenderer.send('main:set-traffic-lights-position', trafficLi
 const clearShortcut = computed(() => settingsStore.settings.shortcuts?.clear_screen?.originalValue ?? '⌘L');
 
 const clearScreen = () => window.dispatchEvent(new Event('ld-clear-screen'));
-
 </script>
 
 <template>

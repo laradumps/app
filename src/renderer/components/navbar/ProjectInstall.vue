@@ -2,7 +2,7 @@
 import { ref, watch, computed, onMounted, onUnmounted } from 'vue';
 import { useI18n } from 'vue-i18n';
 import type { IpcRendererEvent } from 'electron';
-import type { LogEntry } from '../../../main/logger/logger';
+import type { LogEntry } from '../../../main/logger';
 
 const { t } = useI18n();
 

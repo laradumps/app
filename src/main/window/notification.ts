@@ -76,7 +76,7 @@ const createWindow = (): BrowserWindow => {
         alwaysOnTop: true,
         skipTaskbar: true,
         fullscreenable: false,
-        webPreferences: pagePreferences
+        webPreferences: pagePreferences()
     });
 
     win.setMenu(null);

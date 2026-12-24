@@ -74,7 +74,6 @@ const openMoreMenu = (event: MouseEvent) => {
     );
 };
 const clearScreen = () => window.dispatchEvent(new Event('ld-clear-screen'));
-
 </script>
 
 <template>

@@ -16,7 +16,7 @@ export const createScreenWindow = (screen: string): BrowserWindow => {
         alwaysOnTop: true,
         ...(isMac ? { titleBarStyle: 'hiddenInset' as const, trafficLightPosition: { x: 12, y: 11 } } : {}),
         icon: appIconPath(settings.getSettings().app_icon),
-        webPreferences: pagePreferences
+        webPreferences: pagePreferences()
     };
 
     windowsChrome(options);

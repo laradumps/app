@@ -7,12 +7,12 @@ import { isOverlayPayload } from './overlay-payload.ts';
 
 const isDev = process.env.NODE_ENV === 'development';
 
-export const pagePreferences: BrowserWindowConstructorOptions['webPreferences'] = {
+export const pagePreferences = (): BrowserWindowConstructorOptions['webPreferences'] => ({
     contextIsolation: true,
     nodeIntegration: false,
     sandbox: true,
     preload: resolve(__dirname, 'preload.cjs')
-};
+});
 
 export function loadPage(window: BrowserWindow, query: string): void {
     const page = isDev
