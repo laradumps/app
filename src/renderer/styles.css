@@ -9,6 +9,7 @@
 @source './';
 @source '../ui';
 @source '../viewer';
+@source '../shared';
 @source '../lens/components';
 @source '../lens/tabs';
 @source '../lens/RequestPicker.vue';
