@@ -8,7 +8,6 @@ import {
     ChevronDownIcon,
     ExclamationTriangleIcon
 } from '@heroicons/vue/24/outline';
-import BetaBadge from '@/components/app/BetaBadge.vue';
 import SelectInput from '@/components/common/SelectInput.vue';
 import SettingsRow from '../SettingsRow.vue';
 import { useUpdater } from '@/composables/useUpdater';
@@ -338,13 +337,10 @@ const onNotesClick = (event: MouseEvent) => {
                 </div>
             </SettingsRow>
 
-            <SettingsRow :hint="$t('settings.beta_channel.hint')">
-                <template #label>
-                    <div class="flex items-center gap-2">
-                        <span>{{ $t('settings.beta_channel.title') }}</span>
-                        <BetaBadge variant="inline" />
-                    </div>
-                </template>
+            <SettingsRow
+                :label="$t('settings.beta_channel.title')"
+                :hint="$t('settings.beta_channel.hint')"
+            >
                 <div class="flex items-center gap-2.5">
                     <button
                         type="button"

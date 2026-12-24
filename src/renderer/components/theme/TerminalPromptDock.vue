@@ -11,7 +11,6 @@ import { useProjectSwitching } from '@/composables/useProjectSwitching';
 import { useThemeMenu } from '@/composables/useThemeMenu';
 import { themeName } from '../../../shared/theme';
 import { appPlatform } from '../../../shared/platform';
-import BetaBadge from '@/components/app/BetaBadge.vue';
 import ClearAll from '@/components/common/ClearAll.vue';
 import NavBarSavedDumps from '@/components/navbar/NavBarSavedDumps.vue';
 import NavBarSSH from '@/components/navbar/NavBarSSH.vue';
@@ -491,7 +490,6 @@ onUnmounted(() => {
                 </div>
 
                 <div class="hidden sm:flex items-center gap-2 text-ld-2xs text-[#666666] shrink-0">
-                    <BetaBadge variant="terminal" />
                     <button
                         type="button"
                         class="cursor-pointer hover:text-[#d4d4d4]"

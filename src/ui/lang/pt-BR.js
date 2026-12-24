@@ -43,7 +43,6 @@ export default {
         check_for_updates: 'Verificar atualizações',
         beta_channel: {
             title: 'Programa Beta v5',
-            badge: 'Beta',
             toggle: 'Receber atualizações beta v5',
             hint: 'Receba versões beta antecipadas da v5 ou volte para a 4.x estável quando quiser.',
             checking: 'Verificando atualizações...',

@@ -24,7 +24,6 @@ import { openSettings } from '@/composables/usePages';
 import { useThemeMenu } from '@/composables/useThemeMenu';
 import { useXDebug } from '@/store/xdebug';
 import { useTerminalCli, type TerminalSuggestion } from '@/composables/useTerminalCli';
-import BetaBadge from '@/components/app/BetaBadge.vue';
 import { useUpdater } from '@/composables/useUpdater';
 
 const menuView = ref('root');
@@ -468,7 +467,6 @@ onUnmounted(() => {
                             : $t('app_update_info.status_pill_available')
                     }}
                 </button>
-                <BetaBadge />
                 <button
                     type="button"
                     class="hover:text-base-content/80 transition-colors cursor-pointer"
@@ -710,7 +708,6 @@ onUnmounted(() => {
                         : $t('app_update_info.status_pill_available')
                 }}
             </button>
-            <BetaBadge />
             <button
                 type="button"
                 class="inline-flex items-center px-1.5 h-6 rounded text-ld-xs text-base-content/55 hover:bg-base-content/10 hover:text-base-content transition-colors cursor-pointer shrink-0"
