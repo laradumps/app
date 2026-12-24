@@ -20,13 +20,7 @@ import DumpGrouped from '@ui/dumps/DumpGrouped.vue';
 import { useCollapse } from '@ui/stores/collapse';
 import { useSettingsStore } from '@ui/stores/settings';
 import dayjs from 'dayjs';
-import {
-    TrashIcon,
-    ClipboardIcon,
-    BookmarkIcon,
-    ExclamationTriangleIcon,
-    ChevronDownIcon
-} from '@heroicons/vue/24/outline';
+import { TrashIcon, ClipboardIcon, BookmarkIcon, ChevronDownIcon } from '@heroicons/vue/24/outline';
 import { PauseIcon } from '@heroicons/vue/20/solid';
 import { usePayloadStore } from '@ui/stores/payload';
 import VueJsonPretty from 'vue-json-pretty';
@@ -63,12 +57,13 @@ const selfId = Math.random().toString(36).slice(2);
 
 const savedStore = useSavedDumpsStore();
 const isSaved = computed(() => savedStore.exists(props.payload.id));
-const inSavedWindow = computed(() => new URLSearchParams(window.location.search).get('screen') === 'saved');
+const windowScreen = new URLSearchParams(window.location.search).get('screen');
+const inSavedWindow = windowScreen === 'saved';
+const canDelete = !inSavedWindow && !isViewer;
 
 // Screen windows only show a copy; the main window owns the dumps (and mirrors removals to a live).
 const removeDump = () => {
-    const screen = new URLSearchParams(window.location.search).get('screen');
-    if (screen && screen !== 'default') {
+    if (windowScreen && windowScreen !== 'default') {
         window.ipcRenderer.send('screen-dumps:remove', { id: props.payload.id });
     } else {
         payloadStore.removePayload(props.payload.id);
@@ -80,7 +75,7 @@ const onSaveDump = () => {
     toast.show(t('toast_added_to_saved'), 'success');
 };
 const onRemoveFromSaved = () => {
-    if (inSavedWindow.value) {
+    if (inSavedWindow) {
         window.ipcRenderer.send('saved-dumps:remove', { id: props.payload.id });
         toast.show(t('toast_removed_successfully'), 'success');
         return;
@@ -93,31 +88,57 @@ const onRemoveFromSaved = () => {
 const wrapperRef = ref<HTMLElement | null>(null);
 const contentRef = ref<HTMLElement | null>(null);
 
-const NATIVE_MENU_ACTIONS: Record<string, () => void> = {
-    copy: () => deleteDump(props.payload.id),
-    php: () => deleteDump(props.payload.id, 'php'),
-    save: () => onSaveDump(),
-    unsave: () => onRemoveFromSaved(),
-    delete: () => removeDump()
+const copyAction = () => ({
+    'aria-label': t('copy'),
+    title: valueNode.value ? t('copy_hint') : t('copy'),
+    onClick: (event: MouseEvent) => copyDump(event.shiftKey ? 'php' : 'json')
+});
+const saveAction = () => {
+    const saved = isSaved.value || inSavedWindow;
+    const label = saved ? t('remove_from_saved') : t('save_dump');
+    return { 'aria-label': label, title: label, onClick: saved ? onRemoveFromSaved : onSaveDump };
+};
+const toggleAction = () => {
+    const label = open.value ? t('collapse_dump') : t('expand_dump');
+    return {
+        'aria-label': label,
+        title: label,
+        'aria-expanded': open.value,
+        onClick: () => (open.value = !open.value)
+    };
+};
+const deleteAction = () => ({
+    'data-ld-part': 'dump-delete',
+    'aria-label': t('delete'),
+    title: t('delete'),
+    onClick: removeDump
+});
+
+const menuActions = () => {
+    const save = saveAction();
+    return [
+        { id: 'copy', label: t('copy'), icon: ClipboardIcon, accelerator: 'Ctrl+C', run: () => copyDump() },
+        ...(valueNode.value
+            ? [{ id: 'php', label: t('copy_as_php'), icon: ClipboardIcon, run: () => copyDump('php') }]
+            : []),
+        ...(inSavedWindow || !isViewer
+            ? [{ id: 'save', label: save.title, icon: BookmarkIcon, run: save.onClick }]
+            : []),
+        ...(canDelete
+            ? [{ id: 'delete', label: t('delete'), icon: TrashIcon, accelerator: 'Delete', run: removeDump }]
+            : [])
+    ];
 };
 const nativeContextMenu = async () => {
     select();
-    const saveItem = inSavedWindow.value
-        ? [{ id: 'unsave', label: t('remove_from_saved') }]
-        : isViewer
-          ? []
-          : [{ id: isSaved.value ? 'unsave' : 'save', label: isSaved.value ? t('remove_from_saved') : t('save_dump') }];
+    const actions = menuActions();
     const picked: string | null = await window.ipcRenderer.invoke('menu:popup', {
-        items: [
-            { id: 'copy', label: t('copy'), accelerator: 'Ctrl+C' },
-            ...(valueNode.value ? [{ id: 'php', label: t('copy_as_php') }] : []),
-            ...saveItem,
-            ...(!inSavedWindow.value && !isViewer
-                ? [{ separator: true }, { id: 'delete', label: t('delete'), accelerator: 'Delete' }]
-                : [])
-        ]
+        items: actions.flatMap(({ id, label, accelerator }) => [
+            ...(id === 'delete' ? [{ separator: true }] : []),
+            { id, label, accelerator }
+        ])
     });
-    if (picked) NATIVE_MENU_ACTIONS[picked]?.();
+    actions.find((action) => action.id === picked)?.run();
 };
 
 const onContextMenu = (e: MouseEvent) => {
@@ -156,7 +177,7 @@ const onOtherContextOpen = (e: Event) => {
 
 const props = defineProps<{
     payload: Payload;
-    showTime: boolean;
+    showTime?: boolean;
     fileInHeader?: boolean;
     burstRole?: 'single' | 'first' | 'middle' | 'last';
     burstCount?: number;
@@ -180,8 +201,8 @@ const onDumpCommand = (event: Event) => {
     const { id, cmd } = (event as CustomEvent<{ id: string; cmd: DumpCommand }>).detail;
     if (id !== props.payload.id) return;
     if (cmd === 'toggle') open.value = !open.value;
-    else if (cmd === 'copy') deleteDump(props.payload.id);
-    else if (cmd === 'delete' && !inSavedWindow.value && !isViewer) removeDump();
+    else if (cmd === 'copy') copyDump();
+    else if (cmd === 'delete' && canDelete) removeDump();
     else if (cmd === 'open')
         wrapperRef.value
             ?.closest('[data-ld-part=dump]')
@@ -216,7 +237,7 @@ const collapsedPreview = computed(() => {
 });
 
 // Copies build JSON or PHP here from the tree, not from what PHP rendered.
-const deleteDump = (id: string | null, format: 'json' | 'php' = 'json') => {
+const copyDump = (format: 'json' | 'php' = 'json') => {
     nextTick(() => {
         // Trees copy as JSON or PHP; a string as itself; other types copy what the card shows.
         const v = valueNode.value;
@@ -451,7 +472,7 @@ onUnmounted(() => {
                     "
                 >
                     <span
-                        v-if="!isCleanDump && !settingsStore.settings.grouped_by_time"
+                        v-if="!isCleanDump && showTime"
                         class="shrink-0 font-medium tabular-nums text-base-content/55"
                         >{{ dayjs(payload.date_time).format('HH:mm:ss') }}</span
                     >
@@ -540,35 +561,28 @@ onUnmounted(() => {
                         >
                             <button
                                 type="button"
-                                :aria-label="$t('copy')"
-                                :title="valueNode ? $t('copy_hint') : $t('copy')"
+                                v-bind="copyAction()"
                                 class="inline-flex items-center h-[1.375rem] px-2 rounded-ld-sm text-ld-xs font-sans font-medium text-base-content/70 hover:bg-base-content/10 hover:text-base-content cursor-pointer transition-colors"
-                                @click="deleteDump(payload.id, $event.shiftKey ? 'php' : 'json')"
                             >
                                 {{ $t('copy') }}
                             </button>
                             <button
                                 v-if="!isViewer"
                                 type="button"
-                                :aria-label="isSaved || inSavedWindow ? $t('remove_from_saved') : $t('save_dump')"
-                                :title="isSaved || inSavedWindow ? $t('remove_from_saved') : $t('save_dump')"
+                                v-bind="saveAction()"
                                 class="inline-flex items-center h-[1.375rem] px-2 rounded-ld-sm text-ld-xs font-sans font-medium cursor-pointer transition-colors"
                                 :class="
                                     isSaved
                                         ? 'text-primary hover:bg-primary/15'
                                         : 'text-base-content/70 hover:bg-base-content/10 hover:text-base-content'
                                 "
-                                @click="isSaved || inSavedWindow ? onRemoveFromSaved() : onSaveDump()"
                             >
                                 {{ isSaved ? 'Saved' : 'Save' }}
                             </button>
                             <button
                                 type="button"
-                                :aria-label="open ? $t('collapse_dump') : $t('expand_dump')"
-                                :title="open ? $t('collapse_dump') : $t('expand_dump')"
-                                :aria-expanded="open"
+                                v-bind="toggleAction()"
                                 class="grid place-items-center size-[1.375rem] rounded-ld-sm text-base-content/60 hover:bg-base-content/10 hover:text-base-content cursor-pointer transition-colors"
-                                @click="open = !open"
                             >
                                 <ChevronDownIcon
                                     class="size-3 transition-transform"
@@ -576,13 +590,10 @@ onUnmounted(() => {
                                 />
                             </button>
                             <button
-                                v-if="!inSavedWindow && !isViewer"
+                                v-if="canDelete"
                                 type="button"
-                                data-ld-part="dump-delete"
-                                :aria-label="$t('delete')"
-                                :title="$t('delete')"
+                                v-bind="deleteAction()"
                                 class="grid place-items-center size-[1.375rem] rounded-ld-sm text-base-content/60 hover:bg-error/10 hover:text-error cursor-pointer transition-colors"
-                                @click="removeDump()"
                             >
                                 <TrashIcon class="size-3" />
                             </button>
@@ -593,7 +604,7 @@ onUnmounted(() => {
                         class="ld-mac-meta-tail ml-auto flex shrink-0 items-center gap-2 transition-opacity group-hover/item:opacity-0"
                     >
                         <span
-                            v-if="settingsStore.settings.grouped_by_time"
+                            v-if="!showTime"
                             class="ld-mac-meta-time tabular-nums text-ld-xs text-base-content/45"
                             :title="dayjs(payload.date_time).format('YYYY-MM-DD HH:mm:ss')"
                             >{{
@@ -751,11 +762,8 @@ onUnmounted(() => {
             >
                 <button
                     type="button"
-                    :aria-label="open ? $t('collapse_dump') : $t('expand_dump')"
-                    :title="open ? $t('collapse_dump') : $t('expand_dump')"
-                    :aria-expanded="open"
+                    v-bind="toggleAction()"
                     class="grid place-items-center size-5 rounded text-base-content/55 hover:bg-base-content/10 hover:text-base-content cursor-pointer"
-                    @click="open = !open"
                 >
                     <ChevronDownIcon
                         class="size-3.5 transition-transform"
@@ -764,34 +772,27 @@ onUnmounted(() => {
                 </button>
                 <button
                     type="button"
-                    :aria-label="$t('copy')"
-                    :title="valueNode ? $t('copy_hint') : $t('copy')"
+                    v-bind="copyAction()"
                     class="grid place-items-center size-5 rounded text-base-content/55 hover:bg-base-content/10 hover:text-base-content cursor-pointer"
                     :class="quietWhenCollapsed"
-                    @click="deleteDump(payload.id, $event.shiftKey ? 'php' : 'json')"
                 >
                     <ClipboardIcon class="size-3.5" />
                 </button>
                 <button
                     v-if="!isViewer"
                     type="button"
-                    :aria-label="isSaved || inSavedWindow ? $t('remove_from_saved') : $t('save_dump')"
-                    :title="isSaved || inSavedWindow ? $t('remove_from_saved') : $t('save_dump')"
+                    v-bind="saveAction()"
                     class="grid place-items-center size-5 rounded hover:bg-base-content/10 hover:text-base-content cursor-pointer"
                     :class="isSaved ? 'text-primary' : ['text-base-content/55', quietWhenCollapsed]"
-                    @click="isSaved || inSavedWindow ? onRemoveFromSaved() : onSaveDump()"
                 >
                     <BookmarkIcon class="size-3.5" />
                 </button>
                 <button
-                    v-if="!inSavedWindow && !isViewer"
+                    v-if="canDelete"
                     type="button"
-                    data-ld-part="dump-delete"
-                    :aria-label="$t('delete')"
-                    :title="$t('delete')"
+                    v-bind="deleteAction()"
                     class="ml-1.5 grid place-items-center size-5 rounded text-base-content/55 hover:bg-error/10 hover:text-error cursor-pointer"
                     :class="quietWhenCollapsed"
-                    @click="removeDump()"
                 >
                     <TrashIcon class="size-3.5" />
                 </button>
@@ -835,65 +836,22 @@ onUnmounted(() => {
                             @click.stop
                         >
                             <ul class="menu menu-compact p-1 text-xs min-w-38">
-                                <li>
+                                <li
+                                    v-for="action in menuActions()"
+                                    :key="action.id"
+                                >
                                     <button
                                         class="hover:bg-base-300 rounded flex justify-between items-center"
                                         @click.stop="
-                                            deleteDump(payload.id);
+                                            action.run();
                                             openOptions = false;
                                         "
                                     >
-                                        {{ $t('copy') }}
-                                        <ClipboardIcon class="w-4 inline-block" />
-                                    </button>
-                                </li>
-                                <li v-if="valueNode">
-                                    <button
-                                        class="hover:bg-base-300 rounded flex justify-between items-center"
-                                        @click.stop="
-                                            deleteDump(payload.id, 'php');
-                                            openOptions = false;
-                                        "
-                                    >
-                                        {{ $t('copy_as_php') }}
-                                        <ClipboardIcon class="w-4 inline-block" />
-                                    </button>
-                                </li>
-                                <li v-if="inSavedWindow">
-                                    <button
-                                        class="hover:bg-base-300 rounded flex justify-between items-center"
-                                        @click.stop="
-                                            onRemoveFromSaved();
-                                            openOptions = false;
-                                        "
-                                    >
-                                        {{ $t('remove_from_saved') }}
-                                        <BookmarkIcon class="w-4 inline-block" />
-                                    </button>
-                                </li>
-                                <li v-else-if="!isViewer">
-                                    <button
-                                        class="hover:bg-base-300 rounded flex justify-between items-center"
-                                        @click.stop="
-                                            isSaved
-                                                ? (onRemoveFromSaved(), (openOptions = false))
-                                                : (onSaveDump(), (openOptions = false))
-                                        "
-                                    >
-                                        {{ isSaved ? $t('remove_from_saved') : $t('save_dump') }}
-                                        <BookmarkIcon class="w-4 inline-block" />
-                                    </button>
-                                </li>
-                                <li v-if="!inSavedWindow && !isViewer">
-                                    <button
-                                        class="hover:bg-base-300 rounded flex justify-between items-center"
-                                        @click.stop="
-                                            removeDump();
-                                            openOptions = false;
-                                        "
-                                    >
-                                        {{ $t('delete') }}
-                                        <TrashIcon class="w-4 inline-block" />
+                                        {{ action.label }}
+                                        <component
+                                            :is="action.icon"
+                                            class="w-4 inline-block"
+                                        />
                                     </button>
                                 </li>
                             </ul>

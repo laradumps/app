@@ -7,6 +7,7 @@ import MenuSubpanel from '@/components/navbar/MenuSubpanel.vue';
 import { useCurrentProject } from '@ui/stores/current-project';
 import { useSettingsStore } from '@ui/stores/settings';
 import { SPECIAL_ENVIRONMENTS_LIST } from '@/constants';
+import { useObserverSwitches } from '@/composables/useObserverSwitches';
 import { isOn, lensEnabled, valueAt } from '../../../shared/laradumps-yaml';
 
 const currentProjectStore = useCurrentProject();
@@ -47,19 +48,13 @@ const handleYamlReply = (_: any, data: any) => {
     envState.value = state;
 };
 
-const toggleEnvironment = (envValue: string, section: string) => {
+const { setEnvironment, setLens } = useObserverSwitches();
+
+const toggleEnvironment = (env: (typeof SPECIAL_ENVIRONMENTS_LIST)[number]) => {
     if (!currentProjectStore.projectInfo?.path) return;
 
-    const newValue = !envState.value[envValue];
-    envState.value[envValue] = newValue;
-
-    window.ipcRenderer.send('storage.update-section', {
-        path: currentProjectStore.projectInfo.path,
-        section,
-        values: { [envValue]: newValue }
-    });
-
-    window.ipcRenderer.send('storage.get-environments', currentProjectStore.projectInfo.path);
+    envState.value[env.value] = !envState.value[env.value];
+    setEnvironment(env, envState.value[env.value]);
 };
 
 const handleSectionReply = (_: any, reply: { section: string; data?: Record<string, any>; error?: string }) => {
@@ -72,11 +67,7 @@ const toggleLens = () => {
     if (!currentProjectStore.projectInfo?.path) return;
 
     lensOn.value = !lensOn.value;
-    window.ipcRenderer.send('storage.update-section', {
-        path: currentProjectStore.projectInfo.path,
-        section: 'lens',
-        values: { enabled: lensOn.value }
-    });
+    setLens(lensOn.value);
 };
 
 onMounted(() => {
@@ -117,7 +108,7 @@ currentProjectStore.$subscribe(() => {
             toggle
             :label="env.label"
             :model-value="envState[env.value]"
-            @update:model-value="toggleEnvironment(env.value, env.section)"
+            @update:model-value="toggleEnvironment(env)"
         />
         <div class="my-1 h-px bg-base-content/10"></div>
         <MenuRow

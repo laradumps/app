@@ -1,4 +1,5 @@
 import { app, BrowserWindow, ipcMain, nativeImage, type NativeImage } from 'electron';
+import { isWindows } from '../platform';
 import { ICONS, paintIcon, SIZE } from './taskbar-icons';
 
 const images = new Map<keyof typeof ICONS, NativeImage>();
@@ -12,7 +13,6 @@ const ACTION_ARG = '--ld-action=';
 const ACTIONS = ['pause', 'clear-all'];
 
 export function windowsTaskbar(getWindow: () => BrowserWindow | undefined) {
-    const isWindows = process.platform === 'win32';
     let paused = false;
     const send = (name: string) => getWindow()?.webContents.send('menu:action', name);
 

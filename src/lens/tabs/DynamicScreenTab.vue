@@ -2,51 +2,7 @@
 import { computed, ref } from 'vue';
 import DumpValue from '@ui/dumps/DumpValue.vue';
 import LiveBlock from '../components/LiveBlock.vue';
-import type { LiveColumn } from '../live';
-
-export type DynamicBlock =
-    | { kind: 'kv'; title: string | null; items: { key: string; value: unknown }[] }
-    | {
-          kind: 'table';
-          title: string | null;
-          columns: string[];
-          rows: {
-              cells: (string | number | boolean | null)[];
-              badge: string | null;
-              duration: number | null;
-              detail: unknown;
-          }[];
-      }
-    | {
-          kind: 'timeline';
-          title: string | null;
-          entries: {
-              label: string;
-              tag: string | null;
-              badge: string | null;
-              ms: number | null;
-              at: number | null;
-              detail: unknown;
-          }[];
-      }
-    | { kind: 'tree'; title: string | null; value: unknown }
-    | {
-          kind: 'live';
-          title: string | null;
-          event: string;
-          path: string | null;
-          columns: LiveColumn[];
-          request: string | null;
-      };
-
-export type DynamicScreen = {
-    id: string;
-    label: string;
-    icon: string | null;
-    group?: string | null;
-    count: number;
-    blocks: DynamicBlock[];
-};
+import type { DynamicBlock, DynamicScreen } from '../recorded-rows';
 
 const props = defineProps<{ screen: DynamicScreen }>();
 

@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia';
 import { useSettingsStore } from '@ui/stores/settings';
 import { sameProject } from '@ui/utils/projectPath';
+import { dropOldest } from '@/utils/pagedBuckets';
 
 export interface ProfileEntry {
     id: string;
@@ -53,12 +54,6 @@ export const useProfileStore = defineStore('profile', {
         selectedProfile: (state): Profile | null => {
             if (!state.selectedProfileId) return null;
             return state.profiles[state.selectedProfileId] || null;
-        },
-
-        latestProfile: (state): Profile | null => {
-            const profiles = Object.values(state.profiles);
-            if (profiles.length === 0) return null;
-            return profiles.sort((a, b) => new Date(b.date_time).getTime() - new Date(a.date_time).getTime())[0];
         }
     },
 
@@ -84,39 +79,11 @@ export const useProfileStore = defineStore('profile', {
 
             this.selectedProfileId = profile.id;
 
-            this._enforceLimit();
-        },
-
-        _enforceLimit() {
-            const limit = useSettingsStore().settings.limit_dumps || 500;
-            const ids = Object.keys(this.profiles);
-
-            if (ids.length <= limit) {
-                return;
-            }
-
-            ids.sort(
-                (a, b) =>
-                    new Date(this.profiles[a].date_time).getTime() - new Date(this.profiles[b].date_time).getTime()
-            );
-
-            for (let i = 0; i < ids.length - limit; i++) {
-                if (ids[i] !== this.selectedProfileId) {
-                    delete this.profiles[ids[i]];
-                }
-            }
+            this.recycle(useSettingsStore().settings.limit_dumps || 500);
         },
 
         selectProfile(id: string) {
             this.selectedProfileId = id;
-        },
-
-        removeProfile(id: string) {
-            delete this.profiles[id];
-            if (this.selectedProfileId === id) {
-                const remaining = Object.keys(this.profiles);
-                this.selectedProfileId = remaining.length > 0 ? remaining[0] : null;
-            }
         },
 
         clear(keepPath?: string) {
@@ -127,21 +94,7 @@ export const useProfileStore = defineStore('profile', {
         },
 
         recycle(maxItems: number) {
-            const ids = Object.keys(this.profiles);
-            if (ids.length <= maxItems) {
-                return;
-            }
-
-            ids.sort(
-                (a, b) =>
-                    new Date(this.profiles[a].date_time).getTime() - new Date(this.profiles[b].date_time).getTime()
-            );
-
-            for (let i = 0; i < ids.length - maxItems; i++) {
-                if (ids[i] !== this.selectedProfileId) {
-                    delete this.profiles[ids[i]];
-                }
-            }
+            dropOldest(this.profiles, maxItems, (profile) => profile.date_time, this.selectedProfileId);
         }
     }
 });

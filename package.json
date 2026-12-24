@@ -71,9 +71,6 @@
         "typescript": "^7.0.2",
         "vite": "^8.3.7"
     },
-    "ts-standard": {
-        "project": "./tsconfig.json"
-    },
     "repository": {
         "type": "git",
         "url": "https://github.com/laradumps/app.git"

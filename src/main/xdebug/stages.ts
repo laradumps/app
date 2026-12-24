@@ -23,7 +23,6 @@ import {
     detectMacHerdPhp,
     installMacHerdXdebug,
     installMacLocalXdebug,
-    macHerdBundledExtensionPath,
     restartMacHerd
 } from './macos.ts';
 import { createDefaultRuntime, execPhpInEnv, waitForDockerPhp, joinOn, baseName } from './runtime.ts';
@@ -32,7 +31,6 @@ import type {
     XdebugEnvironmentInfo,
     XdebugEnvKind,
     XdebugInstallStrategy,
-    XdebugPlannedAction,
     XdebugRestartStrategy,
     XdebugRuntime,
     XdebugSetupPlan,
@@ -42,7 +40,6 @@ import {
     configureWslIni,
     detectWindowsHerdPhp,
     detectWslDistro,
-    findWindowsXdebugDll,
     installWindowsXdebug,
     installWslXdebug,
     resolveWslGatewayHost,
@@ -214,8 +211,7 @@ function resolveInstallStrategy(info: XdebugEnvironmentInfo): XdebugInstallStrat
     if (info.kind === 'herd' && info.os === 'darwin') return 'macos-herd';
     if (info.os === 'win32') return 'windows-dll';
     if (info.os === 'darwin') return 'macos-pecl-brew';
-    if (info.os === 'linux') return 'linux-pkg';
-    return 'pecl';
+    return 'linux-pkg';
 }
 
 function resolveRestartStrategy(info: XdebugEnvironmentInfo): XdebugRestartStrategy {
@@ -226,115 +222,11 @@ function resolveRestartStrategy(info: XdebugEnvironmentInfo): XdebugRestartStrat
     return 'none';
 }
 
-export function planXdebugSetup(
-    info: XdebugEnvironmentInfo,
-    opts: { expectedPort?: number; runtime?: Partial<XdebugRuntime> } = {}
-): XdebugSetupPlan {
-    const rt = createDefaultRuntime(opts.runtime);
-    const expectedPort = opts.expectedPort ?? info.expectedClientPort ?? 9003;
-    const installStrategy = resolveInstallStrategy(info);
-    const restartStrategy = resolveRestartStrategy(info);
-    const actions: XdebugPlannedAction[] = [];
-    const targetFiles: string[] = [];
-    const majorMinor = info.phpVersion.split('.').slice(0, 2).join('.');
-
-    if (installStrategy !== 'skip') {
-        const target =
-            installStrategy === 'docker'
-                ? info.dockerService!
-                : installStrategy === 'wsl'
-                  ? info.wslDistro!
-                  : installStrategy === 'macos-herd'
-                    ? macHerdBundledExtensionPath(majorMinor, rt)
-                    : installStrategy === 'windows-dll'
-                      ? findWindowsXdebugDll(info.phpBinaryPath, majorMinor, rt.homedir(), rt) || 'php_xdebug.dll'
-                      : info.phpBin;
-        actions.push({
-            kind: 'install',
-            target,
-            description: `Install Xdebug using strategy "${installStrategy}"`
-        });
-    }
-
-    if (info.kind === 'docker' && info.dockerService) {
-        if (info.projectPath && (info.dockerEnvKeys || rt.existsSync(joinOn(info.projectPath, '.env')))) {
-            const envFile = joinOn(info.projectPath, '.env');
-            targetFiles.push(envFile);
-            actions.push({
-                kind: 'update-env',
-                target: envFile,
-                description: 'Update Docker Xdebug environment variables'
-            });
-        }
-        if (info.projectPath && info.containerWorkdir) {
-            const yamlFile = joinOn(info.projectPath, 'laradumps.yaml');
-            if (rt.existsSync(yamlFile)) {
-                targetFiles.push(yamlFile);
-                actions.push({
-                    kind: 'update-yaml',
-                    target: yamlFile,
-                    description: 'Ensure project.workdir and project.path are set in laradumps.yaml'
-                });
-            }
-        }
-        const scanDirs = [info.scanDir || '/usr/local/etc/php/conf.d'];
-        if (info.fpmScanDir && !scanDirs.includes(info.fpmScanDir)) {
-            scanDirs.push(info.fpmScanDir);
-        }
-        for (const dir of scanDirs) {
-            const iniPath = `${dir.replace(/\/$/, '')}/99-laradumps-xdebug.ini`;
-            targetFiles.push(iniPath);
-            actions.push({
-                kind: 'write-ini',
-                target: iniPath,
-                description: `Write Xdebug configuration in Docker container "${info.dockerService}"`
-            });
-        }
-    } else if (info.kind === 'wsl' && info.wslDistro) {
-        const targets: string[] = [];
-        if (info.scanDir) targets.push(`${info.scanDir.replace(/\/$/, '')}/99-laradumps-xdebug.ini`);
-        if (info.fpmScanDir) targets.push(`${info.fpmScanDir.replace(/\/$/, '')}/99-laradumps-xdebug.ini`);
-        if (!targets.length && info.loadedIni) targets.push(info.loadedIni);
-        for (const target of targets) {
-            targetFiles.push(target);
-            actions.push({
-                kind: 'write-ini',
-                target,
-                description: `Write Xdebug configuration in WSL (${info.wslDistro})`
-            });
-        }
-    } else if (info.scanDir && rt.existsSync(info.scanDir)) {
-        const cliIni = joinOn(info.scanDir, '99-laradumps-xdebug.ini');
-        targetFiles.push(cliIni);
-        actions.push({ kind: 'write-ini', target: cliIni, description: `Write ${cliIni}` });
-        if (info.fpmScanDir && rt.existsSync(info.fpmScanDir)) {
-            const fpmIni = joinOn(info.fpmScanDir, '99-laradumps-xdebug.ini');
-            targetFiles.push(fpmIni);
-            actions.push({ kind: 'write-ini', target: fpmIni, description: `Write ${fpmIni}` });
-        }
-    } else if (info.loadedIni && rt.existsSync(info.loadedIni)) {
-        targetFiles.push(info.loadedIni);
-        actions.push({
-            kind: 'write-ini',
-            target: info.loadedIni,
-            description: `Update managed Xdebug block in ${info.loadedIni}`
-        });
-    }
-
-    if (restartStrategy !== 'none') {
-        actions.push({
-            kind: 'restart',
-            target: info.dockerService || info.wslDistro || info.label,
-            description: `Restart runtime using "${restartStrategy}"`
-        });
-    }
-
+export function planXdebugSetup(info: XdebugEnvironmentInfo, expectedPort: number): XdebugSetupPlan {
     return {
-        installStrategy,
-        restartStrategy,
-        expectedPort,
-        targetFiles,
-        actions
+        installStrategy: resolveInstallStrategy(info),
+        restartStrategy: resolveRestartStrategy(info),
+        expectedPort
     };
 }
 
@@ -400,19 +292,9 @@ async function runInstallStage(
         return { ok: true, installedInDockerContainer: false };
     }
 
-    if (plan.installStrategy === 'linux-pkg') {
-        const res = await installLinuxXdebug(majorMinor, ctx.rt, ctx.logs);
-        if (!res.ok) return { ok: false, result: ctx.fail('install', res.error, info) };
-        ctx.setStep('install', { status: 'done', detail: res.detail });
-        return { ok: true, installedInDockerContainer: false };
-    }
-
-    const res = await ctx.rt.runCmd('pecl', ['install', 'xdebug'], { timeout: 120_000 });
-    ctx.logs.push(res.stdout, res.stderr);
-    if (!res.ok) {
-        return { ok: false, result: ctx.fail('install', 'Automatic installation via PECL/Homebrew failed.', info) };
-    }
-    ctx.setStep('install', { status: 'done', detail: 'Installed Xdebug extension' });
+    const res = await installLinuxXdebug(majorMinor, ctx.rt, ctx.logs);
+    if (!res.ok) return { ok: false, result: ctx.fail('install', res.error, info) };
+    ctx.setStep('install', { status: 'done', detail: res.detail });
     return { ok: true, installedInDockerContainer: false };
 }
 
@@ -693,7 +575,7 @@ export async function runXdebugAutoSetup(
     }
     setStep('detect', { status: 'done', detail: info.label });
 
-    const plan = planXdebugSetup(info, { expectedPort, runtime: rt });
+    const plan = planXdebugSetup(info, expectedPort);
 
     const applied = await applyXdebugSetup(projectPath, info, plan, ctx);
     if (!applied.ok) return applied.result;

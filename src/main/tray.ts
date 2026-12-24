@@ -1,5 +1,6 @@
 import { app, BrowserWindow, ipcMain, Menu, MenuItemConstructorOptions, nativeImage, NativeImage, Tray } from 'electron';
 import path from 'path';
+import { isMac } from './platform';
 import { onDumpReceived, serverStatus } from './http-server';
 import { mcpRunning } from './mcp-manager';
 import { getSettings } from './settings';
@@ -8,7 +9,6 @@ import { xdebugState } from './xdebug';
 import { isUserDump, statusClickAction, statusRows, StatusRow, Tone, trayCount } from './tray-status';
 
 let tray: Electron.Tray;
-const isMac: boolean = process.platform === 'darwin';
 
 let lastDumpAt: number | undefined;
 let lastDump: { id: string; screen: string } | null = null;

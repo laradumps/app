@@ -16,8 +16,7 @@ const openSavedWindow = () => {
 
     window.ipcRenderer.send('screen-window:show', {
         screen: 'saved',
-        payload,
-        position: {}
+        payload
     });
 };
 

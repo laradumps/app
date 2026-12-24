@@ -66,8 +66,7 @@ export function useScreenNavigation() {
             screen,
             payload: deepClone(payloadStore.get(screen)),
             logs: deepClone(logStore.all),
-            profiles: deepClone(profileStore.profiles),
-            position: {}
+            profiles: deepClone(profileStore.profiles)
         });
 
         if (screen === screenStore.screen) toggleScreen(screenStore.getNext(screen)?.screen_name ?? 'home');
@@ -84,7 +83,7 @@ export function useScreenNavigation() {
 
     const disableTailLog = () => {
         ipc.send('tail-log:stop');
-        tailLogStore.reset();
+        tailLogStore.clear();
     };
 
     const persistEnvironments = () => {
@@ -235,7 +234,7 @@ export function useScreenNavigation() {
     };
 
     const handleTailEntries = (_: IpcRendererEvent, batch: any[]) => tailLogStore.addBatch(batch);
-    const handleTailReset = () => tailLogStore.reset();
+    const handleTailReset = () => tailLogStore.clear();
     const handleTailMeta = (_: IpcRendererEvent, meta: { filePath?: string }) => tailLogStore.setMeta(meta);
     const handleTailError = (_: IpcRendererEvent, error: string) => tailLogStore.setError(error);
     const handleTailFilePicked = (_: IpcRendererEvent, { filePath }: { filePath: string }) => {

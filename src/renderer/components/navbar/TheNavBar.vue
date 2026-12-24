@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
+import { computed } from 'vue';
 import { pageOpen } from '@/composables/usePages';
 import { useMacNative } from '@/composables/useMacNative';
 import NavBarProjectSwitcher from '@/components/navbar/NavBarProjectSwitcher.vue';
@@ -13,7 +13,7 @@ import { usePausePayloadStore } from '@/store/pauses';
 import { useAlwaysOnTop } from '@/composables/useAlwaysOnTop';
 import { useThemeLayout } from '@ui/composables/useThemeLayout';
 import { sidebarCollapsed, sidebarProjectHost, toggleSidebarCollapsed } from '@/composables/useSidebarState';
-import { isViewer } from '../../../shared/platform';
+import { appPlatform, isViewer } from '../../../shared/platform';
 import IconPin from '@/components/Icons/IconPin.vue';
 import IconPlug from '@/components/Icons/IconPlug.vue';
 import ToolbarIcon from '@/components/Icons/ToolbarIcon.vue';
@@ -21,7 +21,6 @@ import NavBarMCP from '@/components/navbar/NavBarMCP.vue';
 import SshChip from '@/components/navbar/SshChip.vue';
 import { useOnboardingStore } from '@/store/onboarding';
 
-const platform = ref('');
 const macNative = useMacNative();
 const winNative = useWindowsNative();
 const screenStore = useScreenStore();
@@ -56,9 +55,9 @@ const trafficLightPosition = {
     x: 14,
     y: Math.round((titlebarHeight - 12) / 2)
 };
-const trafficLightSpace = computed(() =>
-    platform.value === 'darwin' ? { marginInlineStart: 'var(--ld-traffic-light-space, 4.6rem)' } : undefined
-);
+const isMac = !isViewer && appPlatform === 'darwin';
+const trafficLightSpace = isMac ? { marginInlineStart: 'var(--ld-traffic-light-space, 4.6rem)' } : undefined;
+if (isMac) window.ipcRenderer.send('main:set-traffic-lights-position', trafficLightPosition);
 
 const { canClear } = useViewSummary();
 const clearShortcut = computed(() => settingsStore.settings.shortcuts?.clear_screen?.originalValue ?? '⌘L');
@@ -75,29 +74,6 @@ const openMoreMenu = (event: MouseEvent) => {
     );
 };
 const clearScreen = () => window.dispatchEvent(new Event('ld-clear-screen'));
-
-const onPlatformReply = (_event: unknown, args: any) => {
-    platform.value = args;
-};
-
-watch(
-    platform,
-    (currentPlatform) => {
-        if (currentPlatform === 'darwin') {
-            window.ipcRenderer.send('main:set-traffic-lights-position', trafficLightPosition);
-        }
-    },
-    { immediate: true }
-);
-
-onMounted(() => {
-    window.ipcRenderer.send('platform');
-    window.ipcRenderer.on('platform.reply', onPlatformReply);
-});
-
-onUnmounted(() => {
-    window.ipcRenderer.removeListener('platform.reply', onPlatformReply);
-});
 </script>
 
 <template>

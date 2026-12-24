@@ -1,6 +1,6 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
-import { fetchData } from '../utils.js';
+import { failure, fetchData, json, text } from '../utils.js';
 
 export function registerLogTools(server: McpServer) {
     server.registerTool(
@@ -13,25 +13,19 @@ export function registerLogTools(server: McpServer) {
         },
         async ({ limit }) => {
             const data = await fetchData('logs');
-            if (data.error) return { content: [{ type: 'text', text: `Error: ${data.error}` }] };
+            if (data.error) return failure(data.error);
 
-            let logs = Array.isArray(data) ? data : Object.values(data);
+            const logs = limit ? data.slice(-limit) : data;
 
-            if (limit) {
-                logs = logs.slice(-limit);
-            }
-
-            const summary = logs.map((log: any) => ({
-                id: log.log_id,
-                level: log.level,
-                message: log.message,
-                context: log.context,
-                created_at: log.created_at
-            }));
-
-            return {
-                content: [{ type: 'text', text: JSON.stringify(summary, null, 2) }]
-            };
+            return json(
+                logs.map((log: any) => ({
+                    id: log.log_id,
+                    level: log.level,
+                    message: log.message,
+                    context: log.context,
+                    created_at: log.created_at
+                }))
+            );
         }
     );
 
@@ -45,43 +39,17 @@ export function registerLogTools(server: McpServer) {
         },
         async ({ log_id }) => {
             const data = await fetchData('logs');
-            if (data.error) return { content: [{ type: 'text', text: `Error: ${data.error}` }] };
+            if (data.error) return failure(data.error);
 
-            let log;
-            if (Array.isArray(data)) {
-                log = data.find((l: any) => l.log_id === log_id || l.id === log_id);
-            } else {
-                log = data[log_id];
-            }
+            const log = data.find((l: any) => l.log_id === log_id || l.id === log_id);
 
-            if (!log) {
-                return { content: [{ type: 'text', text: `Log with ID ${log_id} not found.` }] };
-            }
-
-            return {
-                content: [{ type: 'text', text: JSON.stringify(log, null, 2) }]
-            };
+            return log ? json(log) : text(`Log with ID ${log_id} not found.`);
         }
     );
 
     server.registerTool('summarize_logs', { description: 'Summarize the recent application logs' }, async () => {
         const data = await fetchData('logs');
-        if (data.error) {
-            return {
-                content: [{ type: 'text', text: `Failed to fetch logs: ${data.error}` }]
-            };
-        }
 
-        let logs = Array.isArray(data) ? data : Object.values(data);
-        logs = logs.slice(-50); // Take the last 50
-
-        return {
-            content: [
-                {
-                    type: 'text',
-                    text: JSON.stringify(logs, null, 2)
-                }
-            ]
-        };
+        return data.error ? text(`Failed to fetch logs: ${data.error}`) : json(data.slice(-50));
     });
 }

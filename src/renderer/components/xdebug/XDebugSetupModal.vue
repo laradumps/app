@@ -30,11 +30,9 @@ const IPC_EVENTS = {
     DISCONNECT_XDEBUG: 'disconnect-xdebug',
     SETTINGS_ENV_XDEBUG_FILE_CONTENTS: 'settings:env-xdebug-file-contents',
     XDEBUG_ERROR: 'xdebug-error',
-    XDEBUG_CONNECTOR_DISCONNECT: 'xdebug-connector::disconnect',
-    XDEBUG_CONNECT_CLOSED: 'xdebug-connect-closed'
+    XDEBUG_CONNECTOR_DISCONNECT: 'xdebug-connector::disconnect'
 } as const;
 
-let handleXdebugClosedRef: (() => void) | null = null;
 let handleXdebugFileContentsRef: ((event: Event, config: XDebugYml) => void) | null = null;
 const onXdebugError = (_: IpcRendererEvent, error: Error) => console.error('Xdebug error:', error);
 const toastStore = useToastStore();
@@ -108,9 +106,6 @@ onMounted(() => {
     window.ipcRenderer.on('xdebug:mode', onXdebugMode);
     window.ipcRenderer.on(IPC_EVENTS.XDEBUG_CONNECTOR_DISCONNECT, disconnectFromXdebug);
 
-    handleXdebugClosedRef = () => setTimeout(() => (isXdebugActive.value = false), 800);
-    window.ipcRenderer.on(IPC_EVENTS.XDEBUG_CONNECT_CLOSED, handleXdebugClosedRef);
-
     handleXdebugFileContentsRef = (_: Event, config: XDebugYml) => {
         xDebugStore.setCurrent(config);
         window.ipcRenderer.send(IPC_EVENTS.CONNECT_XDEBUG, config);
@@ -126,9 +121,6 @@ onUnmounted(() => {
     window.ipcRenderer.off(IPC_EVENTS.XDEBUG_ERROR, onXdebugError);
     window.ipcRenderer.off('xdebug:mode', onXdebugMode);
     window.ipcRenderer.off(IPC_EVENTS.XDEBUG_CONNECTOR_DISCONNECT, disconnectFromXdebug);
-    if (handleXdebugClosedRef) {
-        window.ipcRenderer.off(IPC_EVENTS.XDEBUG_CONNECT_CLOSED, handleXdebugClosedRef);
-    }
     if (handleXdebugFileContentsRef) {
         window.ipcRenderer.off(IPC_EVENTS.SETTINGS_ENV_XDEBUG_FILE_CONTENTS, handleXdebugFileContentsRef);
     }

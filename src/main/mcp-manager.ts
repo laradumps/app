@@ -3,7 +3,6 @@ import * as settings from './settings';
 import type { McpHandler } from '../mcp-server';
 import http from 'node:http';
 import { listenMcp } from '../mcp-server/listen';
-import os from 'os';
 
 let mcpServerInstance: { stop: () => Promise<void> } | null = null;
 let consolePipeBroken = false;
@@ -36,16 +35,6 @@ const sendLog = (message: string, type: 'info' | 'error' | 'success' = 'info') =
     });
 };
 
-const getSystemInfo = () => {
-    return {
-        platform: process.platform,
-        nodeVersion: process.version,
-        arch: process.arch,
-        memory: `${Math.round(os.totalmem() / 1024 / 1024)}MB`,
-        uptime: process.uptime().toFixed(2)
-    };
-};
-
 export const startMcpServer = async () => {
     await stopMcpServer();
 
@@ -57,12 +46,11 @@ export const startMcpServer = async () => {
     }
 
     const port = currentSettings.mcp_port || 3002;
-    const systemInfo = getSystemInfo();
 
     sendLog('===================================================');
     sendLog(`Starting MCP Server`);
-    sendLog(`   Platform: ${systemInfo.platform} (${systemInfo.arch})`);
-    sendLog(`   Node.js: ${systemInfo.nodeVersion}`);
+    sendLog(`   Platform: ${process.platform} (${process.arch})`);
+    sendLog(`   Node.js: ${process.version}`);
     sendLog(`   Port: ${port}`);
     sendLog('===================================================');
 

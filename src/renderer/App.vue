@@ -103,23 +103,6 @@ if (screen.value === 'default') onboarding.init();
 
 const isNotification = ref(new URLSearchParams(window.location.search).get('notification') === '1');
 
-//* * Convert shortcuts to Electron format **/
-if (!Object.hasOwn(String.prototype, 'beautifyShortcut')) {
-    Object.defineProperty(String.prototype, 'beautifyShortcut', {
-        value() {
-            return beautifyShortcut(String(this), appPlatform);
-        }
-    });
-}
-
-if (!Object.hasOwn(String.prototype, 'toElectronFormat')) {
-    Object.defineProperty(String.prototype, 'toElectronFormat', {
-        value() {
-            return toElectronFormat(String(this));
-        }
-    });
-}
-
 const getZoomLevel = (value: number): void => {
     setZoom(value, false);
 

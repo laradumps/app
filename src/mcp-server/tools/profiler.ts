@@ -1,6 +1,6 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
-import { fetchData } from '../utils.js';
+import { failure, fetchData, text } from '../utils.js';
 
 export function registerProfilerTools(server: McpServer) {
     server.registerTool(
@@ -32,9 +32,7 @@ export function registerProfilerTools(server: McpServer) {
             const qs = params.toString() ? `?${params.toString()}` : '';
 
             const data = await fetchData(`profiler${qs}`);
-            if (data.error) {
-                return { content: [{ type: 'text', text: `Error: ${data.error}` }] };
-            }
+            if (data.error) return failure(data.error);
 
             const lines = [];
             lines.push(`Profiles matched: ${data.count}`);
@@ -63,7 +61,7 @@ export function registerProfilerTools(server: McpServer) {
                 lines.push('');
             }
 
-            return { content: [{ type: 'text', text: lines.join('\n') }] };
+            return text(lines.join('\n'));
         }
     );
 }

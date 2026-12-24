@@ -33,8 +33,7 @@ export default {
         show_badge_count: 'Show badge count (macOS, linux)',
         show_ssh_button: 'Show SSH Button',
         dumps: 'Dumps',
-        shortcut_placeholder: 'type here ...',
-        grouped_by_time: 'Grouped by Time'
+        shortcut_placeholder: 'type here ...'
     },
     copy: 'Copy',
     delete: 'Delete',

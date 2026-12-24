@@ -98,7 +98,6 @@ export function useIpcHandlers() {
         document.addEventListener('visibilitychange', frameQueue.flush);
 
         ipc.send('main:app-version');
-        ipc.send('local-shortcut:get');
         ipc.send('storage.get');
 
         nav.toggleScreen(screenStore.screen);

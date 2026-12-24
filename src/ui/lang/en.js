@@ -128,7 +128,6 @@ export default {
         code_font_system: 'System default',
         font_size: 'Font size',
         font_size_hint: 'Scales text across the app and dumps',
-        grouped_by_time: 'Grouped by Time',
         window_blur: 'Window transparency (blur)',
         window_blur_mode: 'Glass mode',
         window_blur_mode_glass: 'Glass (vibrant)',
@@ -161,7 +160,6 @@ export default {
         hints: {
             keep_per_view: 'When a view is full, the oldest entry goes first.',
             scroll_direction: 'Where the list jumps when a dump arrives.',
-            grouped_by_time: 'Dumps from the same second share one time header.',
             show_badge_count: 'Number of unread dumps on the app icon.',
             server_token:
                 'Clients outside this machine (Docker, VM, another host) send it as app.token in laradumps.yaml. It starts as 123456, the value ds:init writes, which only works from this machine and Docker. For a VM or another host, set your own here and in laradumps.yaml.',

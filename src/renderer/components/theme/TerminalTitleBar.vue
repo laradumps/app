@@ -1,13 +1,12 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
+import { computed } from 'vue';
 import { Cog6ToothIcon, TrashIcon } from '@heroicons/vue/24/outline';
 import { openSettings, pageOpen } from '@/composables/usePages';
 import { usePausePayloadStore } from '@/store/pauses';
 import { useViewSummary } from '@/composables/useActiveView';
 import { useSettingsStore } from '@ui/stores/settings';
-import { isViewer } from '../../../shared/platform';
+import { appPlatform, isViewer } from '../../../shared/platform';
 
-const platform = ref('');
 const pauseStore = usePausePayloadStore();
 const settingsStore = useSettingsStore();
 const { canClear } = useViewSummary();
@@ -18,36 +17,13 @@ const trafficLightPosition = {
     y: Math.round((titlebarHeight - 12) / 2)
 };
 
-const trafficLightSpace = computed(() =>
-    platform.value === 'darwin' ? { marginInlineStart: 'var(--ld-traffic-light-space, 4.6rem)' } : undefined
-);
+const isMac = !isViewer && appPlatform === 'darwin';
+const trafficLightSpace = isMac ? { marginInlineStart: 'var(--ld-traffic-light-space, 4.6rem)' } : undefined;
+if (isMac) window.ipcRenderer.send('main:set-traffic-lights-position', trafficLightPosition);
 
 const clearShortcut = computed(() => settingsStore.settings.shortcuts?.clear_screen?.originalValue ?? '⌘L');
 
 const clearScreen = () => window.dispatchEvent(new Event('ld-clear-screen'));
-
-const onPlatformReply = (_event: unknown, args: string) => {
-    platform.value = args;
-};
-
-watch(
-    platform,
-    (currentPlatform) => {
-        if (currentPlatform === 'darwin') {
-            window.ipcRenderer?.send('main:set-traffic-lights-position', trafficLightPosition);
-        }
-    },
-    { immediate: true }
-);
-
-onMounted(() => {
-    window.ipcRenderer?.send('platform');
-    window.ipcRenderer?.on('platform.reply', onPlatformReply);
-});
-
-onUnmounted(() => {
-    window.ipcRenderer?.removeListener('platform.reply', onPlatformReply);
-});
 </script>
 
 <template>

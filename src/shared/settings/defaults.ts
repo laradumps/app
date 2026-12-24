@@ -61,7 +61,6 @@ export const DEFAULT_SETTINGS: Settings = {
     custom_css: '/* // Example: \n [data-theme="custom"] .header { \n    background-color: red; \n } \n */',
     show_badge_count: true,
     split_pane_screen: null,
-    grouped_by_time: true,
     display_last_log: false,
     mcp_limit_payload_objects: 10,
     window_blur: false,

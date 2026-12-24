@@ -79,21 +79,12 @@ export type XdebugInstallStrategy =
     | 'macos-herd'
     | 'macos-pecl-brew'
     | 'windows-dll'
-    | 'linux-pkg'
-    | 'pecl';
+    | 'linux-pkg';
 
 export type XdebugRestartStrategy = 'none' | 'docker' | 'herd' | 'wsl-fpm' | 'linux-fpm';
-
-export interface XdebugPlannedAction {
-    kind: 'install' | 'write-ini' | 'update-env' | 'update-yaml' | 'restart';
-    target: string;
-    description: string;
-}
 
 export interface XdebugSetupPlan {
     installStrategy: XdebugInstallStrategy;
     restartStrategy: XdebugRestartStrategy;
     expectedPort: number;
-    targetFiles: string[];
-    actions: XdebugPlannedAction[];
 }

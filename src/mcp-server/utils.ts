@@ -29,4 +29,8 @@ export async function fetchData(endpoint: string, data?: any) {
     }
 }
 
-export const API_URL = API_BASE;
+export const text = (value: string) => ({ content: [{ type: 'text' as const, text: value }] });
+
+export const json = (value: unknown) => text(JSON.stringify(value, null, 2));
+
+export const failure = (error: string) => text(`Error: ${error}`);

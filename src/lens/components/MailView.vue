@@ -25,7 +25,6 @@ import VueJsonPretty from 'vue-json-pretty';
 import { useGlobalSearchStore } from '@ui/stores/global-search';
 import { useRowExpand } from '@ui/composables/useRowExpand';
 import { useThemeLayout } from '@ui/composables/useThemeLayout';
-import { IdeHandle } from '@ui/types/IdeHandle';
 
 const mailStore = useMailStore();
 const currentProjectStore = useCurrentProject();
@@ -58,8 +57,6 @@ const previewDocument = computed(() => {
 
 onMounted(() => {
     selectorReady.value = mailPane.value && mailSelectorHost.value !== null;
-    const sample = previewMails.value?.at(-1);
-    if (mailPane.value && sample && !openId.value) openId.value = sample.message_id;
 });
 
 const display = (mail: Mail) => {
@@ -73,11 +70,6 @@ const emit = defineEmits<{
 }>();
 
 const removeMail = (messageId: string) => {
-    if (previewMails.value) {
-        previewMails.value = previewMails.value.filter((mail) => mail.message_id !== messageId);
-        if (!previewMails.value.length) dismissSamples();
-    }
-
     if (props.items) {
         emit('remove', messageId);
     } else {
@@ -96,120 +88,7 @@ watch(openId, (id) => {
     else visited.value = undefined;
 });
 
-const sampleIde = (name: string, line: string): IdeHandle => ({
-    workdir: '/var/www/html',
-    project_path: '/var/www/html',
-    real_path: `/var/www/html/app/Mail/${name}.php`,
-    line,
-    class_name: `App\\Mail\\${name}`,
-    separator: ':',
-    wsl_config: '',
-    base_path: ''
-});
-
-const sampleMails = (): Mail[] => {
-    const ago = (hours: number) => new Date(Date.now() - hours * 60 * 60 * 1000);
-    const letter = (
-        mail: Pick<Mail, 'message_id' | 'from' | 'from_mail' | 'to' | 'subject' | 'is_read' | 'html'> &
-            Partial<Pick<Mail, 'attachments'>>,
-        name: string,
-        line: string,
-        hours: number
-    ): Mail => ({
-        ...mail,
-        date: ago(hours),
-        headers: [`From: ${mail.from} <${mail.from_mail}>`, `To: ${mail.to}`, `Subject: ${mail.subject}`],
-        details: ['', ''],
-        attachments: mail.attachments ?? [],
-        ide_handle: sampleIde(name, line),
-        context: { context: [] }
-    });
-
-    return [
-        letter(
-            {
-                message_id: 'sample-invoice',
-                from: 'Northwind',
-                from_mail: 'billing@northwind.test',
-                to: 'ada@example.com',
-                subject: 'Invoice 1842 is ready',
-                is_read: false,
-                html: '<p>The April invoice is attached. The total is $240.00.</p>',
-                attachments: [{ path: null, filename: 'invoice-1842.pdf', body: null }]
-            },
-            'InvoiceReady',
-            '24',
-            1
-        ),
-        letter(
-            {
-                message_id: 'sample-shipped',
-                from: 'Lara Shop',
-                from_mail: 'orders@larashop.test',
-                to: 'ada@example.com',
-                subject: 'Your order #5021 has shipped',
-                is_read: false,
-                html: '<p>Order #5021 left the warehouse. Tracking: LX-20481.</p>'
-            },
-            'OrderShipped',
-            '18',
-            3
-        ),
-        letter(
-            {
-                message_id: 'sample-reset',
-                from: 'Support',
-                from_mail: 'support@larashop.test',
-                to: 'ada@example.com',
-                subject: 'Reset your password',
-                is_read: true,
-                html: '<p>A password reset was requested. The link expires in 60 minutes.</p>'
-            },
-            'ResetPassword',
-            '12',
-            5
-        ),
-        letter(
-            {
-                message_id: 'sample-welcome',
-                from: 'Ada Lovelace',
-                from_mail: 'ada@example.com',
-                to: 'team@larashop.test',
-                subject: 'Welcome to the workshop',
-                is_read: false,
-                html: '<p>The workshop starts at 10:00. Bring a laptop.</p>'
-            },
-            'WelcomeMail',
-            '9',
-            8
-        ),
-        letter(
-            {
-                message_id: 'sample-digest',
-                from: 'Digest',
-                from_mail: 'news@larashop.test',
-                to: 'ada@example.com',
-                subject: 'Weekly summary',
-                is_read: true,
-                html: '<p>12 orders, 3 refunds, and one new customer this week.</p>'
-            },
-            'WeeklyDigest',
-            '40',
-            26
-        )
-    ];
-};
-
-const SAMPLES_DISMISSED = 'mail_samples_dismissed';
-const dismissSamples = () => localStorage.setItem(SAMPLES_DISMISSED, '1');
-const previewMails = ref<Mail[] | null>(
-    props.items || mailStore.mails.length || localStorage.getItem(SAMPLES_DISMISSED) ? null : sampleMails()
-);
-
-const mailbox = computed(() => {
-    const items = props.items ? props.items : mailStore.mails;
-    return items.length ? items : (previewMails.value ?? []);
-});
+const mailbox = computed(() => props.items ?? mailStore.mails);
 
 const mails = computed(() => {
     const search = globalSearchStore.search.toLowerCase().trim();

@@ -20,7 +20,7 @@ import {
 } from './crash-report';
 import { autoUpdater } from 'electron-updater';
 import { navigationDecision } from './external-url';
-import { windowsChrome, windowsMaterial } from './window/chrome';
+import { applyBlur, loadPage, pagePreferences, windowsChrome } from './window/chrome';
 import { windowsTaskbar } from './window/windows-taskbar';
 import { appIconPath, applyAppIcon } from './window/app-icon';
 import { isLinux, isMac, isWindows } from './platform';
@@ -30,11 +30,9 @@ import { openExternalSafe, registerFileHandlers } from './ipc/files';
 import { registerProjectHandlers } from './ipc/project';
 import { registerWindowHandlers } from './ipc/window';
 
-import { join, resolve } from 'path';
-import fs from 'fs';
+import { join } from 'path';
 import * as ssh from './ssh';
 
-import './watcher';
 import './ipc';
 
 import * as electronStore from './storage';
@@ -50,8 +48,7 @@ import { bindHttpWindow, closeHttpServer, setRendererReady, startHttpServer, typ
 
 import { createMenu } from './main-menu';
 import * as notificationWindow from './window/notification';
-import { format } from 'url';
-import { LENS_ONLY_TYPES, RETIRED_TYPES, isDumpType } from '../shared/dumpTypes';
+import { RETIRED_TYPES, isDumpType } from '../shared/dumpTypes';
 import { passesHibernation } from './tray-status';
 
 const isDev: boolean = process.env.NODE_ENV === 'development';
@@ -195,12 +192,7 @@ function createWindow(): BrowserWindow {
         alwaysOnTop: false,
         center: true,
         ...(isMac ? { titleBarStyle: 'hiddenInset' as const } : {}),
-        webPreferences: {
-            contextIsolation: true,
-            nodeIntegration: false,
-            sandbox: true,
-            preload: resolve(__dirname, 'preload.cjs')
-        },
+        webPreferences: pagePreferences(),
         show: false,
         icon: appIconPath(settings.getSettings().app_icon)
     };
@@ -216,25 +208,7 @@ function createWindow(): BrowserWindow {
         }
     }
 
-    blurActive =
-        !!settings.getSettings().window_blur && (isMac || isWindows) && !nativeTheme.prefersReducedTransparency;
-    if (blurActive) {
-        browserWindowOptions.backgroundColor = '#00000000';
-        if (isMac) {
-            const validModes: BrowserWindowConstructorOptions['vibrancy'][] = [
-                'fullscreen-ui',
-                'hud',
-                'sidebar',
-                'under-window'
-            ];
-            const stored = settings.getSettings().window_blur_mode as BrowserWindowConstructorOptions['vibrancy'];
-            browserWindowOptions.vibrancy = validModes.includes(stored) ? stored : 'under-window';
-            // Inactive windows lose their material, like every other Mac window.
-            browserWindowOptions.visualEffectState = 'followWindow';
-        } else {
-            browserWindowOptions.backgroundMaterial = windowsMaterial(settings.getSettings().window_blur_mode);
-        }
-    }
+    blurActive = applyBlur(browserWindowOptions);
 
     const window: BrowserWindow = new BrowserWindow(browserWindowOptions);
 
@@ -242,31 +216,34 @@ function createWindow(): BrowserWindow {
 
     applyWindowOpacity(window);
 
-    const qs = `screen=default${blurActive ? '&blur=1' : ''}`;
-    window.loadURL(
-        isDev
-            ? `http://localhost:4999?${qs}`
-            : format({
-                  pathname: join(__dirname, 'app', 'index.html'),
-                  protocol: 'file:',
-                  slashes: true
-              }) + `?${qs}`
-    );
+    loadPage(window, `screen=default${blurActive ? '&blur=1' : ''}`);
+
+    let bounds = {};
+    let boundsTimer: ReturnType<typeof setTimeout> | undefined;
+    const saveBounds = () => {
+        clearTimeout(boundsTimer);
+        if (Object.keys(bounds).length === 0) return;
+        settings.setSettings({ ...settings.getSettings(), ...bounds });
+        bounds = {};
+    };
+    const saveBoundsSoon = (changed: Record<string, number>) => {
+        Object.assign(bounds, changed);
+        clearTimeout(boundsTimer);
+        boundsTimer = setTimeout(saveBounds, 300);
+    };
 
     window.on('moved', (): void => {
         if (!isMac) return;
         const [window_x, window_y] = window.getPosition();
-        settings.setSettings({ ...settings.getSettings(), window_x, window_y });
+        saveBoundsSoon({ window_x, window_y });
     });
 
     window.on('resize', (): void => {
-        const [width, height] = window.getSize();
-        settings.setSettings({
-            ...settings.getSettings(),
-            window_width: width,
-            window_height: height
-        });
+        const [window_width, window_height] = window.getSize();
+        saveBoundsSoon({ window_width, window_height });
     });
+
+    window.on('close', saveBounds);
 
     // DevTools fires did-start-loading and the page does not remount, so renderer:ready
     // would stay false and dumps would sit in the buffer.
@@ -336,7 +313,7 @@ function revealDump(id: string, screen: string): void {
 
 function dispatchDump(arg: DumpMessage): void {
     if (!arg || !isDumpType(arg.type)) {
-        if (RETIRED_TYPES.includes(arg?.type) || LENS_ONLY_TYPES.includes(arg?.type)) return;
+        if (RETIRED_TYPES.includes(arg?.type)) return;
         console.warn('Ignoring dump with unknown "type":', arg?.type);
         return;
     }
@@ -367,7 +344,6 @@ function setBadgeCount(_count: number): void {
 
 registerDumpHandlers({
     getMainWindow: () => mainWindow,
-    dispatchDump,
     decrementBadge: () => {
         if (badgeCount > 0) badgeCount -= 1;
         setBadgeCount(badgeCount);
@@ -501,10 +477,6 @@ app.on('window-all-closed', (): void => {
 });
 
 app.on('activate', (): void => {
-    if (BrowserWindow.getAllWindows().length === 0) {
-        createWindow();
-        return;
-    }
     if (mainWindow && !mainWindow.isDestroyed() && !mainWindow.isVisible() && process.uptime() > 5) mainWindow.show();
 });
 

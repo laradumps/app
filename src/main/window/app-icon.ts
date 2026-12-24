@@ -1,8 +1,7 @@
 import { app, BrowserWindow, ipcMain, nativeImage } from 'electron';
 import { resolve } from 'path';
+import { isMac } from '../platform';
 import { APP_ICONS, appIcon, type AppIcon } from '../../shared/settings/app-icon';
-
-const isMac = process.platform === 'darwin';
 
 export const appIconPath = (stored: unknown): string =>
     resolve(__dirname, 'app-icons', `${appIcon(stored)}${isMac ? '-mac' : ''}.png`);

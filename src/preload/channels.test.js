@@ -6,12 +6,8 @@ import { INVOKE, RECEIVE, RECEIVE_PREFIXES, SEND, SEND_PREFIXES } from './channe
 
 const SRC_ROOT = path.resolve(import.meta.dirname, '..');
 
-const KNOWN_UNHANDLED_SEND = new Set(['storage.set-active']);
-const KNOWN_INTERNAL_MAIN_ON = new Set(['dump', 'dump_group']);
-const KNOWN_UNUSED_SEND = new Set(['storage.get-app-url']);
 const KNOWN_UNUSED_INVOKE = new Set();
-const KNOWN_UNUSED_RECEIVE = new Set(['storage.get-app-url.reply']);
-const TEMPLATE_WINDOW_PREFIXES = ['main', 'screen-window'];
+const TEMPLATE_WINDOW_PREFIXES = ['main'];
 
 function walkSourceFiles(dir) {
     const out = [];
@@ -101,7 +97,7 @@ test('preload channels lists contain no duplicate channel names', () => {
 test('every SEND and INVOKE channel has a registered handler in main', () => {
     const { onChannels, handleChannels } = collectMainHandlers();
 
-    const missingSend = SEND.filter((channel) => !onChannels.has(channel) && !KNOWN_UNHANDLED_SEND.has(channel));
+    const missingSend = SEND.filter((channel) => !onChannels.has(channel));
     const missingInvoke = INVOKE.filter((channel) => !handleChannels.has(channel));
 
     assert.deepEqual(missingSend, []);
@@ -116,8 +112,7 @@ test('every main IPC handler is allowlisted in preload channels', () => {
     const unlistedOn = [...onChannels].filter(
         (channel) =>
             !sendSet.has(channel) &&
-            !SEND_PREFIXES.some((prefix) => channel.startsWith(prefix)) &&
-            !KNOWN_INTERNAL_MAIN_ON.has(channel)
+            !SEND_PREFIXES.some((prefix) => channel.startsWith(prefix))
     );
     const unlistedHandle = [...handleChannels].filter((channel) => !invokeSet.has(channel));
 
@@ -128,13 +123,12 @@ test('every main IPC handler is allowlisted in preload channels', () => {
 test('every preload channel is referenced by renderer, ui, or lens (excluding documented doubtful channels)', () => {
     const isUsedInClient = collectClientUsedChannels();
 
-    const unusedSend = SEND.filter((channel) => !isUsedInClient(channel) && !KNOWN_UNUSED_SEND.has(channel));
+    const unusedSend = SEND.filter((channel) => !isUsedInClient(channel));
     const unusedInvoke = INVOKE.filter((channel) => !isUsedInClient(channel) && !KNOWN_UNUSED_INVOKE.has(channel));
     const unusedReceive = RECEIVE.filter(
         (channel) =>
             !isUsedInClient(channel) &&
-            !RECEIVE_PREFIXES.some((prefix) => channel.startsWith(prefix)) &&
-            !KNOWN_UNUSED_RECEIVE.has(channel)
+            !RECEIVE_PREFIXES.some((prefix) => channel.startsWith(prefix))
     );
 
     assert.deepEqual(unusedSend, []);

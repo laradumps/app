@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
+import { onBeforeUnmount, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useSettingsStore } from '@ui/stores/settings';
 import { useSettingsSave } from '@/composables/useSettingsSave';
+import { beautifyShortcut, toElectronFormat } from '@/utils/shortcut';
 import SettingsRow from '../SettingsRow.vue';
 import { acceleratorFromEvent } from '../../../../shared/accelerator';
 import { appPlatform } from '../../../../shared/platform';
@@ -13,40 +14,13 @@ const i18n = useI18n();
 
 const editMode = ref(false);
 
-onMounted(() => {
-    nextTick(loadSavedShortcuts);
-});
-
 onBeforeUnmount(() => {
-    // The page mounts this panel on every visit: without this each visit adds a listener.
-    window.ipcRenderer.removeListener('app:local-shortcut::list', onShortcutList);
     if (editMode.value) window.ipcRenderer.send('settings.init-shortcuts');
 });
 
-const loadSavedShortcuts = () => {
-    window.ipcRenderer.send('local-shortcut:get');
-    window.ipcRenderer.on('app:local-shortcut::list', onShortcutList);
-};
-
-const onShortcutList = (_arg, shortcuts) => {
-    shortcuts.forEach((entry) => {
-        if (entry.hasOwnProperty('shortcut')) {
-            const id = entry.shortcut.replace('ds_shortcut_', '');
-            try {
-                const input = document.getElementById(id) as HTMLInputElement | null;
-                if (input !== null) {
-                    input.value = entry.keys.beautifyShortcut();
-                }
-            } catch (err) {
-                console.log('Error: ', err);
-            }
-        }
-    });
-};
-
 const recordShortcut = (event: KeyboardEvent) => {
     const accelerator = acceleratorFromEvent(event, appPlatform === 'darwin');
-    if (accelerator) (event.currentTarget as HTMLInputElement).value = accelerator.beautifyShortcut();
+    if (accelerator) (event.currentTarget as HTMLInputElement).value = beautifyShortcut(accelerator, appPlatform);
 };
 
 const editShortcut = () => {
@@ -57,13 +31,11 @@ const editShortcut = () => {
 const saveShortcuts = async () => {
     document.querySelectorAll<HTMLInputElement>('.js-shortcut').forEach((element) => {
         if (element.value.toString() !== '') {
-            const shortcut = {
+            settingsStore.settings.shortcuts[element.name] = {
                 label: element.dataset.label,
                 originalValue: element.value,
-                keys: element.value.toElectronFormat()
+                keys: toElectronFormat(element.value)
             };
-            settingsStore.settings.shortcuts[element.name] = shortcut;
-            window.ipcRenderer.send('local-shortcut:set', shortcut);
         }
     });
 
@@ -88,9 +60,8 @@ const saveShortcuts = async () => {
                 :placeholder="editMode ? $t('settings.shortcut_placeholder') : ''"
                 :name="key"
                 :data-label="shortcut.label"
-                :id="key"
                 class="js-shortcut disabled:text-base-content/80 input input-bordered input-sm w-52 max-w-full"
-                :value="shortcut.originalValue"
+                :value="beautifyShortcut(shortcut.keys, appPlatform)"
                 @keydown="recordShortcut"
             />
         </SettingsRow>

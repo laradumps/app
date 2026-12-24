@@ -777,19 +777,7 @@ test('characterization: Docker Compose starts stopped service, updates .env and 
     assert.ok(mock.commands.some((c) => c.bin === 'docker' && c.args.includes('--force-recreate')));
 });
 
-test('planXdebugSetup returns planned actions without writing files or running commands', () => {
-    const scanDir = '/opt/homebrew/etc/php/8.4/conf.d';
-    const mock = createMockRuntime({
-        platform: 'darwin',
-        dirs: { [scanDir]: [] },
-        writeErrorFor: () => {
-            throw new Error('planXdebugSetup must not write files');
-        },
-        onCommand: () => {
-            throw new Error('planXdebugSetup must not execute commands');
-        }
-    });
-
+test('planXdebugSetup picks how to install and restart for each environment', () => {
     const macPlan = planXdebugSetup(
         {
             kind: 'local',
@@ -803,7 +791,7 @@ test('planXdebugSetup returns planned actions without writing files or running c
             clientPort: 9003,
             startWithRequest: '',
             loadedIni: '/opt/homebrew/etc/php/8.4/php.ini',
-            scanDir,
+            scanDir: '/opt/homebrew/etc/php/8.4/conf.d',
             status: 'not_installed',
             issues: [],
             expectedClientHost: '127.0.0.1',
@@ -811,18 +799,12 @@ test('planXdebugSetup returns planned actions without writing files or running c
             projectPath: '/Users/dev/app',
             os: 'darwin'
         },
-        { expectedPort: 9003, runtime: mock.runtime }
+        9003
     );
 
     assert.equal(macPlan.installStrategy, 'macos-pecl-brew');
     assert.equal(macPlan.restartStrategy, 'none');
-    assert.deepEqual(macPlan.targetFiles, [`${scanDir}/99-laradumps-xdebug.ini`]);
-    assert.deepEqual(
-        macPlan.actions.map((a) => a.kind),
-        ['install', 'write-ini']
-    );
-    assert.equal(mock.writes.length, 0);
-    assert.equal(mock.commands.length, 0);
+    assert.equal(macPlan.expectedPort, 9003);
 
     const dockerPlan = planXdebugSetup(
         {
@@ -849,23 +831,11 @@ test('planXdebugSetup returns planned actions without writing files or running c
             projectPath: '/Users/dev/sail-app',
             os: 'linux'
         },
-        {
-            expectedPort: 9003,
-            runtime: {
-                ...mock.runtime,
-                existsSync: (p) => p.endsWith('laradumps.yaml') || p.endsWith('.env')
-            }
-        }
+        9003
     );
 
     assert.equal(dockerPlan.installStrategy, 'skip');
     assert.equal(dockerPlan.restartStrategy, 'docker');
-    assert.deepEqual(
-        dockerPlan.actions.map((a) => a.kind),
-        ['update-env', 'update-yaml', 'write-ini', 'write-ini', 'restart']
-    );
-    assert.equal(mock.writes.length, 0);
-    assert.equal(mock.commands.length, 0);
 });
 
 test('paths follow the system they point at, not the one running the app', () => {

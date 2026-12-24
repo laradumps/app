@@ -37,7 +37,7 @@ export function useClearAll() {
         colorStore.clear();
         logStore.clear(keepPath);
         profileStore.clear(keepPath);
-        tailLogStore.reset();
+        tailLogStore.clear();
         mcpStore.clearLogs();
 
         // pause

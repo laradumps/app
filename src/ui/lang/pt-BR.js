@@ -128,7 +128,6 @@ export default {
         code_font_system: 'Padrão do sistema',
         font_size: 'Tamanho da fonte',
         font_size_hint: 'Ajusta o tamanho do texto no app inteiro e nos dumps',
-        grouped_by_time: 'Agrupar por horário',
         window_blur: 'Transparência da janela (blur)',
         window_blur_mode: 'Modo do vidro',
         window_blur_mode_glass: 'Vidro (vibrante)',
@@ -161,7 +160,6 @@ export default {
         hints: {
             keep_per_view: 'Quando a view enche, a entrada mais antiga sai primeiro.',
             scroll_direction: 'Para onde a lista rola quando chega um dump.',
-            grouped_by_time: 'Dumps do mesmo segundo dividem um cabeçalho de horário.',
             show_badge_count: 'Dumps não lidos no ícone do app.',
             server_token:
                 'Clientes fora desta máquina (Docker, VM, outro host) enviam ele como app.token no laradumps.yaml. Começa como 123456, o valor que o ds:init grava, que só vale desta máquina e do Docker. Para uma VM ou outro host, defina o seu aqui e no laradumps.yaml.',

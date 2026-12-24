@@ -2,22 +2,14 @@ import { ipcMain, type BrowserWindow } from 'electron';
 import { contractEvents, frameToInternal } from '../shared/contract.ts';
 import { RepeatMemory, localFingerprint } from '../shared/repeats.ts';
 import express from 'express';
-import { randomUUID } from 'crypto';
 import type { Server } from 'http';
 import { isAllowed, TOKEN_HEADER } from './server-auth';
-import { applyLimit, slimForMcp } from './http-utils';
 import { LOCK_ID, PauseLocks } from './pause-locks.ts';
-import { readLensStore } from './lens-files.ts';
-import { findLensRecord, lensDigest, lensRows, LENS_RECORD_ID } from '../shared/lens-mcp.ts';
+import { localOnly, mcpRoutes, PORT } from './mcp-api';
 
-const PORT = 9191;
-const QUERY_TIMEOUT_MS = 5000;
 const MAX_BUFFERED_DUMPS = 500;
-const PROFILER_TOP_ENTRIES = 10;
 
 export type DumpMessage = { type: string; content: any };
-type QueryDown = { status: number; body: { error: string } };
-type QueryResult = { down?: QueryDown; body?: any };
 
 const dumpListeners: Array<(arg: DumpMessage) => void> = [];
 
@@ -29,9 +21,6 @@ let listenError = '';
 let onDump: (arg: DumpMessage) => void = () => {};
 let onListenError: (err: NodeJS.ErrnoException) => void = () => {};
 let serverToken: () => string = () => '';
-let lastRejectNotice = 0;
-let lastLegacyNotice = 0;
-let lastOutdatedNotice = 0;
 
 const queue: DumpMessage[] = [];
 const repeats = new RepeatMemory();
@@ -42,14 +31,28 @@ const enqueue = (item: DumpMessage) => {
     if (queue.length > MAX_BUFFERED_DUMPS) queue.splice(0, queue.length - MAX_BUFFERED_DUMPS);
 };
 
-const windowReady = () => {
-    if (!rendererReady) return false;
+const openWindow = (): BrowserWindow | null => {
     const win = getWindow();
-    return !!win && !win.isDestroyed();
+    return win && !win.isDestroyed() ? win : null;
 };
 
+const readyWindow = () => (rendererReady ? openWindow() : null);
+
+const noticeOncePerMinute = (channel: string) => {
+    let last = 0;
+    return (payload: Record<string, unknown> = {}) => {
+        if (Date.now() - last < 60_000) return;
+        last = Date.now();
+        openWindow()?.webContents.send(channel, payload);
+    };
+};
+
+const noticeRejected = noticeOncePerMinute('server.rejected');
+const noticeLegacyClient = noticeOncePerMinute('server.legacy-client');
+const noticeOutdatedPackage = noticeOncePerMinute('server.outdated-package');
+
 const deliver = (item: DumpMessage) => {
-    if (!windowReady()) {
+    if (!readyWindow()) {
         enqueue(item);
         return;
     }
@@ -57,7 +60,7 @@ const deliver = (item: DumpMessage) => {
 };
 
 const flushQueue = () => {
-    if (!windowReady() || queue.length === 0) return;
+    if (!readyWindow() || queue.length === 0) return;
     const pending = queue.splice(0, queue.length);
     for (const item of pending) onDump(item);
 };
@@ -96,105 +99,7 @@ export function ingestDump(body: Record<string, any> | null | undefined, at?: Da
     deliver(arg);
 }
 
-const queryRenderer = (kind: string, params: Record<string, unknown> = {}): Promise<QueryResult> => {
-    const win = getWindow();
-    if (!rendererReady || !win || win.isDestroyed()) {
-        return Promise.resolve({ down: { status: 503, body: { error: 'renderer_unavailable' } } });
-    }
-
-    return new Promise((resolve) => {
-        const id = randomUUID();
-        const channel = `mcp.query.reply:${id}`;
-        const timer = setTimeout(() => {
-            ipcMain.removeAllListeners(channel);
-            resolve({ down: { status: 504, body: { error: 'timeout' } } });
-        }, QUERY_TIMEOUT_MS);
-
-        ipcMain.once(channel, (_event, body) => {
-            clearTimeout(timer);
-            resolve({ body });
-        });
-
-        win.webContents.send('mcp.query', { id, kind, params });
-    });
-};
-
-const sendDown = (res, result: QueryResult) => {
-    if (!result.down) return false;
-    res.status(result.down.status).send(result.down.body);
-    return true;
-};
-
-const limitOf = (body) => ({ mcp_limit_payload_objects: body?.limit });
-
-const buildProfiler = (profiles, query) => {
-    const routeFilter = (query.route || '').toString().toLowerCase().trim();
-    const minTotalMs = parseFloat(query.min_total_ms) || 0;
-    const limit = parseInt(query.limit, 10) || profiles.length;
-
-    const matched = profiles
-        .filter((profile) => {
-            if (routeFilter && !(profile.label || '').toLowerCase().includes(routeFilter)) return false;
-            if (minTotalMs > 0 && (profile.total_duration_ms || 0) < minTotalMs) return false;
-            return true;
-        })
-        .sort((a, b) => (b.total_duration_ms || 0) - (a.total_duration_ms || 0));
-
-    const slimmed = matched.slice(0, limit).map((profile) => {
-        const entries = (profile.entries || []).filter((entry) => entry.duration_ms != null);
-
-        const sources = {};
-        for (const entry of entries) {
-            const source = entry.metadata?.source || 'otel';
-            sources[source] = (sources[source] || 0) + 1;
-        }
-
-        const selfMs = (entry) => entry.self_duration_ms ?? entry.duration_ms;
-
-        const slowest = [...entries]
-            .sort((a, b) => selfMs(b) - selfMs(a))
-            .slice(0, PROFILER_TOP_ENTRIES)
-            .map((entry) => ({
-                type: entry.type,
-                name: entry.name,
-                start_ms: entry.start_ms,
-                duration_ms: entry.duration_ms,
-                self_duration_ms: entry.self_duration_ms ?? null,
-                source: entry.metadata?.source || 'otel',
-                origin: entry.origin
-                    ? `${entry.origin.class ? entry.origin.class + '::' : ''}${entry.origin.method || ''} ${entry.origin.file || ''}:${entry.origin.line || ''}`
-                    : null
-            }));
-
-        return {
-            id: profile.id,
-            label: profile.label,
-            date_time: profile.date_time,
-            total_duration_ms: profile.total_duration_ms,
-            by_type: profile.summary?.by_type || {},
-            by_source: sources,
-            slowest_entries: slowest
-        };
-    });
-
-    return {
-        count: matched.length,
-        applied_filters: {
-            route: query.route || null,
-            min_total_ms: minTotalMs
-        },
-        profiles: slimmed
-    };
-};
-
 const app = express();
-
-const notifyRejected = (remote: string) => {
-    if (Date.now() - lastRejectNotice < 60_000) return;
-    lastRejectNotice = Date.now();
-    const win = getWindow();
-    if (win && !win.isDestroyed()) win.webContents.send('server.rejected', { ip: remote });
-};
 
 // Token gate and CORS for every route (src/main/server-auth.ts).
 app.use((req, res, next) => {
@@ -218,19 +123,11 @@ app.use((req, res, next) => {
     }
 
     res.removeHeader('Access-Control-Allow-Origin');
-    notifyRejected(remote);
+    noticeRejected({ ip: remote });
     res.status(401).send({ error: 'token' });
 });
 
-const isLocalApiCall = (req) =>
-    !req.headers.origin &&
-    [`127.0.0.1:${PORT}`, `localhost:${PORT}`, `[::1]:${PORT}`].includes(req.headers.host) &&
-    ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress);
-
-app.use('/api/mcp', (req, res, next) => {
-    if (isLocalApiCall(req)) return next();
-    res.status(403).send({ error: 'Forbidden' });
-});
+app.use('/api/mcp', localOnly);
 
 app.use(express.json({ limit: '50mb' }));
 
@@ -247,20 +144,11 @@ app.use((err, req, res, _next) => {
 // Contract v4 is not supported: the dump is dropped and the user is told, at most once a minute, to update the package.
 // 426 keeps a v4 client from counting the dump as delivered.
 app.post('/api/dumps', (_req, res) => {
-    if (Date.now() - lastLegacyNotice >= 60_000) {
-        lastLegacyNotice = Date.now();
-        const win = getWindow();
-        if (win && !win.isDestroyed()) win.webContents.send('server.legacy-client', {});
-    }
+    noticeLegacyClient();
     return res.status(426).send({ error: 'LaraDumps app 5 needs laradumps/laradumps 5 or later' });
 });
 
-contractEvents.addEventListener('outdated', () => {
-    if (Date.now() - lastOutdatedNotice < 60_000) return;
-    lastOutdatedNotice = Date.now();
-    const win = getWindow();
-    if (win && !win.isDestroyed()) win.webContents.send('server.outdated-package', {});
-});
+contractEvents.addEventListener('outdated', () => noticeOutdatedPackage());
 
 // Contract v5 (src/shared/contract.ts): one frame, many items.
 app.post('/v5/ingest', (req, res) => {
@@ -305,160 +193,7 @@ app.use((req, res, next) => {
     next();
 });
 
-const readList = async (res, kind: string, label: string, errorMessage: string, slim: boolean) => {
-    try {
-        const result = await queryRenderer(kind);
-        if (sendDown(res, result)) return;
-        if (result.body?.error) return res.status(503).send({ error: errorMessage });
-        const data = applyLimit(result.body?.data, limitOf(result.body));
-        res.send(slim ? slimForMcp(data) : data);
-    } catch (e) {
-        console.error(label, e);
-        res.status(503).send({ error: errorMessage });
-    }
-};
-
-app.get('/api/mcp/health', async (req, res) => {
-    try {
-        const result = await queryRenderer('health');
-        if (sendDown(res, result)) return;
-        res.send({
-            status: 'ok',
-            timestamp: new Date().toISOString(),
-            store_initialized: !!result.body?.store_initialized
-        });
-    } catch (e) {
-        console.error('[MCP Health Check Error]', e);
-        res.status(500).send({
-            status: 'error',
-            error: e.toString(),
-            timestamp: new Date().toISOString()
-        });
-    }
-});
-
-const LIST_ERROR = 'Store not initialized or error retrieving';
-app.get('/api/mcp/logs', (req, res) => readList(res, 'logs', '[MCP Logs Error]', `${LIST_ERROR} logs`, true));
-app.get('/api/mcp/dumps', (req, res) => readList(res, 'dumps', '[MCP Dumps Error]', `${LIST_ERROR} dumps`, true));
-
-app.get('/api/mcp/project-info', async (req, res) => {
-    try {
-        const result = await queryRenderer('project-info');
-        if (sendDown(res, result)) return;
-        if (result.body?.disabled) return res.status(503).send({ error: 'MCP is turned off in LaraDumps settings' });
-        if (!result.body?.data) return res.status(404).send({ error: 'No project is selected in LaraDumps' });
-        res.send(result.body.data);
-    } catch (e) {
-        console.error('[MCP Project Info Error]', e);
-        res.status(503).send({ error: e.toString() });
-    }
-});
-
-app.get('/api/mcp/profiler', async (req, res) => {
-    try {
-        const result = await queryRenderer('profiler');
-        if (sendDown(res, result)) return;
-        const profiles = Array.isArray(result.body?.data) ? result.body.data : [];
-        res.send(buildProfiler(profiles, req.query));
-    } catch (e) {
-        console.error('[MCP Profiler Error]', e);
-        res.status(503).send({ error: 'Store not initialized or error retrieving profiler data' });
-    }
-});
-
-app.get('/api/mcp/search', async (req, res) => {
-    try {
-        const q = req.query.q;
-        if (!q) return res.send([]);
-        const result = await queryRenderer('search', { q: String(q) });
-        if (sendDown(res, result)) return;
-        res.send(slimForMcp(applyLimit(result.body?.data, limitOf(result.body))));
-    } catch (e) {
-        console.error('[MCP Search] Error', e);
-        res.status(500).send({ error: e.toString() });
-    }
-});
-
-const runAction = async (res, kind: string, params: Record<string, unknown>, disabledError: string) => {
-    try {
-        const result = await queryRenderer(kind, params);
-        if (sendDown(res, result)) return;
-        if (result.body?.error) return res.status(500).send({ error: result.body.error });
-        if (result.body?.disabled) return res.status(503).send({ error: disabledError });
-        const status = result.body?.httpStatus || 200;
-        res.status(status).send(result.body?.data ?? { status: 'success' });
-    } catch (e) {
-        res.status(500).send({ error: e.toString() });
-    }
-};
-
-app.post('/api/mcp/clear-logs', (req, res) => runAction(res, 'action:clear-logs', {}, 'Store not initialized'));
-app.post('/api/mcp/clear-dumps', (req, res) =>
-    runAction(res, 'action:clear-dumps', {}, 'Store or clearAll not initialized')
-);
-app.post('/api/mcp/toggle-env', (req, res) =>
-    runAction(res, 'action:toggle-env', { env: req.body?.env, action: req.body?.action }, 'Store not initialized')
-);
-
-// Lens: the requests the Laravel package recorded, read from the selected project's store on disk.
-const LENS_EMPTY =
-    'Lens has no requests for this project. It records while APP_DEBUG=true and keeps each page 10 minutes after its last request.';
-
-const lensRecords = async (res) => {
-    const result = await queryRenderer('project-info');
-    if (sendDown(res, result)) return null;
-    if (result.body?.disabled) {
-        res.status(503).send({ error: 'MCP is turned off in LaraDumps settings' });
-        return null;
-    }
-    const projectPath = result.body?.data?.path;
-    if (typeof projectPath !== 'string' || projectPath === '') {
-        res.status(404).send({ error: 'No project is selected in LaraDumps' });
-        return null;
-    }
-    const read = readLensStore(projectPath);
-    if (!read.exists || read.records.length === 0) {
-        res.status(404).send({ error: LENS_EMPTY, store: read.dir });
-        return null;
-    }
-    return { projectPath, records: read.records };
-};
-
-app.get('/api/mcp/lens/requests', async (req, res) => {
-    try {
-        const store = await lensRecords(res);
-        if (!store) return;
-        const rows = lensRows(store.records, {
-            issues: req.query.issues === 'true' || req.query.issues === '1',
-            route: typeof req.query.route === 'string' ? req.query.route.slice(0, 200) : undefined,
-            kind: typeof req.query.kind === 'string' ? req.query.kind.slice(0, 20) : undefined,
-            limit: parseInt(String(req.query.limit ?? ''), 10) || undefined
-        });
-        res.send({ total: store.records.length, rows });
-    } catch (e) {
-        console.error('[MCP Lens Error]', e);
-        res.status(500).send({ error: String(e) });
-    }
-});
-
-app.get('/api/mcp/lens/requests/:id', async (req, res) => {
-    try {
-        const id = String(req.params.id);
-        if (id !== 'latest' && !LENS_RECORD_ID.test(id)) return res.status(400).send({ error: 'Invalid request id' });
-        const store = await lensRecords(res);
-        if (!store) return;
-        const record = findLensRecord(store.records, id);
-        if (!record) {
-            return res.status(404).send({
-                error: `No request ${id}. Lens keeps each page 10 minutes after its last request: list them with lens_requests.`
-            });
-        }
-        res.send({ id: record.id, markdown: lensDigest(record, { bases: [store.projectPath] }) });
-    } catch (e) {
-        console.error('[MCP Lens Error]', e);
-        res.status(500).send({ error: String(e) });
-    }
-});
+app.use('/api/mcp', mcpRoutes(readyWindow));
 
 ipcMain.on('renderer:ready', (event) => {
     const win = getWindow();
