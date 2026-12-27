@@ -36,6 +36,7 @@ export interface IpcReceiveEvents {
     validate: { content: Payload };
     time_track: { content: Payload };
     pause: { content: Payload };
+    trace: { content: Payload };
     brain: { content: Payload };
     profiler: { content: Payload };
 

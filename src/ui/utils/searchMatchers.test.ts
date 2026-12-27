@@ -69,3 +69,15 @@ test('search finds the context of a log, encoded or not', () => {
     assert.ok(!matchesLogSearch(log([tree, id]), 'object'));
     assert.ok(!matchesLogSearch(log(null), 'zebra'));
 });
+
+test('search finds a dump by who called it, not by vendor files', () => {
+    const item = {
+        ...internal('dump', { dump: 1 }),
+        code_snippet: [
+            { file: '/shop/app/Order.php', line: 17 },
+            { file: '/shop/vendor/laravel/Route.php', line: 2 }
+        ]
+    };
+    assert.ok(matchesDumpSearch(item, 'order.php'));
+    assert.ok(!matchesDumpSearch(item, 'route.php'));
+});

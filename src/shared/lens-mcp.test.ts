@@ -198,3 +198,25 @@ test('redact leaves an already redacted digest unchanged', () => {
     const digest = lensDigest(ordersPage, { bases: ['/var/www/html'] });
     assert.equal(redact(digest), digest);
 });
+
+test('lensDigest says who called a traced dump, vendor left out', () => {
+    const snippet = [
+        { file: '/var/www/html/app/Services/Price.php', line: 16, route: 'App\\Services\\Price:total' },
+        { file: '/var/www/html/vendor/laravel/Route.php', line: 276, route: 'Route:run' },
+        { file: '/var/www/html/app/Actions/Order.php', line: 17, route: 'App\\Actions\\Order:handle' }
+    ];
+    const src = { file: 'app/Services/Price.php', line: 16 };
+    const record = {
+        id: 'req-traced',
+        payloads: [
+            { type: 'dump', src, body: { dump: 5000 }, snippet },
+            { type: 'trace', src, body: [], snippet }
+        ]
+    };
+    const digest = lensDigest(record, { bases: ['/var/www/html'] });
+    const caller = 'called from app/Actions/Order.php:17 App\\Actions\\Order:handle\n';
+
+    assert.ok(`${digest}\n`.includes(`- trace (app/Services/Price.php:16): ${caller}`));
+    assert.ok(`${digest}\n`.includes(`"dump":5000} ${caller}`));
+    assert.doesNotMatch(digest, /vendor/);
+});

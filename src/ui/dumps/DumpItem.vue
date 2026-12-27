@@ -10,6 +10,7 @@ import DumpTable from '@ui/dumps/DumpTable.vue';
 import DumpHTML from '@ui/dumps/DumpHTML.vue';
 import DumpTimeTrack from '@ui/dumps/DumpTimeTrack.vue';
 import DumpPause from '@ui/dumps/DumpPause.vue';
+import DumpTrace from '@ui/dumps/DumpTrace.vue';
 import DumpContains from '@ui/dumps/DumpContains.vue';
 import DumpMailable from '@ui/dumps/DumpMailable.vue';
 import DumpIsJson from '@ui/dumps/DumpIsJson.vue';
@@ -29,6 +30,8 @@ import { useToastStore } from '@ui/stores/toast';
 import { useI18n } from 'vue-i18n';
 import { isDumpTree, oneLine, toPhp, toPlain, type Node } from '@ui/utils/dumpTree';
 import { appPlatform, isViewer } from '../../shared/platform';
+import { relativeFramePath } from '@ui/utils/codeSnippet';
+import { traceLines } from '../../shared/trace-lines';
 import { regionClock } from '@ui/utils/dumpGrouping';
 import { useNativeSkin } from '@ui/composables/useWindowsNative';
 import { useThemeLayout } from '@ui/composables/useThemeLayout';
@@ -243,7 +246,11 @@ const copyDump = (format: 'json' | 'php' = 'json') => {
         const v = valueNode.value;
         const plain = v ? toPlain(v.node) : undefined;
         const value = !v
-            ? (contentRef.value?.innerText ?? '')
+            ? props.payload.type === 'trace'
+                ? traceLines(props.payload.code_snippet, (file) =>
+                      relativeFramePath(file, props.payload.application_path)
+                  ).join('\n')
+                : (contentRef.value?.innerText ?? '')
             : format === 'php'
               ? (v.head ? `/* ${v.head} */ ` : '') + toPhp(v.node)
               : typeof plain === 'string'
@@ -742,7 +749,7 @@ onUnmounted(() => {
 
                     <!-- Others -->
                     <div
-                        v-else
+                        v-else-if="payload.type !== 'trace'"
                         class="font-bold text-sm truncate"
                     >
                         {{ titleContent }}
@@ -750,6 +757,11 @@ onUnmounted(() => {
 
                     <!-- ds()->contains(): result shown under the dump it checked -->
                     <DumpContains :payload="payload" />
+
+                    <DumpTrace
+                        v-if="payload.code_snippet?.length"
+                        :payload="payload"
+                    />
                 </div>
             </div>
 

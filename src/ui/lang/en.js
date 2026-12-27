@@ -421,7 +421,12 @@ export default {
     },
     trace: {
         vendor_frames: '{n} vendor frame | {n} vendor frames',
-        hide_vendor: 'Hide vendor frame | Hide {n} vendor frames'
+        hide_vendor: 'Hide vendor frame | Hide {n} vendor frames',
+        title: 'Trace',
+        summary: '{total} frames, {app} from your app',
+        called_from: 'Called from',
+        stack: 'Stack trace',
+        frames: '{n} frame | {n} frames'
     },
     repeats: {
         title: 'Occurrences',

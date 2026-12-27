@@ -161,6 +161,7 @@ export const RECEIVE = [
     'tail-log:meta',
     'tail-log:reset',
     'time_track',
+    'trace',
     'pause',
     'validate',
     'xdebug',

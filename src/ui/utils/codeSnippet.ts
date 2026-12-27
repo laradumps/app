@@ -1,4 +1,6 @@
-import type { CodeSnippet } from '../../../ui/types/Payload.ts';
+import type { CodeSnippet } from '../types/Payload.ts';
+import { escapeHtml } from './helpers.ts';
+import { forwardSlashes, isVendorFile } from '../../shared/trace-lines.ts';
 
 export type TraceRow =
     | { kind: 'frame'; index: number; frame: CodeSnippet }
@@ -12,10 +14,21 @@ export interface SnippetLine {
 const KNOWN_ROOTS =
     /^.*?\/((?:app|src|vendor|routes|database|config|tests|bootstrap|resources|public|packages|modules)\/)/;
 
-export const isVendorFrame = (frame: CodeSnippet): boolean => !frame.file || /\/vendor\/|eval\(\)'d/.test(frame.file);
+/** The line comes from a dump and the result is printed as HTML: escape it when the highlighter cannot. */
+export const snippetHtml = (line: string, highlight: (line: string) => string): string => {
+    if (!line) return '&nbsp;';
+    try {
+        return highlight(line);
+    } catch {
+        return escapeHtml(line);
+    }
+};
 
-export const relativeFramePath = (file: string, projectRoot?: string | null): string => {
-    const root = projectRoot?.replace(/\/+$/, '');
+export const isVendorFrame = (frame: CodeSnippet): boolean => isVendorFile(frame.file);
+
+export const relativeFramePath = (path: string, projectRoot?: string | null): string => {
+    const file = forwardSlashes(path);
+    const root = projectRoot ? forwardSlashes(projectRoot).replace(/\/+$/, '') : '';
     if (root && file.startsWith(root + '/')) {
         return file.slice(root.length + 1);
     }
@@ -72,6 +85,13 @@ export const frameMethodLabel = (frame: CodeSnippet): string => {
     }
 
     return '';
+};
+
+export const traceCaller = (frames: CodeSnippet[]): CodeSnippet | null => {
+    const index = frames.findIndex((frame, i) => i > 0 && !isVendorFrame(frame));
+    const onlyEntryScript = index === frames.length - 1 && index > 1;
+
+    return index === -1 || onlyEntryScript ? null : frames[index];
 };
 
 export const defaultActiveFrameIndex = (frames: CodeSnippet[]): number => {

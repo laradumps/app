@@ -5,6 +5,7 @@ import DumpDump from '@ui/dumps/DumpDump.vue';
 import DumpGrouped from '@ui/dumps/DumpGrouped.vue';
 import DumpItem from '@ui/dumps/DumpItem.vue';
 import DumpLink from '@ui/dumps/DumpLink.vue';
+import DumpTrace from '@ui/dumps/DumpTrace.vue';
 import { varLabel } from '@ui/utils/helpers';
 import CopyForAi from './CopyForAi.vue';
 
@@ -68,6 +69,11 @@ const COLORS: Record<string, string> = { red: 'bg-error', orange: 'bg-warning', 
                 />
                 <DumpDump
                     v-else
+                    :payload="p"
+                />
+                <DumpTrace
+                    v-if="p.code_snippet?.length"
+                    class="mt-1.5"
                     :payload="p"
                 />
             </section>

@@ -181,6 +181,7 @@ export interface Payload {
     query?: QueryPayload;
     time_track?: TimeTrackPayload;
     pause?: { lock: string; timeout?: number };
+    trace?: unknown[];
     html?: string;
     mail: MailPayload;
     color?: string;

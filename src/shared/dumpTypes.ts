@@ -32,6 +32,7 @@ export const DUMP_TYPES: Record<string, DumpType> = {
     screen: {},
     table: {},
     time_track: {},
+    trace: {},
     validate: {}
 };
 
