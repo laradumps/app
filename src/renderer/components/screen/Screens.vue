@@ -24,6 +24,7 @@ import { useNativeSkin } from '@ui/composables/useWindowsNative';
 import { useThemeLayout } from '@ui/composables/useThemeLayout';
 import { appPlatform } from '../../../shared/platform';
 import { sidebarProjectHost } from '@/composables/useSidebarState';
+import { pageOpen } from '@/composables/usePages';
 import { useOnboardingStore } from '@/store/onboarding';
 import { useCurrentProject } from '@ui/stores/current-project';
 
@@ -338,6 +339,8 @@ const { hiddenUnseen, tabOverflow, tablistMask, scrollTabs, updateHiddenUnseen }
     hasUnseen,
     unseen: () => Object.keys(screenSizes.value).filter(hasUnseen)
 });
+
+const isPill = computed(() => props.inNavbar && !isVertical.value && !settingsStore.settings.theme?.startsWith('ld-'));
 </script>
 
 <template>
@@ -373,16 +376,17 @@ const { hiddenUnseen, tabOverflow, tablistMask, scrollTabs, updateHiddenUnseen }
                     role="tablist"
                     data-ld-part="tabs"
                     class="flex no-scrollbar flex-nowrap min-w-0"
-                    :class="
+                    :class="[
                         isVertical
                             ? 'flex-col items-stretch overflow-y-auto w-full min-h-0 gap-0.5'
-                            : 'items-stretch overflow-x-auto'
-                    "
+                            : 'items-stretch overflow-x-auto',
+                        isPill && 'relative z-1'
+                    ]"
                     :style="isVertical ? undefined : { maskImage: tablistMask }"
                     @scroll.passive="updateHiddenUnseen"
                 >
                     <button
-                        v-for="screen in screenStore.allVisible()"
+                        v-for="(screen, index) in screenStore.allVisible()"
                         :key="screen.screen_name"
                         v-show="!isScreenInSplit(screen.screen_name)"
                         type="button"
@@ -396,8 +400,10 @@ const { hiddenUnseen, tabOverflow, tablistMask, scrollTabs, updateHiddenUnseen }
                             'is-active text-base-content font-medium': screen.screen_name === screenStore.screen,
                             'text-base-content/65 hover:text-base-content': screen.screen_name !== screenStore.screen,
                             'is-vertical h-7 w-full justify-between rounded-md hover:bg-base-content/6': isVertical,
+                            'is-pill': isPill,
                             'is-dragging': draggingScreen === screen.screen_name
                         }"
+                        :style="isPill ? { anchorName: `--ld-tab-${index}` } : undefined"
                         @click="onTabClick(screen.screen_name)"
                         @contextmenu="onTabContextMenu($event, screen.screen_name)"
                         @pointerdown="onTabPointerDown($event, screen.screen_name)"
@@ -633,13 +639,28 @@ const { hiddenUnseen, tabOverflow, tablistMask, scrollTabs, updateHiddenUnseen }
                 </ul>
             </div>
         </Teleport>
+
+        <Teleport
+            v-if="isPill"
+            defer
+            to="[data-ld-part='window']"
+        >
+            <div
+                v-for="(screen, index) in screenStore.allVisible()"
+                :key="screen.screen_name"
+                aria-hidden="true"
+                class="ld-tab-beam"
+                :class="{ 'is-lit': screen.screen_name === screenStore.screen && !onlyHome && !pageOpen() }"
+                :style="{ positionAnchor: `--ld-tab-${index}` }"
+            ></div>
+        </Teleport>
     </div>
 </template>
 
 <style scoped>
 @reference "./../../styles.css";
 
-.ld-tab:not(.is-vertical).is-active {
+.ld-tab:not(.is-vertical, .is-pill).is-active {
     box-shadow: inset 0 -2px 0 var(--ld-accent, var(--color-primary));
 }
 

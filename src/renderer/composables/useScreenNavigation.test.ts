@@ -33,6 +33,7 @@ const globals = globalThis as any;
 globals.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
 globals.document = {
     getElementById: () => null,
+    querySelector: () => null,
     documentElement: {
         setAttribute() {},
         style: { setProperty() {}, removeProperty() {} },

@@ -1022,15 +1022,8 @@ html[data-fluent]:not([data-theme^='ld-']) #navbar-views [data-ld-part='tab-labe
     overflow: hidden;
     text-overflow: ellipsis;
 }
-html[data-fluent]:not([data-theme^='ld-']) #navbar-views .ld-tab.is-active {
-    box-shadow: none !important;
-    background-color: var(--win-layer);
-}
 html[data-fluent] :where(#navbar-views) .ld-tab.is-active {
     color: var(--color-base-content);
-}
-html[data-fluent]:not([data-theme^='ld-']) #navbar-views .ld-tab.is-active {
-    color: var(--color-base-content) !important;
 }
 html[data-fluent] :where(#navbar-views) .ld-tab.is-active * {
     color: inherit;
@@ -1790,10 +1783,6 @@ html[data-mac-native] :where(#ld-mac-tabs) [data-ld-part='tab-label'] {
 html[data-mac-native] :where(#ld-mac-tabs) .ld-tab:first-child {
     border-inline-start: 0;
 }
-html[data-mac-native]:not([data-theme^='ld-']) #ld-mac-tabs .ld-tab.is-active {
-    box-shadow: none !important;
-    color: var(--color-base-content) !important;
-}
 html[data-mac-native] :where(#ld-mac-tabs) .ld-tab.is-active {
     background-color: var(--glass-base-100, var(--color-base-100));
     color: var(--color-base-content);
@@ -2130,4 +2119,68 @@ html:is([data-mac-native], [data-fluent], [data-platform='linux']:not(:has([data
 html[data-fluent] .ld-win-project .text-error {
     font-weight: 500;
     color: color-mix(in oklab, var(--color-base-content) 70%, transparent);
+}
+
+:root {
+    --ld-k: 2;
+}
+@media (prefers-reduced-motion: reduce) {
+    :root {
+        --ld-k: 0;
+    }
+}
+
+html[data-mac-native]:not([data-theme^='ld-'], .glass-enabled)
+    [data-ld-part='window']:not([data-ld-sidebar])
+    > .ld-mac-toolbar[data-ld-part='titlebar']:not(.ld-titlebar-page) {
+    background-color: transparent !important;
+}
+
+.ld-tab.is-pill {
+    position: relative;
+    isolation: isolate;
+    transition: color calc(66ms * var(--ld-k)) linear;
+}
+.ld-tab.is-pill::before {
+    content: '';
+    position: absolute;
+    inset: 4px;
+    z-index: -1;
+    border-radius: 999px;
+    background-color: var(--color-primary);
+    opacity: 0;
+    transition: opacity calc(66ms * var(--ld-k)) linear;
+}
+.ld-tab.is-pill.is-active::before {
+    opacity: 1;
+}
+.ld-tab.is-pill.is-active {
+    background: transparent !important;
+    box-shadow: none !important;
+    color: contrast-color(var(--color-primary)) !important;
+}
+.ld-tab.is-pill.is-active * {
+    color: inherit !important;
+}
+
+.ld-tab-beam {
+    position: absolute;
+    top: calc(anchor(top, -200vh) - 30px);
+    bottom: calc(anchor(bottom, 200vh) - 28px);
+    left: calc(anchor(left, -200vw) - 28px);
+    width: calc(anchor-size(width, 0px) + 56px);
+    pointer-events: none;
+    background: radial-gradient(
+        closest-side,
+        color-mix(in oklab, var(--color-primary) 20%, transparent),
+        color-mix(in oklab, var(--color-primary) 14%, transparent) 40%,
+        color-mix(in oklab, var(--color-primary) 6%, transparent) 65%,
+        color-mix(in oklab, var(--color-primary) 1.5%, transparent) 85%,
+        transparent
+    );
+    opacity: 0;
+    transition: opacity calc(66ms * var(--ld-k)) linear;
+}
+.ld-tab-beam.is-lit {
+    opacity: 1;
 }
