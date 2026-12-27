@@ -2123,6 +2123,7 @@ html[data-fluent] .ld-win-project .text-error {
 
 :root {
     --ld-k: 2;
+    --ld-glow: 0.1;
 }
 @media (prefers-reduced-motion: reduce) {
     :root {
@@ -2172,15 +2173,15 @@ html[data-mac-native]:not([data-theme^='ld-'], .glass-enabled)
     pointer-events: none;
     background: radial-gradient(
         closest-side,
-        color-mix(in oklab, var(--color-primary) 20%, transparent),
-        color-mix(in oklab, var(--color-primary) 14%, transparent) 40%,
-        color-mix(in oklab, var(--color-primary) 6%, transparent) 65%,
-        color-mix(in oklab, var(--color-primary) 1.5%, transparent) 85%,
+        var(--color-primary),
+        color-mix(in oklab, var(--color-primary) 70%, transparent) 40%,
+        color-mix(in oklab, var(--color-primary) 30%, transparent) 65%,
+        color-mix(in oklab, var(--color-primary) 7.5%, transparent) 85%,
         transparent
     );
     opacity: 0;
     transition: opacity calc(66ms * var(--ld-k)) linear;
 }
 .ld-tab-beam.is-lit {
-    opacity: 1;
+    opacity: var(--ld-glow);
 }
