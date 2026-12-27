@@ -2123,18 +2123,11 @@ html[data-fluent] .ld-win-project .text-error {
 
 :root {
     --ld-k: 2;
-    --ld-glow: 0.1;
 }
 @media (prefers-reduced-motion: reduce) {
     :root {
         --ld-k: 0;
     }
-}
-
-html[data-mac-native]:not([data-theme^='ld-'], .glass-enabled)
-    [data-ld-part='window']:not([data-ld-sidebar])
-    > .ld-mac-toolbar[data-ld-part='titlebar']:not(.ld-titlebar-page) {
-    background-color: transparent !important;
 }
 
 .ld-tab.is-pill {
@@ -2162,26 +2155,4 @@ html[data-mac-native]:not([data-theme^='ld-'], .glass-enabled)
 }
 .ld-tab.is-pill.is-active * {
     color: inherit !important;
-}
-
-.ld-tab-beam {
-    position: absolute;
-    top: calc(anchor(top, -200vh) - 30px);
-    bottom: calc(anchor(bottom, 200vh) - 28px);
-    left: calc(anchor(left, -200vw) - 28px);
-    width: calc(anchor-size(width, 0px) + 56px);
-    pointer-events: none;
-    background: radial-gradient(
-        closest-side,
-        var(--color-primary),
-        color-mix(in oklab, var(--color-primary) 70%, transparent) 40%,
-        color-mix(in oklab, var(--color-primary) 30%, transparent) 65%,
-        color-mix(in oklab, var(--color-primary) 7.5%, transparent) 85%,
-        transparent
-    );
-    opacity: 0;
-    transition: opacity calc(66ms * var(--ld-k)) linear;
-}
-.ld-tab-beam.is-lit {
-    opacity: var(--ld-glow);
 }

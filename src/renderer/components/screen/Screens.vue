@@ -24,7 +24,6 @@ import { useNativeSkin } from '@ui/composables/useWindowsNative';
 import { useThemeLayout } from '@ui/composables/useThemeLayout';
 import { appPlatform } from '../../../shared/platform';
 import { sidebarProjectHost } from '@/composables/useSidebarState';
-import { pageOpen } from '@/composables/usePages';
 import { useOnboardingStore } from '@/store/onboarding';
 import { useCurrentProject } from '@ui/stores/current-project';
 
@@ -376,17 +375,16 @@ const isPill = computed(() => props.inNavbar && !isVertical.value && !settingsSt
                     role="tablist"
                     data-ld-part="tabs"
                     class="flex no-scrollbar flex-nowrap min-w-0"
-                    :class="[
+                    :class="
                         isVertical
                             ? 'flex-col items-stretch overflow-y-auto w-full min-h-0 gap-0.5'
-                            : 'items-stretch overflow-x-auto',
-                        isPill && 'relative z-1'
-                    ]"
+                            : 'items-stretch overflow-x-auto'
+                    "
                     :style="isVertical ? undefined : { maskImage: tablistMask }"
                     @scroll.passive="updateHiddenUnseen"
                 >
                     <button
-                        v-for="(screen, index) in screenStore.allVisible()"
+                        v-for="screen in screenStore.allVisible()"
                         :key="screen.screen_name"
                         v-show="!isScreenInSplit(screen.screen_name)"
                         type="button"
@@ -403,7 +401,6 @@ const isPill = computed(() => props.inNavbar && !isVertical.value && !settingsSt
                             'is-pill': isPill,
                             'is-dragging': draggingScreen === screen.screen_name
                         }"
-                        :style="isPill ? { anchorName: `--ld-tab-${index}` } : undefined"
                         @click="onTabClick(screen.screen_name)"
                         @contextmenu="onTabContextMenu($event, screen.screen_name)"
                         @pointerdown="onTabPointerDown($event, screen.screen_name)"
@@ -638,21 +635,6 @@ const isPill = computed(() => props.inNavbar && !isVertical.value && !settingsSt
                     </li>
                 </ul>
             </div>
-        </Teleport>
-
-        <Teleport
-            v-if="isPill"
-            defer
-            to="[data-ld-part='window']"
-        >
-            <div
-                v-for="(screen, index) in screenStore.allVisible()"
-                :key="screen.screen_name"
-                aria-hidden="true"
-                class="ld-tab-beam"
-                :class="{ 'is-lit': screen.screen_name === screenStore.screen && !onlyHome && !pageOpen() }"
-                :style="{ positionAnchor: `--ld-tab-${index}` }"
-            ></div>
         </Teleport>
     </div>
 </template>
