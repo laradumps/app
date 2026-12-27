@@ -48,10 +48,7 @@ function adoptStyles(shadow: ShadowRoot) {
     try {
         const combinedCss = allCss
             .replaceAll(':root', ':host')
-            .replaceAll('[data-theme=dark]', ':host, [data-theme=dark]')
-            // The host page's <html> is out of reach from inside the shadow root: key these off the drawer instead.
-            .replace(/html\[data-theme=['"]?light['"]?\]/g, '[data-theme=light]')
-            .replace(/html:not\(\[data-theme=['"]?light['"]?\]\)/g, '[data-theme=dark]');
+            .replaceAll('[data-theme=dark]', ':host, [data-theme=dark]');
 
         const sheet = new CSSStyleSheet();
         sheet.replaceSync(combinedCss);

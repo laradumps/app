@@ -605,14 +605,14 @@ code.hljs {
 .hljs-type,
 .hljs-variable.language_ {
     /* prettylights-syntax-keyword */
-    color: #ff7b72 !important;
+    color: light-dark(#a40e26, #ff7b72) !important;
 }
 .hljs-title,
 .hljs-title.class_,
 .hljs-title.class_.inherited__,
 .hljs-title.function_ {
     /* prettylights-syntax-entity */
-    color: #d2a8ff !important;
+    color: light-dark(#6639ba, #d2a8ff) !important;
 }
 .hljs-attr,
 .hljs-attribute,
@@ -625,71 +625,65 @@ code.hljs {
 .hljs-selector-class,
 .hljs-selector-id {
     /* prettylights-syntax-constant */
-    color: #79c0ff;
+    color: light-dark(#0550ae, #79c0ff);
 }
 
-html[data-theme='light'] .hljs-regexp,
-html[data-theme='light'] .hljs-string,
-html[data-theme='light'] .hljs-meta .hljs-string {
-    @apply !text-primary;
-}
-
-html:not([data-theme='light']) .hljs-regexp,
-html:not([data-theme='light']) .hljs-string,
-html:not([data-theme='light']) .hljs-meta .hljs-string {
-    color: #a5d6ff !important;
+.hljs-regexp,
+.hljs-string,
+.hljs-meta .hljs-string {
+    color: light-dark(#0a3069, #a5d6ff) !important;
 }
 
 .hljs-built_in,
 .hljs-symbol {
     /* prettylights-syntax-variable */
-    color: #ffa657 !important;
+    color: light-dark(#953800, #ffa657) !important;
 }
 .hljs-comment,
 .hljs-code,
 .hljs-formula {
     /* prettylights-syntax-comment */
-    color: #8b949e !important;
+    color: light-dark(#4f5862, #8b949e) !important;
 }
 .hljs-name,
 .hljs-quote,
 .hljs-selector-tag,
 .hljs-selector-pseudo {
     /* prettylights-syntax-entity-tag */
-    color: #7ee787 !important;
+    color: light-dark(#116329, #7ee787) !important;
 }
 .hljs-subst {
     /* prettylights-syntax-storage-modifier-import */
-    color: #c9d1d9 !important;
+    color: light-dark(#1f2328, #c9d1d9) !important;
 }
 .hljs-section {
     /* prettylights-syntax-markup-heading */
-    color: #1f6feb !important;
+    color: light-dark(#0550ae, #1f6feb) !important;
     font-weight: bold;
 }
 .hljs-bullet {
     /* prettylights-syntax-markup-list */
-    color: #f2cc60 !important;
+    color: light-dark(#3b2300, #f2cc60) !important;
 }
 .hljs-emphasis {
     /* prettylights-syntax-markup-italic */
-    color: #c9d1d9 !important;
+    color: light-dark(#1f2328, #c9d1d9) !important;
     font-style: italic;
 }
 .hljs-strong {
     /* prettylights-syntax-markup-bold */
-    color: #c9d1d9 !important;
+    color: light-dark(#1f2328, #c9d1d9) !important;
     font-weight: bold;
 }
 .hljs-addition {
     /* prettylights-syntax-markup-inserted */
-    color: #aff5b4 !important;
-    background-color: #033a16 !important;
+    color: light-dark(#116329, #aff5b4) !important;
+    background-color: light-dark(#dafbe1, #033a16) !important;
 }
 .hljs-deletion {
     /* prettylights-syntax-markup-deleted */
-    color: #ffdcd7 !important;
-    background-color: #67060c !important;
+    color: light-dark(#82071e, #ffdcd7) !important;
+    background-color: light-dark(#ffebe9, #67060c) !important;
 }
 .hljs-char.escape_,
 .hljs-link,
