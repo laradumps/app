@@ -51,9 +51,7 @@ export function useScreenNavigation() {
 
         nextTick(() => {
             if (!NON_SCROLLING_SCREENS.includes(screenStore.screen)) {
-                document
-                    .querySelector(`#${settingsStore.settings.scroll_direction}:not([data-ld-leaving] *)`)
-                    ?.scrollIntoView({ behavior: 'auto' });
+                document.getElementById(settingsStore.settings.scroll_direction)?.scrollIntoView({ behavior: 'auto' });
             }
         });
     };

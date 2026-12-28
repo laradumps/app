@@ -2121,19 +2121,17 @@ html[data-fluent] .ld-win-project .text-error {
     color: color-mix(in oklab, var(--color-base-content) 70%, transparent);
 }
 
-:root {
-    --ld-k: 2;
-}
-@media (prefers-reduced-motion: reduce) {
-    :root {
-        --ld-k: 0;
-    }
-}
-
 .ld-tab.is-pill {
+    --ld-tab-pill: var(--color-primary);
     position: relative;
     isolation: isolate;
-    transition: color calc(66ms * var(--ld-k)) linear;
+    transition: color 132ms linear;
+}
+html[data-theme='nord'] .ld-tab.is-pill {
+    --ld-tab-pill: var(--color-accent);
+}
+html[data-theme='laravel13'] .ld-tab.is-pill {
+    --ld-tab-pill: var(--color-secondary);
 }
 .ld-tab.is-pill::before {
     content: '';
@@ -2141,9 +2139,9 @@ html[data-fluent] .ld-win-project .text-error {
     inset: 4px;
     z-index: -1;
     border-radius: 999px;
-    background-color: var(--color-primary);
+    background-color: var(--ld-tab-pill);
     opacity: 0;
-    transition: opacity calc(66ms * var(--ld-k)) linear;
+    transition: opacity 132ms linear;
 }
 .ld-tab.is-pill.is-active::before {
     opacity: 1;
@@ -2151,8 +2149,14 @@ html[data-fluent] .ld-win-project .text-error {
 .ld-tab.is-pill.is-active {
     background: transparent !important;
     box-shadow: none !important;
-    color: contrast-color(var(--color-primary)) !important;
+    color: contrast-color(var(--ld-tab-pill)) !important;
 }
 .ld-tab.is-pill.is-active * {
     color: inherit !important;
+}
+@media (prefers-reduced-motion: reduce) {
+    .ld-tab.is-pill,
+    .ld-tab.is-pill::before {
+        transition: none;
+    }
 }

@@ -11,7 +11,6 @@ import EmptyHero from '@/components/app/EmptyHero.vue';
 import { Payload } from '@ui/types/Payload';
 import { usePayloadStore } from '@ui/stores/payload';
 import { isKnownScreen } from '@ui/screens';
-import { useScreenMotion } from '@/composables/useScreenMotion';
 import { computed, provide, toRef } from 'vue';
 
 const props = defineProps<{
@@ -26,7 +25,6 @@ const props = defineProps<{
 }>();
 
 const payloadStore = usePayloadStore();
-const { onLeave, onEnter, onLeaveCancelled } = useScreenMotion();
 
 const isScreenWindow = computed(() => props.mode === 'screen-window');
 
@@ -76,33 +74,26 @@ const isGenericDumpScreen = computed(
 </script>
 
 <template>
-    <Transition
-        :css="false"
-        @leave="onLeave"
-        @enter="onEnter"
-        @leave-cancelled="onLeaveCancelled"
-    >
-        <KeepAlive include="DumpList">
-            <component
-                :is="activeView"
-                v-if="activeView"
-                :key="`view:${screenName}`"
-                v-bind="viewProps"
-            />
-            <DumpList
-                v-else-if="isGenericDumpScreen"
-                :key="screenName"
-                :screen-name="screenName"
-                :dumps-bag-filtered="dumpsBagFiltered"
-                :grouped-dumps="groupedDumps"
-                :empty-screen-exclude="emptyScreenExclude"
-            />
-            <EmptyHero
-                v-else-if="payloadStore.get(screenName).length === 0"
-                :key="`empty:${screenName}`"
-                class="flex-1"
-                :screen="screenName"
-            />
-        </KeepAlive>
-    </Transition>
+    <component
+        :is="activeView"
+        v-if="activeView"
+        v-bind="viewProps"
+    />
+
+    <KeepAlive>
+        <DumpList
+            v-if="isGenericDumpScreen"
+            :key="screenName"
+            :screen-name="screenName"
+            :dumps-bag-filtered="dumpsBagFiltered"
+            :grouped-dumps="groupedDumps"
+            :empty-screen-exclude="emptyScreenExclude"
+        />
+    </KeepAlive>
+
+    <EmptyHero
+        v-if="!activeView && !isGenericDumpScreen && payloadStore.get(screenName).length === 0"
+        class="flex-1"
+        :screen="screenName"
+    />
 </template>
