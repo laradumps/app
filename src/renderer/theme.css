@@ -1092,16 +1092,6 @@ html[data-fluent] #ld-mac-navigation {
     --mac-text-secondary: var(--win-text-caption);
     --mac-text-caption: var(--win-text-caption-small);
 }
-html[data-fluent] #ld-mac-add-tab .ld-tab-add {
-    justify-content: center;
-    width: 32px;
-    height: 32px;
-    border-radius: 4px;
-    -webkit-app-region: no-drag;
-}
-html[data-fluent] #ld-mac-add-tab .ld-tab-add:hover {
-    background-color: color-mix(in oklab, var(--color-base-content) 6%, transparent);
-}
 @container ld-toolbar (max-width: 700px) {
     html[data-fluent] .ld-mac-spacer {
         min-width: 0;
@@ -1623,8 +1613,7 @@ html[data-tab-row] #ld-mac-navigation {
     min-height: 33px;
     border-bottom: 1px solid color-mix(in oklab, var(--color-base-content) 10%, transparent);
 }
-html[data-tab-row]
-    #ld-mac-navigation:not([data-split-title]):not(:has([role='tab'] ~ [role='tab'])):not(:has(.ld-tab-add)) {
+html[data-tab-row] #ld-mac-navigation:not([data-split-title]):not(:has([role='tab'] ~ [role='tab'])) {
     display: none !important;
 }
 html[data-tab-row] #ld-mac-tabs {
@@ -1632,14 +1621,11 @@ html[data-tab-row] #ld-mac-tabs {
     flex: 1 1 0;
     min-width: 0;
 }
-html[data-tab-row]
-    #ld-mac-navigation:not([data-split-title])
-    #ld-mac-tabs:not(:has([role='tab'] ~ [role='tab'])):not(:has(.ld-tab-add)) {
+html[data-tab-row] #ld-mac-navigation:not([data-split-title]) #ld-mac-tabs:not(:has([role='tab'] ~ [role='tab'])) {
     display: none !important;
 }
 
-html[data-tab-row] #ld-mac-tabs > *,
-html[data-tab-row] #ld-mac-tabs div:has(> .ld-tab-add) {
+html[data-tab-row] #ld-mac-tabs > * {
     flex: 1 1 0;
     min-width: 0;
     height: 100%;
@@ -1652,19 +1638,6 @@ html[data-tab-row] #ld-mac-tabs div:has(> [role='tablist']) {
 html[data-tab-row] #ld-mac-tabs [role='tablist'] {
     flex: 0 1 auto;
     gap: 0;
-}
-html[data-tab-row] :where(#ld-mac-tabs) .ld-tab-add {
-    height: 100%;
-    padding-inline: 10px;
-    border-inline-start: 1px solid color-mix(in oklab, currentColor 12%, transparent);
-    border-inline-end: 1px solid color-mix(in oklab, currentColor 12%, transparent);
-    font-size: var(--mac-text-secondary);
-    font-weight: 500;
-    color: color-mix(in oklab, currentColor 60%, transparent);
-}
-html[data-tab-row] :where(#ld-mac-tabs) .ld-tab-add:hover {
-    color: inherit;
-    background-color: color-mix(in oklab, currentColor 5%, transparent);
 }
 html[data-tab-row] :where(#ld-mac-tabs) .ld-tab {
     position: relative;

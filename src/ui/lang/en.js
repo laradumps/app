@@ -404,7 +404,7 @@ export default {
         waiting: 'new items',
         connections: 'Connections',
         new_items: '{count} new',
-        info: 'Project info',
+        info: 'Project info and observers',
         idle_hint: 'an observer is on without use',
         runs_in: 'Runs in',
         runtime: {
