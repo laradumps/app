@@ -402,7 +402,7 @@ onUnmounted(() => {
         data-ld-part="statusbar"
         :data-ld-layout="layout.statusbar"
         :data-ld-native-bar="isNativeStatusBar || undefined"
-        class="relative flex items-center gap-2 px-3 shrink-0 border-t border-base-content/10 text-base-content select-none"
+        class="relative flex items-center gap-2 px-4 shrink-0 border-t border-base-content/10 text-base-content select-none"
         :class="
             isNativeStatusBar
                 ? macNative

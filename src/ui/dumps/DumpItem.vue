@@ -320,7 +320,7 @@ const sourceName = computed(
 
 const pauseActive = ref(false);
 
-const DOT = { error: 'bg-error', info: 'bg-info', warning: 'bg-warning', success: 'bg-success' };
+const TONE_BAR = { error: 'bg-error', info: 'bg-info', warning: 'bg-warning', success: 'bg-success' };
 
 const TAG = { error: 'text-error', info: 'text-info', warning: 'text-warning', success: 'text-success' };
 
@@ -413,7 +413,7 @@ onUnmounted(() => {
     <div :id="`ld-anchor-${payload.id}`">
         <div
             @mouseenter="decrementBadgeCount"
-            :class="isCleanDump ? ['px-4 py-3', pauseActive && 'bg-primary/[0.06]'] : 'pl-10 pr-4 pt-2 pb-1'"
+            :class="isCleanDump ? ['px-4 py-3', pauseActive && 'bg-primary/[0.06]'] : 'px-4 pt-2 pb-1'"
             data-ld-part="dump"
             :data-ld-kind="payload.type"
             :data-ld-tone="tone ?? undefined"
@@ -435,31 +435,18 @@ onUnmounted(() => {
             "
         >
             <PauseIcon
-                v-if="!isCleanDump && pauseActive"
+                v-if="pauseActive"
                 aria-hidden="true"
-                class="absolute left-3.5 top-[0.625rem] size-3.5 text-warning animate-pulse"
+                class="absolute left-0.5 z-[1] size-3 animate-pulse"
+                :class="isCleanDump ? 'top-4 text-primary' : 'top-[0.6875rem] text-warning'"
             />
             <span
-                v-else-if="!isCleanDump && tone"
+                v-else-if="tone"
+                data-ld-part="dump-tone"
                 aria-hidden="true"
-                class="absolute left-4 top-[0.8125rem] size-[0.5625rem] rounded-full"
-                :class="DOT[tone]"
+                class="absolute inset-y-0 left-0 w-[3px]"
+                :class="TONE_BAR[tone]"
             ></span>
-            <span
-                v-if="isCleanDump && (pauseActive || tone)"
-                aria-hidden="true"
-                class="absolute left-4 top-3 z-[1] w-4 h-5 flex items-center justify-center"
-            >
-                <PauseIcon
-                    v-if="pauseActive"
-                    class="size-3.5 text-primary animate-pulse"
-                />
-                <span
-                    v-else
-                    class="size-2 rounded-full"
-                    :class="DOT[tone!]"
-                ></span>
-            </span>
 
             <div
                 data-ld-part="dump-header"
@@ -472,7 +459,7 @@ onUnmounted(() => {
                     class="flex items-center gap-2 min-w-0 text-base-content/50"
                     :class="
                         isCleanDump
-                            ? 'order-last pl-6 pr-0 text-xs min-h-[1.375rem]'
+                            ? 'order-last text-xs min-h-[1.375rem]'
                             : nativeSkin && open
                               ? 'pr-0 text-xs'
                               : 'pr-24 text-xs'
@@ -632,7 +619,7 @@ onUnmounted(() => {
                 <div
                     v-if="isCleanDump && open && (getLabel !== payload.type || (payload.type === 'dump' && dumpVar))"
                     data-ld-part="dump-tags"
-                    class="pl-6 flex flex-wrap gap-1.5"
+                    class="flex flex-wrap gap-1.5"
                 >
                     <span
                         v-if="getLabel !== payload.type"
@@ -656,7 +643,7 @@ onUnmounted(() => {
                     class="ld-dump-card flex flex-col gap-1.5 min-w-0 overflow-hidden"
                     :class="
                         isCleanDump
-                            ? 'pl-6 pt-0 pb-0 bg-transparent rounded-none'
+                            ? 'bg-transparent rounded-none'
                             : 'px-3 py-2.5 rounded-lg bg-base-content/[0.03] group-hover/item:bg-base-content/[0.05] transition-colors'
                     "
                 >
@@ -810,10 +797,7 @@ onUnmounted(() => {
                 </button>
             </div>
 
-            <div
-                v-show="open"
-                :class="{ 'pl-6': isCleanDump }"
-            >
+            <div v-show="open">
                 <div
                     class="relative"
                     :class="{ 'w-full': payload.type === 'table' }"

@@ -58,7 +58,7 @@ const copyToMarkdown = async () => {
 </script>
 
 <template>
-    <div class="px-3.5 pt-0.5 pb-3.5 flex flex-col gap-2.5">
+    <div class="px-4 pt-0.5 pb-3.5 flex flex-col gap-2.5">
         <div
             class="grid gap-2.5"
             :class="

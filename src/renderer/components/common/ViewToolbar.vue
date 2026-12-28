@@ -104,7 +104,7 @@ onUnmounted(release);
         class="@container relative z-80 flex items-center w-full border-b"
         :class="
             dense
-                ? 'h-9 px-3 gap-2 border-base-content/[0.08] bg-base-content/[0.02]'
+                ? 'h-9 pl-4 pr-2.5 gap-2 border-base-content/[0.08] bg-base-content/[0.02]'
                 : 'h-10 pl-4 pr-2.5 gap-3 border-base-content/[0.06]'
         "
     >

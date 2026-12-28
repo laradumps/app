@@ -256,7 +256,7 @@ const filterChips = computed(() => {
     <div class="h-full flex flex-col text-ld-md min-h-0">
         <div
             v-if="calls.length"
-            class="shrink-0 flex flex-wrap items-center justify-between gap-2 min-h-10 px-3 sm:px-3.5 py-1.5 border-b border-line bg-(--lens-inset) text-xs"
+            class="shrink-0 flex flex-wrap items-center justify-between gap-2 min-h-10 px-3 sm:px-4 py-1.5 border-b border-line bg-(--lens-inset) text-xs"
         >
             <div class="flex flex-wrap items-center gap-x-3 sm:gap-x-4 gap-y-1 text-muted">
                 <span>

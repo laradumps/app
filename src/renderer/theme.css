@@ -1454,18 +1454,7 @@ html:is([data-mac-native], [data-fluent]) [data-ld-part='dump'][data-ld-clean] {
 }
 html:is([data-mac-native], [data-fluent])
     [data-ld-part='dump'][data-ld-clean]:is([data-ld-burst='first'], [data-ld-burst='middle']) {
-    border-bottom-color: transparent;
-}
-html:is([data-mac-native], [data-fluent])
-    [data-ld-part='dump'][data-ld-clean]:is([data-ld-burst='first'], [data-ld-burst='middle'])::after {
-    content: '';
-    position: absolute;
-    left: 2.5rem;
-    right: 1rem;
-    bottom: 0;
-    height: 1px;
-    background: color-mix(in oklab, var(--color-base-content) 5%, transparent);
-    pointer-events: none;
+    border-bottom-color: color-mix(in oklab, var(--color-base-content) 5%, transparent);
 }
 html:is([data-mac-native], [data-fluent]) [data-ld-part='dump'][data-ld-clean]:hover {
     background-color: color-mix(in oklab, var(--color-base-content) 2.5%, transparent);
