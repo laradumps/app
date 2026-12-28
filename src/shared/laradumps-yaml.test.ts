@@ -12,7 +12,8 @@ import {
     migrateYaml,
     needsMigration,
     valueAt,
-    withAppObservers
+    withAppObservers,
+    withProjectPath
 } from './laradumps-yaml.ts';
 
 const legacy = {
@@ -235,4 +236,13 @@ test('yaml migration matches shared contract fixture pairs with laradumps-core',
         assert.equal(needsMigration(expected), false, `${name}: expected fixture needs no further migration`);
         assert.equal(migrateYaml(expected), expected, `${name}: expected fixture is idempotent`);
     }
+});
+
+test('a project file without a path gets the folder it is in, and a set path stays', () => {
+    const empty = { version: 4, project: { path: null, workdir: '/var/www/html/' } };
+    assert.deepEqual(withProjectPath(empty, '/dev/shop/').project, { path: '/dev/shop/', workdir: '/var/www/html/' });
+    assert.equal(withProjectPath({ version: 4 }, '/dev/shop/').project.path, '/dev/shop/');
+
+    const set = { version: 4, project: { path: '/dev/other/' } };
+    assert.equal(withProjectPath(set, '/dev/shop/'), set);
 });
