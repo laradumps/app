@@ -962,6 +962,7 @@ html[data-fluent] [data-ld-part='window'] main {
 }
 
 html[data-fluent] .ld-win-titlebar {
+    container: ld-toolbar / inline-size;
     gap: 8px;
     padding-inline-start: 8px;
 }
@@ -979,42 +980,14 @@ html[data-fluent] .ld-win-titlebar > [data-ld-part='rail-toggle'] {
 }
 html[data-fluent] .ld-win-titlebar > .ld-win-project {
     order: -4;
+    flex-shrink: 1;
     padding-inline: 4px 6px;
-}
-html[data-fluent] .ld-win-titlebar > #navbar-views {
-    order: -3;
 }
 html[data-fluent] .ld-win-titlebar > #navbar-actions {
     order: -2;
 }
 html[data-fluent] .ld-win-titlebar > .flex-1 {
     order: -1;
-}
-html[data-fluent] #navbar-views [role='tablist'] {
-    padding-top: 6px;
-    gap: 1px;
-}
-html[data-fluent] #navbar-views .ld-tab-add {
-    align-self: flex-end;
-    height: 26px;
-    margin-bottom: 2px;
-    margin-inline-start: 4px;
-    padding-inline: 8px;
-    border-radius: 4px;
-    font-size: var(--win-text-caption);
-    font-weight: 500;
-    color: color-mix(in oklab, var(--color-base-content) 65%, transparent);
-    -webkit-app-region: no-drag;
-}
-html[data-fluent] #navbar-views .ld-tab-add:hover {
-    color: var(--color-base-content);
-    background-color: color-mix(in oklab, var(--color-base-content) 6%, transparent);
-}
-html[data-fluent] :where(#navbar-views) .ld-tab.is-active {
-    color: var(--color-base-content);
-}
-html[data-fluent] :where(#navbar-views) .ld-tab.is-active * {
-    color: inherit;
 }
 html[data-fluent] .ld-win-titlebar #navbar-actions button {
     width: 32px;
@@ -1064,23 +1037,15 @@ html[data-fluent] .ld-win-search .ld-mac-kbd {
 }
 
 html[data-fluent] .ld-win-commandbar {
-    container-type: inline-size;
     display: flex;
-    flex-shrink: 0;
     align-items: center;
     gap: 4px;
-    height: 40px;
-    padding-inline: 12px 8px;
-    border-bottom: 1px solid color-mix(in oklab, var(--color-base-content) 8%, transparent);
-    color: var(--color-base-content);
-    background-color: var(--win-layer);
+    height: 100%;
 }
-html[data-fluent] .ld-win-count {
-    margin-inline-end: auto;
-    font-size: var(--win-text-caption);
-    color: color-mix(in oklab, var(--color-base-content) 70%, transparent);
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
+html[data-fluent] .ld-titlebar.ld-win-titlebar .ld-win-commandbar {
+    border: 0;
+    background: transparent;
+    box-shadow: none;
 }
 html[data-fluent] .ld-win-commandbar > button {
     display: inline-flex;
@@ -1121,31 +1086,6 @@ html[data-fluent] .ld-win-commandbar > button:disabled {
 html[data-fluent] .ld-win-commandbar > button[data-ld-action='icon'] {
     padding-inline: 8px;
 }
-@container (max-width: 520px) {
-    html[data-fluent] .ld-win-commandbar > button > span:not(.relative) {
-        display: none;
-    }
-    html[data-fluent] .ld-win-commandbar > .ld-win-search:has([data-ld-expanded]) {
-        flex-basis: 7rem;
-        min-width: 6rem;
-    }
-}
-html[data-fluent][data-tab-row] .ld-win-titlebar {
-    container: ld-toolbar / inline-size;
-}
-html[data-fluent][data-tab-row] .ld-win-commandbar {
-    container-type: normal;
-    height: 100%;
-    padding-inline: 0;
-    border: 0;
-    background-color: transparent;
-}
-html[data-fluent][data-tab-row] .ld-win-project {
-    flex-shrink: 1;
-}
-html[data-fluent][data-tab-row] .ld-win-count {
-    display: none;
-}
 html[data-fluent] #ld-mac-navigation {
     padding-inline: 0;
     --mac-text-control: var(--win-text-control);
@@ -1163,13 +1103,13 @@ html[data-fluent] #ld-mac-add-tab .ld-tab-add:hover {
     background-color: color-mix(in oklab, var(--color-base-content) 6%, transparent);
 }
 @container ld-toolbar (max-width: 700px) {
-    html[data-fluent][data-tab-row] .ld-mac-spacer {
+    html[data-fluent] .ld-mac-spacer {
         min-width: 0;
     }
-    html[data-fluent][data-tab-row] :is(.ld-win-separator, .ld-mac-kbd) {
+    html[data-fluent] :is(.ld-win-separator, .ld-mac-kbd) {
         display: none;
     }
-    html[data-fluent][data-tab-row] .ld-win-search:has([data-ld-expanded]) {
+    html[data-fluent] .ld-win-search:has([data-ld-expanded]) {
         flex-basis: 8rem;
         min-width: 5rem;
     }

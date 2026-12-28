@@ -281,7 +281,6 @@ onMounted(() => {
                         v-if="screen === 'default' && winNative && !isTerminal"
                         defer
                         to="#ld-win-tools"
-                        :disabled="!tabRow"
                     >
                         <WindowsCommandBar v-show="!pageOpen()" />
                     </Teleport>

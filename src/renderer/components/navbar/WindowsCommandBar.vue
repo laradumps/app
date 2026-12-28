@@ -22,7 +22,7 @@ const xDebugStore = useXDebug();
 const { isAlwaysOnTop, toggleAlwaysOnTop } = useAlwaysOnTop('main');
 const hasActiveConnection = computed(() => Boolean(sshStore.listenId || xDebugStore.active));
 const { failed: mcpFailed } = useMcpStatus();
-const { countLabel, canClear } = useViewSummary();
+const { canClear } = useViewSummary();
 const clearShortcut = computed(() => settingsStore.settings.shortcuts?.clear_screen?.originalValue ?? 'Ctrl+L');
 
 const clearScreen = () => window.dispatchEvent(new Event('ld-clear-screen'));
@@ -46,7 +46,6 @@ const openCommands = (event: MouseEvent) => {
         class="ld-win-commandbar"
         role="toolbar"
     >
-        <span class="ld-win-count">{{ pauseStore.is_paused ? `Paused · ${countLabel}` : countLabel }}</span>
         <ColorFilter />
         <div
             id="ld-win-search"

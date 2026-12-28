@@ -290,8 +290,12 @@ provide('sharedBackdrop', {
                                 >
                                     <div
                                         data-ld-part="split-title"
-                                        class="shrink-0 flex items-center justify-between pl-3 pr-1.5 border-base-content/10 text-ld-xs font-medium text-base-content/75 capitalize"
-                                        :class="titleInTabRow ? 'border-l' : 'h-8 border-b bg-base-200/35'"
+                                        class="shrink-0 flex items-center justify-between pl-3 pr-1.5 border-base-content/10 text-ld-xs font-medium capitalize"
+                                        :class="
+                                            titleInTabRow
+                                                ? 'border-l text-current/75'
+                                                : 'h-8 border-b bg-base-200/35 text-base-content/75'
+                                        "
                                         :style="titleInTabRow ? { width: `${100 - splitSize}%` } : undefined"
                                     >
                                         {{ splitPanesStore.splitConfig.screenName.replace(/_/g, ' ') }}
