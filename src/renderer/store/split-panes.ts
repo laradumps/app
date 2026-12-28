@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia';
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 
 export type SplitDragPreview = {
     screenName: string;
@@ -15,6 +15,10 @@ export const useSplitPanesStore = defineStore('split-panes', () => {
         orientation: 'vertical' | 'horizontal';
         screenName: string;
     } | null>(null);
+
+    const sideBySide = computed(
+        () => splitConfig.value?.active === true && splitConfig.value.orientation === 'vertical'
+    );
 
     const dragPreview = ref<SplitDragPreview | null>(null);
 
@@ -32,6 +36,7 @@ export const useSplitPanesStore = defineStore('split-panes', () => {
 
     return {
         splitConfig,
+        sideBySide,
         dragPreview,
         setSplit,
         clearSplit

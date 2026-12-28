@@ -195,6 +195,7 @@ const onlyHome = computed(() => {
     const visible = screenStore.allVisible();
     return (
         !isTerminal.value &&
+        !(macNative.value && splitPanesStore.sideBySide) &&
         themeLayout.value.tabs !== 'taskbar' &&
         visible.length === 1 &&
         visible[0].screen_name === 'home'

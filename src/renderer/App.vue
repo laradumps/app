@@ -13,6 +13,7 @@ import { projectTitle } from '@/composables/useProjectSwitching';
 import ProjectRail from '@/components/navbar/ProjectRail.vue';
 import { useMcpStore } from '@/store/mcp';
 import { useOnboardingStore } from '@/store/onboarding';
+import { useSplitPanesStore } from '@/store/split-panes';
 import { useMcpBridge } from '@/composables/useMcpBridge';
 import { useMemoryGuard } from '@/composables/useMemoryGuard';
 import { appPlatform } from '../shared/platform';
@@ -41,6 +42,7 @@ const settingsStore = useSettingsStore();
 const currentProjectStore = useCurrentProject();
 const mcpStore = useMcpStore();
 const onboarding = useOnboardingStore();
+const splitPanesStore = useSplitPanesStore();
 const { layout, isTerminal } = useThemeLayout();
 
 const { t } = useI18n();
@@ -260,6 +262,7 @@ onMounted(() => {
                         v-if="screen === 'default' && !isTerminal"
                         v-show="macNative && !onboarding.active && !pageOpen()"
                         id="ld-mac-navigation"
+                        :data-split-title="splitPanesStore.sideBySide || undefined"
                         class="ld-titlebar"
                         data-ld-part="tabs"
                     >

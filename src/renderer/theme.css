@@ -1657,7 +1657,8 @@ html[data-mac-native] #ld-mac-navigation {
     min-height: 33px;
     border-bottom: 1px solid color-mix(in oklab, var(--color-base-content) 10%, transparent);
 }
-html[data-mac-native] #ld-mac-navigation:not(:has([role='tab'] ~ [role='tab'])):not(:has(.ld-tab-add)) {
+html[data-mac-native]
+    #ld-mac-navigation:not([data-split-title]):not(:has([role='tab'] ~ [role='tab'])):not(:has(.ld-tab-add)) {
     display: none !important;
 }
 html[data-mac-native] #ld-mac-tabs {
@@ -1665,7 +1666,9 @@ html[data-mac-native] #ld-mac-tabs {
     flex: 1 1 0;
     min-width: 0;
 }
-html[data-mac-native] #ld-mac-tabs:not(:has([role='tab'] ~ [role='tab'])):not(:has(.ld-tab-add)) {
+html[data-mac-native]
+    #ld-mac-navigation:not([data-split-title])
+    #ld-mac-tabs:not(:has([role='tab'] ~ [role='tab'])):not(:has(.ld-tab-add)) {
     display: none !important;
 }
 

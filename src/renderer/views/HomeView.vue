@@ -172,6 +172,8 @@ const handleCloseSplit = () => {
 };
 
 const splitEmptyCount = ref(0);
+const splitSize = computed(() => settingsStore.settings.split_pane_size ?? 50);
+const titleInTabRow = computed(() => hasNavbar && macNative.value && !isTerminal.value && splitPanesStore.sideBySide);
 const splitActive = computed(() => Boolean(splitPanesStore.splitConfig?.active));
 provide('sharedBackdrop', {
     active: splitActive,
@@ -231,7 +233,7 @@ provide('sharedBackdrop', {
                     <AmbientBackdrop v-if="splitEmptyCount > 0" />
                     <SplitPanes
                         :orientation="splitPanesStore.splitConfig.orientation"
-                        :initial-split="settingsStore.settings.split_pane_size ?? 50"
+                        :initial-split="splitSize"
                         @resize="handleSplitResize"
                     >
                         <template #pane-a>
@@ -275,18 +277,28 @@ provide('sharedBackdrop', {
 
                         <template #pane-b>
                             <div class="flex flex-col h-full min-h-0 overflow-hidden">
-                                <div
-                                    class="shrink-0 h-8 flex items-center justify-between pl-3 pr-1.5 border-b border-base-content/10 bg-base-200/35 text-ld-xs font-medium text-base-content/75 capitalize"
+                                <Teleport
+                                    defer
+                                    to="#ld-mac-navigation"
+                                    :disabled="!titleInTabRow"
                                 >
-                                    {{ splitPanesStore.splitConfig.screenName.replace(/_/g, ' ') }}
-                                    <IconButton
-                                        label="Close split"
-                                        variant="danger"
-                                        @click="handleCloseSplit"
+                                    <div
+                                        data-ld-part="split-title"
+                                        class="shrink-0 flex items-center justify-between pl-3 pr-1.5 border-base-content/10 text-ld-xs font-medium text-base-content/75 capitalize"
+                                        :class="titleInTabRow ? 'border-l' : 'h-8 border-b bg-base-200/35'"
+                                        :style="titleInTabRow ? { width: `${100 - splitSize}%` } : undefined"
                                     >
-                                        <XMarkIcon class="w-4 h-4" />
-                                    </IconButton>
-                                </div>
+                                        {{ splitPanesStore.splitConfig.screenName.replace(/_/g, ' ') }}
+                                        <IconButton
+                                            label="Close split"
+                                            class="[-webkit-app-region:no-drag]"
+                                            variant="danger"
+                                            @click="handleCloseSplit"
+                                        >
+                                            <XMarkIcon class="w-4 h-4" />
+                                        </IconButton>
+                                    </div>
+                                </Teleport>
                                 <div
                                     data-ld-part="screen-stage"
                                     class="flex flex-col flex-1 min-h-0"
