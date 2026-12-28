@@ -27,7 +27,7 @@ const pane = computed(() => {
 <template>
     <Teleport
         v-if="preview"
-        to="body"
+        to="[data-ld-part='window']"
     >
         <div
             v-if="pane"
