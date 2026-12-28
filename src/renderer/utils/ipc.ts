@@ -3,7 +3,7 @@ import { ipc } from '@/ipc/client';
 
 export function checkApplicationPath(content: { application_path?: string }, currentPath: Ref<string>): void {
     if (content.application_path && currentPath.value !== content.application_path) {
-        ipc.send('storage.check', { applicationPath: content.application_path });
+        ipc.send('storage.check', { applicationPath: content.application_path, received: true });
         currentPath.value = content.application_path;
     }
 }

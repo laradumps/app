@@ -10,7 +10,6 @@ import { useSettingsStore } from '@ui/stores/settings';
 import { useCurrentProject } from '@ui/stores/current-project';
 import { useMcpStore } from '@/store/mcp';
 import { useOnboardingStore } from '@/store/onboarding';
-import { useClearAll } from '@/composables/useClearAll';
 import { useMcpBridge } from '@/composables/useMcpBridge';
 import { useMemoryGuard } from '@/composables/useMemoryGuard';
 import { appPlatform } from '../shared/platform';
@@ -56,7 +55,6 @@ const isVerticalSidebar = computed(
                 settingsStore.settings.screen_layout === 'vertical'))
 );
 
-const { clear } = useClearAll();
 const { t } = useI18n();
 
 useMemoryGuard();
@@ -87,15 +85,6 @@ if (appPlatform === 'darwin') {
         if (event.metaKey && event.key === '[' && pageOpen()) closePages();
     });
 }
-
-watch(
-    () => currentProjectStore.projectInfo?.path,
-    (newPath, oldPath) => {
-        if (oldPath && newPath !== oldPath) {
-            clear(newPath);
-        }
-    }
-);
 
 const readyToLoad = ref(false);
 const screen = ref<string | null>(new URLSearchParams(window.location.search).get('screen'));

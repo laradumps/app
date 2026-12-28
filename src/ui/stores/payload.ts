@@ -7,7 +7,6 @@ import * as Helper from '@ui/utils/helpers';
 import { previewText } from '@ui/utils/dumpTree';
 import { matchesDumpSearch } from '@ui/utils/searchMatchers';
 import { oldestOverCap } from '@ui/utils/screenCap';
-import { sameProject } from '@ui/utils/projectPath';
 import { mergeRepeat } from '@ui/utils/repeats';
 import { formatDuration } from '@ui/utils/duration';
 import dayjs from 'dayjs';
@@ -148,12 +147,14 @@ export const usePayloadStore = defineStore('payload', {
             this.payload = this.payload.filter((payload) => payload.to_screen?.screen_name !== screen);
             this.filteredPayload = this.filteredPayload.filter((payload) => payload.to_screen?.screen_name !== screen);
         },
-        /** Empties every screen. With `keepPath`, the dumps of that project stay. */
-        clearAll(keepPath?: string) {
-            const kept = (payload: Payload) => sameProject(payload.application_path, keepPath);
-            this.payload = this.payload.filter(kept);
-            this.filteredPayload = this.filteredPayload.filter(kept);
-            if (!this.payload.length) payloadCount = 0;
+        clearAll() {
+            this.payload = [];
+            this.filteredPayload = [];
+            payloadCount = 0;
+        },
+        restore(payload: Payload[]) {
+            this.payload = payload;
+            payloadCount = payload.reduce((highest, dump) => Math.max(highest, Number(dump.index) || 0), 0);
         },
         recycle(maxItems: number) {
             if (this.payload.length > maxItems) {

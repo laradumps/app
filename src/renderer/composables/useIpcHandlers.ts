@@ -1,4 +1,4 @@
-import { computed } from 'vue';
+import { computed, watch } from 'vue';
 import type { IpcRendererEvent } from 'electron';
 import { useScreenStore } from '@/store/screen';
 import { useSettingsStore } from '@ui/stores/settings';
@@ -10,6 +10,7 @@ import { ipc } from '@/ipc/client';
 import type { IpcReceiveChannel } from '@/types/ipc';
 import { useScreenNavigation } from '@/composables/useScreenNavigation';
 import { useDumpDispatch } from '@/composables/useDumpDispatch';
+import { useProjectShelfStore } from '@/store/project-shelf';
 import { useDumpSelection } from '@ui/composables/useDumpSelection';
 import { createFrameQueue } from '@/utils/frameQueue';
 
@@ -29,6 +30,7 @@ export function useIpcHandlers() {
     const currentProjectStore = useCurrentProject();
     const xDebugStore = useXDebug();
     const payloadStore = usePayloadStore();
+    const shelfStore = useProjectShelfStore();
 
     const handleAppVersionReply = (_: IpcRendererEvent, arg: { version: string }) => {
         document.title = 'LaraDumps - ' + `v${arg.version}`;
@@ -47,7 +49,7 @@ export function useIpcHandlers() {
 
     const frameQueue = createFrameQueue(collectGarbage);
     const DUMP_HANDLERS: Record<string, IpcHandler> = Object.fromEntries(
-        Object.entries({ dump: dumps.handleDump, ...dumps.DUMP_HANDLERS }).map(([channel, handler]) => [
+        Object.entries(dumps.DUMP_HANDLERS).map(([channel, handler]) => [
             channel,
             frameQueue.wrap(handler)
         ])
@@ -58,11 +60,25 @@ export function useIpcHandlers() {
     const revealDump = (_event: IpcRendererEvent, target: { id?: unknown; screen?: unknown }) => {
         if (typeof target?.id !== 'string') return;
         const id = target.id;
-        if (typeof target.screen === 'string' && !nav.inScreenWindow.value) nav.toggleScreen(target.screen);
-        setTimeout(() => {
-            selectedId.value = id;
-            document.getElementById(id)?.scrollIntoView({ block: 'center' });
-        }, 50);
+        const reveal = () => {
+            if (typeof target.screen === 'string' && !nav.inScreenWindow.value) nav.toggleScreen(target.screen);
+            setTimeout(() => {
+                selectedId.value = id;
+                document.getElementById(id)?.scrollIntoView({ block: 'center' });
+            }, 50);
+        };
+
+        const holder = shelfStore.holderOf(id);
+        if (!holder) return reveal();
+        const stop = watch(
+            () => shelfStore.shown,
+            (path) => {
+                stop();
+                if (path === holder) reveal();
+            },
+            { flush: 'post' }
+        );
+        window.dispatchEvent(new CustomEvent('ld-open-project', { detail: holder }));
     };
 
     const APP_HANDLERS: Record<string, IpcHandler> = {

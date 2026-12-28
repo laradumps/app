@@ -172,6 +172,8 @@ export interface Payload {
     truncated?: boolean;
     fp?: string;
     repeat_n?: number;
+    held_at?: Date;
+    auto_invoke_app?: string | boolean;
     repeat?: RepeatInfo;
     application_path: string;
     dump?: DumpPayload;

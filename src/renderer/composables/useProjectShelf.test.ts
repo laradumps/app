@@ -1,0 +1,257 @@
+import { beforeEach, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { resolve } from 'node:path';
+import { build } from 'esbuild';
+
+const src = resolve(import.meta.dirname, '../..');
+
+const bundle = await build({
+    stdin: {
+        contents: `
+            export { nextTick } from 'vue';
+            export { createPinia, setActivePinia } from 'pinia';
+            export { useDumpDispatch } from '@/composables/useDumpDispatch';
+            export { useScreenNavigation } from '@/composables/useScreenNavigation';
+            export { useProjectShelf } from '@/composables/useProjectShelf';
+            export { useProjectShelfStore } from '@/store/project-shelf';
+            export { usePausePayloadStore } from '@/store/pauses';
+            export { useProfileStore } from '@/store/profile';
+            export { useScreenStore } from '@/store/screen';
+            export { useLogStore } from '@/store/logs';
+            export { usePayloadStore } from '@ui/stores/payload';
+            export { useSettingsStore } from '@ui/stores/settings';
+            export { useCurrentProject } from '@ui/stores/current-project';
+            export { useGlobalSearchStore } from '@ui/stores/global-search';
+        `,
+        resolveDir: src
+    },
+    alias: { '@ui': `${src}/ui`, '@shared': `${src}/shared`, '@': `${src}/renderer` },
+    define: { 'import.meta.env': '{}', __LD_PLATFORM__: '"darwin"' },
+    loader: { '.vue': 'empty', '.png': 'empty', '.svg': 'empty', '.css': 'empty' },
+    bundle: true,
+    write: false,
+    format: 'esm',
+    logLevel: 'error'
+});
+
+const sent: { channel: string; data: any }[] = [];
+const storage = new Map<string, string>();
+const globals = globalThis as any;
+globals.localStorage = {
+    getItem: (key: string) => storage.get(key) ?? null,
+    setItem: (key: string, value: string) => storage.set(key, value),
+    removeItem: (key: string) => storage.delete(key)
+};
+globals.document = {
+    getElementById: () => null,
+    documentElement: {
+        setAttribute() {},
+        style: { setProperty() {}, removeProperty() {} },
+        classList: { add() {}, remove() {}, contains: () => false }
+    }
+};
+globals.window = Object.assign(new EventTarget(), {
+    localStorage: globals.localStorage,
+    location: { search: '' },
+    ipcRenderer: {
+        send: (channel: string, data: any) => sent.push({ channel, data }),
+        on() {},
+        off() {},
+        invoke: async () => null
+    }
+});
+
+const app = await import(
+    `data:text/javascript;base64,${Buffer.from(bundle.outputFiles[0].contents).toString('base64')}`
+);
+
+let handlers: Record<string, (event: unknown, message: { content: any }) => void>;
+
+const A = '/w/a';
+const B = '/w/b';
+const send = (path: string, id: string, extra: Record<string, unknown> = {}, channel = 'dump') =>
+    handlers[channel](null, {
+        content: {
+            id,
+            type: 'dump',
+            application_path: `${path}/`,
+            date_time: new Date(),
+            to_screen: { screen_name: 'home', raise_in: 0, new_window: false },
+            ...extra
+        }
+    });
+const log = (path: string, id: string) =>
+    send(
+        path,
+        id,
+        { log_application: { level: 'info', message: id, context: ['', id] }, to_screen: undefined },
+        'log_application'
+    );
+const open = async (path: string) => {
+    app.useCurrentProject().set({ project: path.slice(3), path });
+    await app.nextTick();
+};
+const shown = () => app.usePayloadStore().payload.map((dump: any) => dump.id);
+const checks = () => sent.filter(({ channel }) => channel === 'storage.check').map(({ data }) => data);
+
+beforeEach(() => {
+    storage.clear();
+    app.setActivePinia(app.createPinia());
+    app.useCurrentProject().set({ project: 'a', path: A });
+    app.useScreenStore().add({ screen_name: 'home', raise_in: 0, visible: true, pinned: false, new_window: false });
+    handlers = app.useDumpDispatch(app.useScreenNavigation()).DUMP_HANDLERS;
+    sent.length = 0;
+});
+
+test('dumps of another project wait, and both histories survive switching back and forth', async () => {
+    send(A, 'a1');
+    send(B, 'b1');
+    send(A, 'a2');
+    log(A, 'la');
+    log(B, 'lb');
+
+    assert.deepEqual(shown(), ['a1', 'a2']);
+    assert.equal(app.useCurrentProject().projectInfo.path, A);
+    assert.equal(app.useProjectShelfStore().unseen[B], 2);
+
+    await open(B);
+    assert.deepEqual(shown(), ['b1']);
+    assert.deepEqual(Object.keys(app.useLogStore().logs), ['log_lb']);
+
+    send(A, 'a3');
+    send(B, 'b2');
+    await open(A);
+    assert.deepEqual(shown(), ['a1', 'a2', 'a3']);
+    assert.deepEqual(Object.keys(app.useLogStore().logs), ['log_la']);
+
+    await open(B);
+    assert.deepEqual(shown(), ['b1', 'b2']);
+});
+
+test('edits of a waiting dump apply when its project opens', async () => {
+    send(A, 'a1');
+    send(B, 'b1');
+    send(B, 'b1', { color: { color: 'red' } }, 'color');
+    send(B, 'b1', { to_screen: { screen_name: 'orders', raise_in: 0 } }, 'screen');
+
+    assert.equal(app.useProjectShelfStore().unseen[B], 1);
+    await open(B);
+    const [dump] = app.usePayloadStore().payload;
+    assert.equal(dump.color, 'red');
+    assert.equal(dump.to_screen.screen_name, 'orders');
+});
+
+test('each project keeps its tabs, active tab and search', async () => {
+    send(A, 'a1', { to_screen: { screen_name: 'payments', raise_in: 0, new_window: false } });
+    app.useScreenStore().activeScreen('payments');
+    app.useGlobalSearchStore().search = 'total';
+
+    await open(B);
+    assert.deepEqual(
+        app.useScreenStore().screens.map((screen: any) => screen.screen_name),
+        ['home']
+    );
+    assert.equal(app.useGlobalSearchStore().search, '');
+
+    await open(A);
+    assert.equal(app.useScreenStore().screen, 'payments');
+    assert.equal(app.useGlobalSearchStore().search, 'total');
+    assert.equal(app.usePayloadStore().filteredPayload.length, 1);
+});
+
+test('ds()->clear() empties only the project that called it', async () => {
+    send(A, 'a1');
+    send(B, 'b1');
+    send(B, 'c', {}, 'clear');
+    send(B, 'b2');
+
+    assert.deepEqual(shown(), ['a1']);
+    await open(B);
+    assert.deepEqual(shown(), ['b2']);
+
+    await send(A, 'c', {}, 'clear');
+    await open(A);
+    assert.deepEqual(shown(), []);
+});
+
+test('pause drops what arrives and survives a switch without losing what was waiting', async () => {
+    send(A, 'a1');
+    send(B, 'b1');
+    app.usePausePayloadStore().setPause(true);
+    send(B, 'b2');
+
+    await open(B);
+    assert.deepEqual(shown(), ['b1']);
+    assert.equal(app.usePausePayloadStore().is_paused, true);
+});
+
+test('only the first sender moves an idle app; later ones register without taking over', () => {
+    send(B, 'b1');
+    assert.deepEqual(checks(), [{ applicationPath: `${B}/`, received: false }]);
+
+    send('/w/c', 'c1');
+    send('/w/c', 'c2');
+    assert.deepEqual(checks().slice(1), [{ applicationPath: '/w/c/', received: true }]);
+});
+
+test('with no project selected, the first sender owns the list', () => {
+    app.setActivePinia(app.createPinia());
+    app.useCurrentProject().remove();
+    handlers = app.useDumpDispatch(app.useScreenNavigation()).DUMP_HANDLERS;
+
+    send(A, 'a1');
+    send(B, 'b1');
+    assert.deepEqual(shown(), ['a1']);
+});
+
+test('remote dumps stay on screen whatever their path', () => {
+    send(A, 'a1');
+    send('/srv/app', 'r1', { origin: { kind: 'remote' } });
+    assert.deepEqual(shown(), ['a1', 'r1']);
+});
+
+test('the dump limit holds per screen for waiting projects', async () => {
+    app.useSettingsStore().settings.limit_dumps = 3;
+    send(A, 'a1');
+    for (let i = 1; i <= 6; i++) send(B, `b${i}`);
+    send(B, 'o1', { to_screen: { screen_name: 'orders', raise_in: 0, new_window: false } });
+
+    await open(B);
+    assert.deepEqual(shown(), ['b4', 'b5', 'b6', 'o1']);
+});
+
+test('under memory pressure projects off screen are trimmed first', async () => {
+    for (let i = 1; i <= 5; i++) send(A, `a${i}`);
+    await open(B);
+    for (let i = 1; i <= 5; i++) send(A, `x${i}`);
+    send(B, 'b1');
+
+    const shelf = app.useProjectShelfStore();
+    assert.equal(shelf.trim(2), true);
+    assert.equal(shelf.trim(2), false);
+    assert.deepEqual(shown(), ['b1']);
+    await open(A);
+    assert.deepEqual(shown(), ['a4', 'a5', 'x4', 'x5']);
+});
+
+test('removing a project forgets its data', async () => {
+    send(A, 'a1');
+    send(B, 'b1');
+    const { forget } = app.useProjectShelf();
+
+    forget(B);
+    await open(B);
+    assert.deepEqual(shown(), []);
+
+    forget(B);
+    await open(A);
+    assert.deepEqual(shown(), ['a1']);
+    assert.equal(app.useProjectShelfStore().shelves.size, 0);
+});
+
+test('a waiting dump tells which project holds it', () => {
+    send(A, 'a1');
+    send(B, 'b1');
+    assert.equal(app.useProjectShelfStore().holderOf('b1'), B);
+    assert.equal(app.useProjectShelfStore().holderOf('a1'), undefined);
+});

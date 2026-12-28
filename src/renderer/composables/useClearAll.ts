@@ -29,14 +29,13 @@ export function useClearAll() {
     const pauseLogsStore = usePauseLogsStore();
     const pauseProfileStore = usePauseProfileStore();
 
-    /** `keepPath`: on a project switch, what the new project already sent stays. */
-    const clearScreens = (keepPath?: string): void => {
+    const clearScreens = (): void => {
         // store
-        payloadStore.clearAll(keepPath);
+        payloadStore.clearAll();
         globalSearchStore.clear();
         colorStore.clear();
-        logStore.clear(keepPath);
-        profileStore.clear(keepPath);
+        logStore.clear();
+        profileStore.clear();
         tailLogStore.clear();
         mcpStore.clearLogs();
 
@@ -58,8 +57,8 @@ export function useClearAll() {
         });
     };
 
-    const clear = (keepPath?: string): void => {
-        clearScreens(keepPath);
+    const clear = (): void => {
+        clearScreens();
         tailLogStore.clearAll();
 
         if (settingsStore.settings.tail_log_enabled) {

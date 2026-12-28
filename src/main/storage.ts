@@ -105,8 +105,9 @@ const getEnvironments = (event: IpcMainEvent) => {
     }
 };
 
-const checkEnvironment = (event: IpcMainEvent, payload: { applicationPath: string }) => {
+const checkEnvironment = (event: IpcMainEvent, payload: { applicationPath: string; received?: boolean }) => {
     let applicationPath = payload.applicationPath;
+    const received = payload.received === true;
 
     if (!applicationPath) {
         new Notification({
@@ -129,7 +130,8 @@ const checkEnvironment = (event: IpcMainEvent, payload: { applicationPath: strin
             store.set('environments', environments);
             event.reply(CHANNELS.APP_SETTING_PROJECT_ADDED, {
                 project,
-                path: applicationPath
+                path: applicationPath,
+                received
             });
         } else if (
             environments[project] !== applicationPath &&
@@ -148,7 +150,8 @@ const checkEnvironment = (event: IpcMainEvent, payload: { applicationPath: strin
             () =>
                 event.reply(CHANNELS.STORAGE_SET_ACTIVE_REPLY, {
                     project,
-                    path: applicationPath
+                    path: applicationPath,
+                    received
                 }),
             200
         );

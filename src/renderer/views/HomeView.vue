@@ -14,7 +14,6 @@ import { useSettingsStore } from '@ui/stores/settings';
 import XDebugMode from '@/components/xdebug/XDebugMode.vue';
 import { useXDebug } from '@/store/xdebug';
 import { useSplitPanesStore } from '@/store/split-panes';
-import { isSpecialEnvironment } from '@/constants';
 import { isKnownScreen } from '@ui/screens';
 import DropZones from '@/components/split/DropZones.vue';
 import SplitPanes from '@ui/components/SplitPanes.vue';
@@ -82,11 +81,6 @@ watch(
     () => currentProjectStore.projectInfo,
     (newProject, oldProject) => {
         if (newProject && newProject.path !== oldProject?.path) {
-            environments.value.forEach((env) => {
-                if (!isSpecialEnvironment(env.value) && !payloadStore.get(env.value).length) {
-                    screenStore.remove(env.value);
-                }
-            });
             environments.value = [];
             window.ipcRenderer.send('storage.get-yaml', newProject.path);
         }

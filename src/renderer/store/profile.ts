@@ -1,6 +1,5 @@
 import { defineStore } from 'pinia';
 import { useSettingsStore } from '@ui/stores/settings';
-import { sameProject } from '@ui/utils/projectPath';
 import { dropOldest } from '@/utils/pagedBuckets';
 
 export interface ProfileEntry {
@@ -86,11 +85,9 @@ export const useProfileStore = defineStore('profile', {
             this.selectedProfileId = id;
         },
 
-        clear(keepPath?: string) {
-            this.profiles = Object.fromEntries(
-                Object.entries(this.profiles).filter(([, profile]) => sameProject(profile.application_path, keepPath))
-            );
-            if (!this.profiles[this.selectedProfileId ?? '']) this.selectedProfileId = null;
+        clear() {
+            this.profiles = {};
+            this.selectedProfileId = null;
         },
 
         recycle(maxItems: number) {

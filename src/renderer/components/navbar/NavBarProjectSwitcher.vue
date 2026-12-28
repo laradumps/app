@@ -9,6 +9,7 @@ import { useThemeLayout } from '@ui/composables/useThemeLayout';
 import { useOnboardingStore } from '@/store/onboarding';
 import { useWindowsNative } from '@ui/composables/useWindowsNative';
 import { useCurrentProject } from '@ui/stores/current-project';
+import { useProjectShelf } from '@/composables/useProjectShelf';
 
 const props = withDefaults(defineProps<{ variant?: 'footer' | 'title'; subtitle?: string }>(), {
     variant: 'footer',
@@ -32,6 +33,7 @@ const IPC_EVENTS = {
 } as const;
 
 const currentProjectStore = useCurrentProject();
+const { forget } = useProjectShelf();
 const selectedProject = ref<Project>({} as Project);
 const isNewProject = ref(false);
 const windowHeight = ref(window.innerHeight);
@@ -190,6 +192,7 @@ const removeProject = (project: Project) => {
 
         if (choice === 0) {
             window.ipcRenderer.send(IPC_EVENTS.STORAGE_REMOVE, projectPath);
+            forget(projectPath);
             window.ipcRenderer.send(IPC_EVENTS.STORAGE_GET);
 
             const next = projects.value.find((item) => item.path !== projectPath);

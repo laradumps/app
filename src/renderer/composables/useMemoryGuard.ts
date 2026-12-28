@@ -4,6 +4,7 @@ import { usePayloadStore } from '@ui/stores/payload';
 import { useLogStore } from '@/store/logs';
 import { useTailLogStore } from '@/store/tail-log';
 import { useProfileStore } from '@/store/profile';
+import { useProjectShelfStore } from '@/store/project-shelf';
 
 const SAMPLE_INTERVAL_MS = 10000;
 const COOLDOWN_MS = 8000;
@@ -22,12 +23,15 @@ const TARGETS: Record<Level, Record<string, number>> = {
     hard: { payload: 100, logs: 50, tail: 200, profile: 20 }
 };
 
+const SHELF_ITEMS: Record<Level, number> = { soft: 50, hard: 20 };
+
 export function useMemoryGuard() {
     const settingsStore = useSettingsStore();
     const payloadStore = usePayloadStore();
     const logStore = useLogStore();
     const tailLogStore = useTailLogStore();
     const profileStore = useProfileStore();
+    const shelfStore = useProjectShelfStore();
 
     let timer: ReturnType<typeof setInterval> | null = null;
     let cooldownUntil = 0;
@@ -40,6 +44,11 @@ export function useMemoryGuard() {
     const recycle = (level: Level): void => {
         const target = TARGETS[level];
         const dropIncoming = level === 'hard';
+
+        if (shelfStore.trim(SHELF_ITEMS[level]) && level === 'soft') {
+            (window as any).gc?.();
+            return;
+        }
 
         payloadStore.recycle(target.payload);
         logStore.recycle(target.logs, dropIncoming);
