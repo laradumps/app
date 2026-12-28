@@ -318,17 +318,17 @@ onMounted(() => {
                         </div>
                         <ThemeBuddyList v-if="layout.sidebar === 'buddies' && screen === 'default'" />
                     </div>
+
+                    <TerminalPromptDock
+                        v-if="screen === 'default' && isTerminal"
+                        v-show="!pageOpen()"
+                    />
+                    <StatusLine
+                        v-else-if="screen === 'default'"
+                        v-show="!pageOpen()"
+                    />
                 </div>
             </div>
-
-            <TerminalPromptDock
-                v-if="screen === 'default' && isTerminal"
-                v-show="!pageOpen()"
-            />
-            <StatusLine
-                v-else-if="screen === 'default'"
-                v-show="!pageOpen()"
-            />
             <ThemeWink v-if="layout.sidebar === 'buddies' && screen === 'default'" />
             <SettingsPage v-if="settingsPage && screen === 'default'" />
         </div>
