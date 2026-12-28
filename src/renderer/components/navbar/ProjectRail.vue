@@ -6,7 +6,6 @@ import { ipc } from '@/ipc/client';
 import { useProjectShelfStore } from '@/store/project-shelf';
 import { projectTitle, useProjectSwitching } from '@/composables/useProjectSwitching';
 import { projectInitials, railShortcutIndex } from '@/utils/projectRail';
-import { modKey } from '@ui/composables/useWindowsNative';
 import { appPlatform } from '../../../shared/platform';
 
 defineProps<{ visible: boolean }>();
@@ -22,7 +21,7 @@ const projects = computed(() =>
     shelfStore.rail.map((path, index) => {
         const icon = icons.value[path];
         const shared = shelfStore.rail.some((other) => other !== path && icons.value[other] === icon);
-        const keys = appPlatform === 'darwin' ? `⌥⌘${index + 1}` : `Ctrl+Alt+${index + 1}`;
+        const keys = appPlatform === 'darwin' ? `⌃${index + 1}` : `Alt+${index + 1}`;
         const title = projectTitle(nameOf(path));
 
         return {
@@ -62,7 +61,7 @@ const openProjectMenu = async (event: MouseEvent, path: string, title: string) =
 };
 
 const onKeys = (event: KeyboardEvent) => {
-    const index = railShortcutIndex(event, modKey(event));
+    const index = railShortcutIndex(event, appPlatform === 'darwin');
     if (index === -1 || projects.value.length < 2 || !projects.value[index]) return;
     event.preventDefault();
     open(projects.value[index].path);

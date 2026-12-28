@@ -5,10 +5,11 @@ export const projectInitials = (name: string): string => {
     return letters.join('').toUpperCase();
 };
 
-type Keys = Pick<KeyboardEvent, 'altKey' | 'shiftKey' | 'code' | 'getModifierState'>;
+type Keys = Pick<KeyboardEvent, 'altKey' | 'ctrlKey' | 'metaKey' | 'shiftKey' | 'code'>;
 
-export const railShortcutIndex = (event: Keys, mod: boolean): number => {
-    if (!mod || !event.altKey || event.shiftKey || event.getModifierState('AltGraph')) return -1;
+export const railShortcutIndex = (event: Keys, mac: boolean): number => {
+    const [held, other] = mac ? [event.ctrlKey, event.altKey] : [event.altKey, event.ctrlKey];
+    if (!held || other || event.metaKey || event.shiftKey) return -1;
     const digit = /^Digit([1-9])$/.exec(event.code);
     return digit ? Number(digit[1]) - 1 : -1;
 };

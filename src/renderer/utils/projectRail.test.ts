@@ -2,12 +2,13 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { projectInitials, railShortcutIndex } from './projectRail.ts';
 
-const press = (code: string, extra = {}, altGraph = false) => ({
-    altKey: true,
+const press = (code: string, held = {}) => ({
+    altKey: false,
+    ctrlKey: false,
+    metaKey: false,
     shiftKey: false,
     code,
-    getModifierState: (key: string) => altGraph && key === 'AltGraph',
-    ...extra
+    ...held
 });
 
 test('initials come from the first two words, or the first two letters', () => {
@@ -18,11 +19,17 @@ test('initials come from the first two words, or the first two letters', () => {
     assert.equal(projectInitials(''), '?');
 });
 
-test('the shortcut needs both modifiers and leaves AltGr typing alone', () => {
-    assert.equal(railShortcutIndex(press('Digit1'), true), 0);
-    assert.equal(railShortcutIndex(press('Digit9'), true), 8);
-    assert.equal(railShortcutIndex(press('Digit0'), true), -1);
-    assert.equal(railShortcutIndex(press('Digit1'), false), -1);
-    assert.equal(railShortcutIndex(press('Digit1', { altKey: false }), true), -1);
-    assert.equal(railShortcutIndex(press('Digit1', {}, true), true), -1);
+test('Control and a digit on the Mac, Alt and a digit elsewhere', () => {
+    assert.equal(railShortcutIndex(press('Digit1', { ctrlKey: true }), true), 0);
+    assert.equal(railShortcutIndex(press('Digit9', { altKey: true }), false), 8);
+    assert.equal(railShortcutIndex(press('Digit0', { ctrlKey: true }), true), -1);
+    assert.equal(railShortcutIndex(press('Digit1', { altKey: true }), true), -1);
+    assert.equal(railShortcutIndex(press('Digit1', { ctrlKey: true }), false), -1);
+});
+
+test('tab shortcuts, AltGr typing and longer combinations stay out of it', () => {
+    assert.equal(railShortcutIndex(press('Digit1', { metaKey: true }), true), -1);
+    assert.equal(railShortcutIndex(press('Digit1', { ctrlKey: true, altKey: true }), false), -1);
+    assert.equal(railShortcutIndex(press('Digit1', { ctrlKey: true, shiftKey: true }), true), -1);
+    assert.equal(railShortcutIndex(press('Digit1', { ctrlKey: true, metaKey: true }), true), -1);
 });
