@@ -13,3 +13,19 @@ export const railShortcutIndex = (event: Keys, mac: boolean): number => {
     const digit = /^Digit([1-9])$/.exec(event.code);
     return digit ? Number(digit[1]) - 1 : -1;
 };
+
+export const projectName = (path: string): string => path.split(/[\\/]/).pop() ?? path;
+
+export const orderRail = (paths: string[], order: string[]): string[] => {
+    const rank = (path: string) => {
+        const index = order.indexOf(projectName(path));
+        return index === -1 ? order.length : index;
+    };
+    return [...paths].sort((a, b) => rank(a) - rank(b));
+};
+
+export const moveTo = (paths: string[], path: string, index: number): string[] => {
+    const others = paths.filter((other) => other !== path);
+    const at = Math.min(Math.max(index, 0), others.length);
+    return [...others.slice(0, at), path, ...others.slice(at)];
+};
