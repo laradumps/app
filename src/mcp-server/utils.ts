@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import { redact } from '../shared/lens-mcp';
 
 const API_BASE = 'http://127.0.0.1:9191/api/mcp';
@@ -34,3 +35,31 @@ export const text = (value: string) => ({ content: [{ type: 'text' as const, tex
 export const json = (value: unknown) => text(JSON.stringify(value, null, 2));
 
 export const failure = (error: string) => text(`Error: ${error}`);
+
+type Answer = ReturnType<typeof text>;
+type Connected = { project: string; path: string; on_screen: boolean };
+
+export const projectInput = {
+    project: z
+        .string()
+        .optional()
+        .describe(
+            'Name or path of a connected project, as get_project_info lists them. Omit it to read the project on screen in LaraDumps.'
+        )
+};
+
+export async function forProject(
+    project: string | undefined,
+    read: (params: URLSearchParams) => Promise<Answer>
+): Promise<Answer> {
+    const info = await fetchData(`project-info${project ? `?${new URLSearchParams({ project })}` : ''}`);
+    if (info.error && project) return failure(info.error);
+
+    const answer = await read(new URLSearchParams(info.path ? { project: info.path } : {}));
+    const others = ((info.connected_projects ?? []) as Connected[]).filter(({ path }) => path !== info.path);
+    if (!others.length) return answer;
+
+    const names = others.map((other) => other.project).join(', ');
+    const note = `This is ${info.project}${info.on_screen ? ', the project on screen' : ''}. Also connected: ${names}. Pass "project" to read another one.`;
+    return { content: [...answer.content, ...text(note).content] };
+}

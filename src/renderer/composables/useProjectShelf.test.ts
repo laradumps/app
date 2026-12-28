@@ -12,6 +12,7 @@ const bundle = await build({
             export { createPinia, setActivePinia } from 'pinia';
             export { useDumpDispatch } from '@/composables/useDumpDispatch';
             export { useScreenNavigation } from '@/composables/useScreenNavigation';
+            export { useMcpBridge } from '@/composables/useMcpBridge';
             export { useProjectShelf } from '@/composables/useProjectShelf';
             export { useProjectShelfStore } from '@/store/project-shelf';
             export { usePausePayloadStore } from '@/store/pauses';
@@ -35,6 +36,7 @@ const bundle = await build({
 });
 
 const sent: { channel: string; data: any }[] = [];
+const listeners = new Map<string, (event: unknown, message: any) => unknown>();
 const storage = new Map<string, string>();
 const globals = globalThis as any;
 globals.localStorage = {
@@ -55,7 +57,7 @@ globals.window = Object.assign(new EventTarget(), {
     location: { search: '' },
     ipcRenderer: {
         send: (channel: string, data: any) => sent.push({ channel, data }),
-        on() {},
+        on: (channel: string, listener: any) => listeners.set(channel, listener),
         off() {},
         invoke: async () => null
     }
@@ -386,4 +388,53 @@ test('a watcher turned off in the project file closes only a tab with nothing in
     turnedOff('mail');
     assert.equal(visible('queries'), true);
     assert.equal(visible('mail'), undefined);
+});
+
+const ask = async (kind: string, params: Record<string, unknown> = {}) => {
+    await listeners.get('mcp.query')!({}, { id: 'q', kind, params });
+    return sent.findLast(({ channel }) => channel === 'mcp.query.reply:q')!.data;
+};
+const idsOf = ({ data }: any) => Object.values(data).map((item: any) => item.id ?? item.log_id);
+
+test('MCP reads the project on screen by default and another connected one by name', async () => {
+    app.useSettingsStore().settings.mcp_enabled = true;
+    app.useMcpBridge();
+    send(A, 'a1');
+    send(B, 'b1');
+    send(B, 'b1', { with_label: { label: 'paid' } }, 'label');
+    log(B, 'l1');
+    send(B, 'p1', { profiler: { label: 'GET /b', total_duration_ms: 9 } }, 'profiler');
+
+    assert.deepEqual(idsOf(await ask('dumps')), ['a1']);
+    const held = await ask('dumps', { project: 'b' });
+    assert.deepEqual(idsOf(held), ['b1']);
+    assert.equal(held.data[0].with_label.label, 'paid');
+    assert.deepEqual(idsOf(await ask('logs', { project: B })), ['log_l1']);
+    assert.equal((await ask('profiler', { project: 'B' })).data[0].label, 'GET /b');
+
+    const info = (await ask('project-info')).data;
+    assert.equal(info.path, A);
+    assert.deepEqual(
+        info.connected_projects.map(({ path, on_screen }: any) => [path, on_screen]),
+        [
+            [A, true],
+            [B, false]
+        ]
+    );
+    assert.deepEqual(shown(), ['a1']);
+});
+
+test('MCP never answers for a project that is unknown or ambiguous', async () => {
+    app.useSettingsStore().settings.mcp_enabled = true;
+    app.useMcpBridge();
+    send(A, 'a1');
+    send('/x/b', 'x1');
+    send(B, 'b1');
+
+    for (const project of ['nope', '/etc', 'b']) {
+        const reply = await ask('dumps', { project });
+        assert.equal(reply.data, undefined);
+        assert.match(reply.not_found, /Connected: \/w\/a, \/x\/b, \/w\/b/);
+    }
+    assert.deepEqual(idsOf(await ask('dumps', { project: B })), ['b1']);
 });

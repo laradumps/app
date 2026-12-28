@@ -31,6 +31,7 @@ export const INSTRUCTIONS = [
     '- lens_requests, then lens_request: route, status, timing, exception with source, queries with N+1/duplicate/slow flags and file:line, Livewire/Inertia, jobs, mail, HTTP calls.',
     '- analyze_profiler: where the time of a request went.',
     '- get_dumps and get_logs: what the developer sent with ds() and what the app logged.',
+    'Several projects can be connected. Tools read the one on screen unless you pass "project"; get_project_info lists them. Check it matches the code you work on.',
     'Ask the developer to reload the page or rerun the command when no request matches.'
 ].join('\n');
 

@@ -95,7 +95,6 @@ export function useDumpDispatch(nav: ScreenNavigation) {
 
         slimPayload(content);
         content.color = content.color || 'gray';
-        content.projectInfo = currentProjectStore.projectInfo;
 
         const limit = settingsStore.settings.limit_dumps || 500;
         const merged = payloadStore.add(content, screenStore.screen, limit);

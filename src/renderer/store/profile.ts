@@ -37,6 +37,24 @@ export interface Profile {
     application_path?: string;
 }
 
+export const toProfile = (payload: any): Profile => {
+    const profileData = payload.profiler || payload.profile || payload.content || payload;
+
+    return {
+        id: payload.id,
+        profile_id: profileData.profile_id,
+        label: profileData.label,
+        start_time: profileData.start_time,
+        end_time: profileData.end_time,
+        total_duration_ms: profileData.total_duration_ms,
+        entries: profileData.entries || [],
+        summary: profileData.summary || { total_entries: 0, by_type: {} },
+        date_time: payload.date_time || new Date().toISOString(),
+        ide_handle: payload.ide_handle,
+        application_path: payload.application_path
+    };
+};
+
 export const useProfileStore = defineStore('profile', {
     state: () => ({
         profiles: {} as Record<string, Profile>,
@@ -58,21 +76,7 @@ export const useProfileStore = defineStore('profile', {
 
     actions: {
         addProfile(payload: any) {
-            const profileData = payload.profiler || payload.profile || payload.content || payload;
-
-            const profile: Profile = {
-                id: payload.id,
-                profile_id: profileData.profile_id,
-                label: profileData.label,
-                start_time: profileData.start_time,
-                end_time: profileData.end_time,
-                total_duration_ms: profileData.total_duration_ms,
-                entries: profileData.entries || [],
-                summary: profileData.summary || { total_entries: 0, by_type: {} },
-                date_time: payload.date_time || new Date().toISOString(),
-                ide_handle: payload.ide_handle,
-                application_path: payload.application_path
-            };
+            const profile = toProfile(payload);
 
             this.profiles[profile.id] = profile;
 

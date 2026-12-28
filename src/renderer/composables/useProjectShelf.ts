@@ -5,7 +5,7 @@ import { usePayloadStore } from '@ui/stores/payload';
 import { useSettingsStore } from '@ui/stores/settings';
 import { projectKey, sameProject } from '@shared/project-path';
 import { useLogStore } from '@/store/logs';
-import { useProfileStore } from '@/store/profile';
+import { toProfile, useProfileStore, type Profile } from '@/store/profile';
 import { useProjectShelfStore, type HeldMessage, type ProjectView } from '@/store/project-shelf';
 import { useScreenStore, type Screen } from '@/store/screen';
 import { useSplitPanesStore } from '@/store/split-panes';
@@ -83,7 +83,7 @@ export function useProjectShelf() {
         const { logs = {}, incoming = {} } = shelfStore.shelves.get(projectKey(path))?.view ?? {};
         const bucket = { ...logs, ...incoming };
         const seen = new Set(Object.values(bucket).map(({ fp }) => fp));
-        for (const content of shelfStore.heldLogsOf(path)) {
+        for (const content of shelfStore.heldOf(path, 'log_application')) {
             if (content.fp && seen.has(content.fp)) continue;
             seen.add(content.fp);
             logStore._initialize(bucket, content);
@@ -91,10 +91,15 @@ export function useProjectShelf() {
         return bucket;
     };
 
+    const heldProfiles = (path: string): Profile[] => [
+        ...Object.values(shelfStore.shelves.get(projectKey(path))?.view?.profiles ?? {}),
+        ...shelfStore.heldOf(path, 'profiler').map(toProfile)
+    ];
+
     const forget = (path: string): void => {
         if (sameProject(path, shelfStore.shown)) clear();
         shelfStore.drop(path);
     };
 
-    return { show, forget, heldLogs };
+    return { show, forget, heldLogs, heldProfiles };
 }

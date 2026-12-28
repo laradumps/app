@@ -95,19 +95,29 @@ export const useProjectShelfStore = defineStore('projectShelf', {
                 }
             }
         },
-        dumpsOn(path: string, screen: string): Payload[] {
+        dumpsOn(path: string, screen?: string): Payload[] {
             const { messages = [], view } = this.shelves.get(projectKey(path)) ?? {};
             const seen = new Set<string>();
+            const labels = new Map(
+                messages
+                    .filter(({ channel }) => channel === 'label')
+                    .map(({ content }) => [content.id, content.with_label])
+            );
             return [
-                ...(view?.payload.filter((dump) => dump.to_screen?.screen_name === screen) ?? []),
+                ...(view?.payload.filter((dump) => !screen || dump.to_screen?.screen_name === screen) ?? []),
                 ...messages
-                    .filter((held) => !NOT_DUMPS.includes(held.channel) && held.to_screen.screen_name === screen)
+                    .filter(
+                        (held) =>
+                            !NOT_DUMPS.includes(held.channel) && (!screen || held.to_screen.screen_name === screen)
+                    )
                     .map(({ content }) => content)
-            ].filter(({ fp }) => !fp || (!seen.has(fp) && seen.add(fp)));
+            ]
+                .filter(({ fp }) => !fp || (!seen.has(fp) && seen.add(fp)))
+                .map((dump) => (labels.has(dump.id) ? { ...dump, with_label: labels.get(dump.id)! } : dump));
         },
-        heldLogsOf(path: string): Payload[] {
+        heldOf(path: string, type: 'log_application' | 'profiler'): Payload[] {
             const { messages = [] } = this.shelves.get(projectKey(path)) ?? {};
-            return messages.filter(({ channel }) => channel === 'log_application').map(({ content }) => content);
+            return messages.filter(({ channel }) => channel === type).map(({ content }) => content);
         },
         remove(path: string, id: string): string | undefined {
             const shelf = this.shelves.get(projectKey(path));
