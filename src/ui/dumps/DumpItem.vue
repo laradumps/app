@@ -320,7 +320,7 @@ const sourceName = computed(
 
 const pauseActive = ref(false);
 
-const TONE_BAR = { error: 'bg-error', info: 'bg-info', warning: 'bg-warning', success: 'bg-success' };
+const TONE_DOT = { error: 'bg-error', info: 'bg-info', warning: 'bg-warning', success: 'bg-success' };
 
 const TAG = { error: 'text-error', info: 'text-info', warning: 'text-warning', success: 'text-success' };
 
@@ -444,8 +444,8 @@ onUnmounted(() => {
                 v-else-if="tone"
                 data-ld-part="dump-tone"
                 aria-hidden="true"
-                class="absolute inset-y-0 left-0 w-[3px]"
-                :class="TONE_BAR[tone]"
+                class="absolute left-[5px] size-1.5 rounded-full"
+                :class="[TONE_DOT[tone], isCleanDump ? 'top-[1.125rem]' : 'top-3.5']"
             ></span>
 
             <div
