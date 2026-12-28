@@ -894,7 +894,7 @@ html[data-platform='win32'] .ld-logo-glow {
     :is(.btn, .card, .input, .select, .textarea, .modal-box, .dropdown-content, .ld-settings-row, .tabs-box) {
         border: 1px solid CanvasText !important;
     }
-    :is([aria-current='page'], .tab-active, .menu-active) {
+    :is([aria-current='page'], .tab-active, .menu-active, .ld-tab.is-active) {
         outline: 2px solid Highlight;
         outline-offset: -2px;
     }
