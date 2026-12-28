@@ -3,7 +3,9 @@ import { useI18n } from 'vue-i18n';
 import type { IpcRendererEvent } from 'electron';
 import { useCurrentProject } from '@ui/stores/current-project';
 import { isSpecialEnvironment } from '@/constants';
-import { sameProject } from '@ui/utils/projectPath';
+import { useProjectShelf } from '@/composables/useProjectShelf';
+import { useProjectShelfStore } from '@/store/project-shelf';
+import { sameProject } from '@shared/project-path';
 
 export interface Project {
     path: string;
@@ -17,11 +19,14 @@ type Hooks = {
     onActivate?: (project: Project) => void;
     onAdded?: (project: Project) => void;
     onRemove?: (project: Project) => void;
+    listOnly?: boolean;
 };
 
 export function useProjectSwitching(hooks: Hooks = {}) {
     const { t } = useI18n();
     const currentProjectStore = useCurrentProject();
+    const { forget } = useProjectShelf();
+    const shelfStore = useProjectShelfStore();
     const projects = ref<Project[]>([]);
 
     const sortedProjects = computed(() =>
@@ -72,6 +77,7 @@ export function useProjectSwitching(hooks: Hooks = {}) {
     const onProjects = (_: IpcRendererEvent, stored: Record<string, string>) => {
         if (!stored || typeof stored !== 'object') return;
         projects.value = Object.entries(stored).map(([project, path]) => ({ project, path }));
+        if (hooks.listOnly) return;
         const found = projects.value.find((p) => p.path === currentProjectStore.projectInfo?.path);
         if (found) setActiveProject(found, false);
     };
@@ -85,10 +91,38 @@ export function useProjectSwitching(hooks: Hooks = {}) {
         if (project.path && !onlySent({ ...project, received })) setActiveProject(project, false);
     };
 
-    const onOpenProject = (event: Event) => {
-        const path = (event as CustomEvent<string>).detail;
-        const project = projects.value.find((item) => sameProject(item.path, path));
-        setActiveProject(project ?? { project: path.split(/[\\/]/).pop() ?? '', path }, false);
+    const openPath = (path: string) =>
+        setActiveProject(
+            projects.value.find((item) => sameProject(item.path, path)) ?? {
+                project: path.split(/[\\/]/).pop() ?? '',
+                path
+            },
+            false
+        );
+
+    const removeProject = (project: Project) => {
+        window.ipcRenderer.send('main:dialog', {
+            buttons: [t('yes'), t('no')],
+            title: t('projects.remove_title'),
+            message: t('projects.remove_message', { name: projectTitle(project.project) })
+        });
+
+        const onChoice = (_: IpcRendererEvent, choice: number) => {
+            window.ipcRenderer.off('main:dialog-choice', onChoice);
+            if (choice !== 0) return;
+
+            window.ipcRenderer.send('storage.remove', project.path);
+            forget(project.path);
+            window.ipcRenderer.send('storage.get');
+
+            if (currentProjectStore.projectInfo?.path !== project.path) return;
+            const others = projects.value.filter((item) => item.path !== project.path);
+            const next = others.find((item) => shelfStore.rail.includes(item.path)) ?? others[0];
+            if (next) setActiveProject(next);
+            else currentProjectStore.remove();
+        };
+
+        window.ipcRenderer.on('main:dialog-choice', onChoice);
     };
 
     const onAdded = (_: IpcRendererEvent, { received, ...project }: Project & { received?: boolean }) => {
@@ -134,10 +168,13 @@ export function useProjectSwitching(hooks: Hooks = {}) {
 
     onMounted(() => {
         window.ipcRenderer.on('storage.get.reply', onProjects);
+        if (hooks.listOnly) {
+            window.ipcRenderer.send('storage.get');
+            return;
+        }
         window.ipcRenderer.on('storage.set-active.reply', onActiveSet);
         window.ipcRenderer.on('app-setting:project-added', onAdded);
         window.ipcRenderer.on('storage.get-environments.reply', onEnvironments);
-        window.addEventListener('ld-open-project', onOpenProject);
         if (currentProjectStore.projectInfo?.path) setActiveProject(currentProjectStore.projectInfo, false);
         window.ipcRenderer.send('storage.get');
     });
@@ -147,8 +184,7 @@ export function useProjectSwitching(hooks: Hooks = {}) {
         window.ipcRenderer.off('storage.set-active.reply', onActiveSet);
         window.ipcRenderer.off('app-setting:project-added', onAdded);
         window.ipcRenderer.off('storage.get-environments.reply', onEnvironments);
-        window.removeEventListener('ld-open-project', onOpenProject);
     });
 
-    return { projects, sortedProjects, setActiveProject, popupProjects };
+    return { projects, sortedProjects, setActiveProject, openPath, removeProject, popupProjects };
 }

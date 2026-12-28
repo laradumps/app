@@ -8,7 +8,8 @@ import { usePayloadStore } from '@ui/stores/payload';
 import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import { useSettingsStore } from '@ui/stores/settings';
 import { useCurrentProject } from '@ui/stores/current-project';
-import { useProjectShelfStore } from '@/store/project-shelf';
+import { useProjectRail } from '@/composables/useProjectRail';
+import { projectTitle } from '@/composables/useProjectSwitching';
 import ProjectRail from '@/components/navbar/ProjectRail.vue';
 import { useMcpStore } from '@/store/mcp';
 import { useOnboardingStore } from '@/store/onboarding';
@@ -92,15 +93,9 @@ const readyToLoad = ref(false);
 const screen = ref<string | null>(new URLSearchParams(window.location.search).get('screen'));
 if (screen.value === 'default') onboarding.init();
 
-const shelfStore = useProjectShelfStore();
-const showRail = computed(
-    () =>
-        screen.value === 'default' &&
-        shelfStore.rail.length > 1 &&
-        !onboarding.active &&
-        !isTerminal.value &&
-        !pageOpen()
-);
+const windowProject = projectTitle(new URLSearchParams(window.location.search).get('project') ?? '');
+const { hasRail } = useProjectRail();
+const showRail = computed(() => screen.value === 'default' && hasRail.value && !pageOpen());
 const isNotification = ref(new URLSearchParams(window.location.search).get('notification') === '1');
 
 const getZoomLevel = (value: number): void => {
@@ -306,7 +301,9 @@ onMounted(() => {
                             class="ld-titlebar flex text-base-content justify-between items-center px-2 text-center z-100 border-b border-base-content/10"
                         >
                             <div class="w-full nav-bar">&nbsp;</div>
-                            <span class="uppercase text-xs font-semibold nav-bar flex items-center">{{ screen }}</span>
+                            <span class="uppercase text-xs font-semibold nav-bar flex items-center whitespace-nowrap"
+                                >{{ screen }}<template v-if="windowProject"> · {{ windowProject }}</template></span
+                            >
                             <div class="w-full nav-bar">&nbsp;</div>
                         </div>
                     </div>

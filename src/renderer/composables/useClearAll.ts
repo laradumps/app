@@ -8,6 +8,8 @@ import { useTailLogStore } from '@/store/tail-log';
 import { useMcpStore } from '@/store/mcp';
 import { useSettingsStore } from '@ui/stores/settings';
 import { useCurrentProject } from '@ui/stores/current-project';
+import { useProjectShelfStore } from '@/store/project-shelf';
+import { sendToScreenWindow } from '@/utils/ipc';
 import {
     usePausePayloadStore,
     usePauseLogsStore,
@@ -29,7 +31,14 @@ export function useClearAll() {
     const pauseLogsStore = usePauseLogsStore();
     const pauseProfileStore = usePauseProfileStore();
 
+    const emptyWindows = (project = useProjectShelfStore().shown): void => {
+        for (const screen of screenStore.detachedOf(project)) {
+            sendToScreenWindow(screen, project, { payload: [], logs: {} });
+        }
+    };
+
     const clearScreens = (): void => {
+        emptyWindows();
         // store
         payloadStore.clearAll();
         globalSearchStore.clear();
@@ -80,6 +89,7 @@ export function useClearAll() {
 
     return {
         clear,
-        clearScreens
+        clearScreens,
+        emptyWindows
     };
 }

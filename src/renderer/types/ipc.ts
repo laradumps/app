@@ -5,6 +5,7 @@ import type { WizardStep } from '../../main/xdebug-setup';
 
 interface ScreenWindowPayload {
     screen: string;
+    project?: string;
     payload: Payload[];
     logs: any[];
 }
@@ -44,7 +45,7 @@ export interface IpcReceiveEvents {
     'main:app-version.reply': { version: string };
     'app:screen-window-enable': ScreenWindowPayload;
     'app:screen-window-update': Omit<ScreenWindowPayload, 'screen'> | { append: Payload[]; limit: number };
-    'screen-window:closed': string;
+    'screen-window:closed': { screen: string; project: string };
 
     // Xdebug channels
     'xdebug-connected': void;

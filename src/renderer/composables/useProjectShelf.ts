@@ -3,7 +3,7 @@ import { useColorStore } from '@ui/stores/colors';
 import { useGlobalSearchStore } from '@ui/stores/global-search';
 import { usePayloadStore } from '@ui/stores/payload';
 import { useSettingsStore } from '@ui/stores/settings';
-import { projectKey, sameProject } from '@ui/utils/projectPath';
+import { projectKey, sameProject } from '@shared/project-path';
 import { useLogStore } from '@/store/logs';
 import { useProfileStore } from '@/store/profile';
 import { useProjectShelfStore, type HeldMessage, type ProjectView } from '@/store/project-shelf';
@@ -79,10 +79,22 @@ export function useProjectShelf() {
         return messages;
     };
 
+    const heldLogs = (path: string): ProjectView['logs'] => {
+        const { logs = {}, incoming = {} } = shelfStore.shelves.get(projectKey(path))?.view ?? {};
+        const bucket = { ...logs, ...incoming };
+        const seen = new Set(Object.values(bucket).map(({ fp }) => fp));
+        for (const content of shelfStore.heldLogsOf(path)) {
+            if (content.fp && seen.has(content.fp)) continue;
+            seen.add(content.fp);
+            logStore._initialize(bucket, content);
+        }
+        return bucket;
+    };
+
     const forget = (path: string): void => {
         if (sameProject(path, shelfStore.shown)) clear();
         shelfStore.drop(path);
     };
 
-    return { show, forget };
+    return { show, forget, heldLogs };
 }

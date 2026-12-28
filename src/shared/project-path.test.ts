@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { sameProject } from './projectPath.ts';
+import { sameProject } from './project-path.ts';
 
 test('matches a project with and without the trailing slash', () => {
     assert.equal(sameProject('/dev/shop/', '/dev/shop'), true);

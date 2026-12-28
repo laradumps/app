@@ -65,6 +65,7 @@ const app = await import(
     `data:text/javascript;base64,${Buffer.from(bundle.outputFiles[0].contents).toString('base64')}`
 );
 
+let nav: any;
 let handlers: Record<string, (event: unknown, message: { content: any }) => void>;
 
 const A = '/w/a';
@@ -99,7 +100,8 @@ beforeEach(() => {
     app.setActivePinia(app.createPinia());
     app.useCurrentProject().set({ project: 'a', path: A });
     app.useScreenStore().add({ screen_name: 'home', raise_in: 0, visible: true, pinned: false, new_window: false });
-    handlers = app.useDumpDispatch(app.useScreenNavigation()).DUMP_HANDLERS;
+    nav = app.useScreenNavigation();
+    handlers = app.useDumpDispatch(nav).DUMP_HANDLERS;
     sent.length = 0;
 });
 
@@ -270,4 +272,106 @@ test('the rail lists senders in order, keeps the project on screen and forgets r
 
     app.useProjectShelf().forget(B);
     assert.deepEqual(shelf.rail, [A, '/w/c']);
+});
+
+const toShared = { to_screen: { screen_name: 'shared', raise_in: 0, new_window: false } };
+const windowUpdates = () =>
+    sent.filter(({ channel }) => channel === 'send-screen-window-update').map(({ data }) => data);
+const visible = (name: string) => app.useScreenStore().get(name)?.visible;
+
+test('a detached window keeps to its project and stays live while another is on screen', async () => {
+    send(A, 'a1', toShared);
+    nav.openScreenWindow('shared');
+    assert.equal(sent.find(({ channel }) => channel === 'screen-window:show')!.data.project, A);
+
+    await open(B);
+    send(B, 'b1', toShared);
+    assert.equal(visible('shared'), true);
+    assert.deepEqual(windowUpdates(), []);
+
+    send(A, 'a2', toShared);
+    const [update, ...rest] = windowUpdates();
+    assert.equal(rest.length, 0);
+    assert.equal(update.project, A);
+    assert.deepEqual(
+        update.append.map((dump: any) => dump.id),
+        ['a2']
+    );
+
+    sent.length = 0;
+    await open(A);
+    assert.equal(visible('shared'), false);
+    assert.deepEqual(windowUpdates(), []);
+    assert.deepEqual(shown(), ['a1', 'a2']);
+});
+
+test('closing a window brings its tab back only in its own project', async () => {
+    send(A, 'a1', toShared);
+    nav.openScreenWindow('shared');
+    await open(B);
+    send(B, 'b1', toShared);
+    nav.openScreenWindow('shared');
+
+    nav.handleScreenWindowClosed({}, { screen: 'shared', project: A });
+    assert.equal(visible('shared'), false);
+    await open(A);
+    assert.equal(visible('shared'), true);
+    await open(B);
+    assert.equal(visible('shared'), false);
+});
+
+test('a project off screen can open, fill and lose dumps in its own window', async () => {
+    send(A, 'a1');
+    send(B, 'b1', { to_screen: { screen_name: 'shared', raise_in: 0, new_window: true } });
+    const show = sent.find(({ channel }) => channel === 'screen-window:show')!.data;
+    assert.equal(show.project, B);
+    assert.deepEqual(
+        show.payload.map((dump: any) => dump.id),
+        ['b1']
+    );
+    send(B, 'b2', toShared);
+
+    nav.handleScreenDumpsRemove({}, { id: 'b1' });
+    assert.deepEqual(
+        windowUpdates()
+            .at(-1)
+            .payload.map((dump: any) => dump.id),
+        ['b2']
+    );
+
+    await open(B);
+    assert.deepEqual(shown(), ['b2']);
+    assert.equal(visible('shared'), false);
+});
+
+test('a clear empties only the windows of its project', () => {
+    send(A, 'a1', toShared);
+    nav.openScreenWindow('shared');
+    send(B, 'c', {}, 'clear');
+    assert.deepEqual(windowUpdates(), []);
+
+    send(A, 'c', {}, 'clear');
+    assert.deepEqual(windowUpdates(), [{ screen: 'shared', project: A, payload: [], logs: {} }]);
+});
+
+test('a detached Logs window of a project off screen gets its new logs once each', async () => {
+    log(A, 'l1');
+    app.useScreenStore().add({ screen_name: 'logs', raise_in: 0, visible: true, pinned: false, new_window: false });
+    nav.openScreenWindow('logs');
+    await open(B);
+
+    const entry = (id: string, fp: string) =>
+        send(
+            A,
+            id,
+            {
+                fp,
+                log_application: { level: 'info', message: id, context: ['', id] },
+                to_screen: { screen_name: 'logs' }
+            },
+            'log_application'
+        );
+    entry('l2', 'same');
+    entry('l3', 'same');
+    assert.deepEqual(Object.keys(windowUpdates().at(-1).logs), ['log_l1', 'log_l2']);
 });

@@ -93,8 +93,8 @@ test('a detached tab is hidden, its window closing brings it back and the open t
     assert.equal(screens.screen, 'users');
     assert.deepEqual(ids(), ['u1']);
 
-    nav.handleScreenWindowClosed({}, 'orders');
-    nav.handleScreenWindowClosed({}, 'orders');
+    nav.handleScreenWindowClosed({}, { screen: 'orders', project: '' });
+    nav.handleScreenWindowClosed({}, { screen: 'orders', project: '' });
     assert.equal(screens.get('orders').visible, true);
     assert.equal(screens.screen, 'users');
     assert.deepEqual(ids(), ['u1']);

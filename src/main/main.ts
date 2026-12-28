@@ -49,6 +49,7 @@ import { bindHttpWindow, closeHttpServer, setRendererReady, startHttpServer, typ
 import { createMenu } from './main-menu';
 import * as notificationWindow from './window/notification';
 import { RETIRED_TYPES, isDumpType } from '../shared/dumpTypes';
+import { screenWindowKey } from '../shared/project-path';
 import { passesHibernation } from './tray-status';
 
 const isDev: boolean = process.env.NODE_ENV === 'development';
@@ -302,8 +303,8 @@ function createWindow(): BrowserWindow {
     return window;
 }
 
-function revealDump(id: string, screen: string): void {
-    const detached: BrowserWindow | undefined = windowsMap.get(screen);
+function revealDump(id: string, screen: string, project?: string): void {
+    const detached: BrowserWindow | undefined = windowsMap.get(screenWindowKey(screen, project));
     const target = detached && !detached.isDestroyed() ? detached : mainWindow;
     if (!target || target.isDestroyed()) return;
     target.show();

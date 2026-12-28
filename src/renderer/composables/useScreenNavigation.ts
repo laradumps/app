@@ -13,8 +13,10 @@ import { usePausePayloadStore } from '@/store/pauses';
 import { Payload, ScreenPayload } from '@ui/types/Payload';
 import type { Environment } from '../../main/storage';
 import { deepClone } from '@ui/utils/deep_clone';
+import { sameProject } from '@shared/project-path';
 import { ipc } from '@/ipc/client';
-import { sendToScreenWindow } from '@/utils/ipc';
+import { openNewScreenWindow, sendToScreenWindow } from '@/utils/ipc';
+import { useProjectShelfStore } from '@/store/project-shelf';
 
 const NON_SCROLLING_SCREENS = ['logs'];
 
@@ -29,6 +31,7 @@ export function useScreenNavigation() {
     const currentProjectStore = useCurrentProject();
     const xDebugStore = useXDebug();
     const pausePayloadStore = usePausePayloadStore();
+    const shelfStore = useProjectShelfStore();
 
     const environments = ref<Environment[]>([]);
     const yamlConfig = ref<Record<string, any>>({});
@@ -62,8 +65,7 @@ export function useScreenNavigation() {
         screenStore.hidden(screen);
         screenStore.markDetached(screen);
 
-        ipc.send('screen-window:show', {
-            screen,
+        openNewScreenWindow(screen, shelfStore.shown, {
             payload: deepClone(payloadStore.get(screen)),
             logs: deepClone(logStore.all),
             profiles: deepClone(profileStore.profiles)
@@ -222,15 +224,25 @@ export function useScreenNavigation() {
     };
 
     const handleScreenDumpsRemove = (_: IpcRendererEvent, args: { id: string }) => {
+        const holder = shelfStore.holderOf(args?.id);
+        if (holder) {
+            const screen = shelfStore.remove(holder, args.id);
+            if (screen) sendToScreenWindow(screen, holder, { payload: deepClone(shelfStore.dumpsOn(holder, screen)) });
+            return;
+        }
+
         const screen = payloadStore.payload.find((item: Payload) => item.id === args?.id)?.to_screen?.screen_name;
         if (!screen) return;
         payloadStore.removePayload(args.id);
-        sendToScreenWindow(screen, { payload: deepClone(payloadStore.get(screen)) });
+        sendToScreenWindow(screen, shelfStore.shown, { payload: deepClone(payloadStore.get(screen)) });
     };
 
-    const handleScreenWindowClosed = (_: IpcRendererEvent, screen: string) => {
-        screenStore.unmarkDetached(screen);
-        screenStore.show(screen);
+    const handleScreenWindowClosed = (
+        _: IpcRendererEvent,
+        { screen, project }: { screen: string; project: string }
+    ) => {
+        screenStore.unmarkDetached(screen, project);
+        if (!project || sameProject(project, shelfStore.shown)) screenStore.show(screen);
     };
 
     const handleTailEntries = (_: IpcRendererEvent, batch: any[]) => tailLogStore.addBatch(batch);

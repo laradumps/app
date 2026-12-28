@@ -27,6 +27,7 @@ import { sidebarProjectHost } from '@/composables/useSidebarState';
 import { useOnboardingStore } from '@/store/onboarding';
 import { useCurrentProject } from '@ui/stores/current-project';
 import { useProjectShelfStore } from '@/store/project-shelf';
+import { useProjectRail } from '@/composables/useProjectRail';
 
 const props = defineProps<{
     environments?: Environment[];
@@ -311,6 +312,7 @@ const formattedScreenName = (name: string) => {
 };
 
 const shelfStore = useProjectShelfStore();
+const { hasRail } = useProjectRail();
 const seenByProject = ref<Record<string, Record<string, number>>>({});
 const seenCounts = computed(() => seenByProject.value[shelfStore.shown] ?? {});
 
@@ -361,7 +363,8 @@ const isPill = computed(() => props.inNavbar && !isVertical.value && !settingsSt
                 v-show="isVertical && macNative"
                 :ref="setSidebarProjectHost"
                 id="ld-sidebar-project"
-                class="mb-2.5 px-2 py-1 min-h-7 flex items-center rounded-lg border border-base-content/10 bg-base-300/60"
+                class="px-2 py-1 min-h-7 flex items-center rounded-lg"
+                :class="hasRail ? 'mb-1' : 'mb-2.5 border border-base-content/10 bg-base-300/60'"
             ></div>
             <div
                 v-if="isVertical"

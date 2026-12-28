@@ -3,6 +3,7 @@ import fs from 'fs';
 import { join } from 'path';
 import Store from 'electron-store';
 import { isMac } from '../platform';
+import { screenWindowKey } from '../../shared/project-path';
 import { createScreenWindow, SCREEN_HEIGHT, SCREEN_WIDTH } from '../window/screen';
 
 const zoomStore = new Store<{ zoomLevel?: number }>({ name: 'zoom' });
@@ -27,8 +28,8 @@ export interface WindowHandlersDeps {
 }
 
 export function registerWindowHandlers(deps: WindowHandlersDeps): void {
-    const sendScreenWindowUpdate = (screen: string, payload: unknown, logs: unknown, append?: unknown, limit?: unknown) => {
-        const screenWindow = deps.windowsMap.get(screen);
+    const sendScreenWindowUpdate = (key: string, payload: unknown, logs: unknown, append?: unknown, limit?: unknown) => {
+        const screenWindow = deps.windowsMap.get(key);
         try {
             if (screenWindow && !screenWindow.isDestroyed() && screenWindow.webContents) {
                 screenWindow.webContents.send('app:screen-window-update', append ? { append, limit } : { payload, logs });
@@ -37,11 +38,12 @@ export function registerWindowHandlers(deps: WindowHandlersDeps): void {
     };
 
     ipcMain.on('send-screen-window-update', (_event, args) => {
-        sendScreenWindowUpdate(args.screen, args.payload, args.logs, args.append, args.limit);
+        sendScreenWindowUpdate(screenWindowKey(args.screen, args.project), args.payload, args.logs, args.append, args.limit);
     });
 
-    const openScreenWindow = (screen: string): BrowserWindow => {
-        const screenWindow = createScreenWindow(screen);
+    const openScreenWindow = (screen: string, project = ''): BrowserWindow => {
+        const key = screenWindowKey(screen, project);
+        const screenWindow = createScreenWindow(screen, project);
         const primary = electronScreen.getPrimaryDisplay().id;
         const external = electronScreen.getAllDisplays().find((display) => display.id !== primary);
 
@@ -58,20 +60,20 @@ export function registerWindowHandlers(deps: WindowHandlersDeps): void {
         }
 
         screenWindow.on('closed', () => {
-            deps.windowsMap.delete(screen);
+            deps.windowsMap.delete(key);
             const mainWindow = deps.getMainWindow();
             if (mainWindow && !mainWindow.isDestroyed()) {
-                mainWindow.webContents.send('screen-window:closed', screen);
+                mainWindow.webContents.send('screen-window:closed', { screen, project });
             }
         });
 
-        deps.windowsMap.set(screen, screenWindow);
+        deps.windowsMap.set(key, screenWindow);
         return screenWindow;
     };
 
     ipcMain.on('screen-window:show', (_event, arg) => {
-        const existing = deps.windowsMap.get(arg.screen);
-        const screenWindow = existing ?? openScreenWindow(arg.screen);
+        const existing = deps.windowsMap.get(screenWindowKey(arg.screen, arg.project));
+        const screenWindow = existing ?? openScreenWindow(arg.screen, arg.project);
 
         if (!screenWindow.isVisible()) screenWindow.show();
         if (deps.isDev) screenWindow.webContents.openDevTools();

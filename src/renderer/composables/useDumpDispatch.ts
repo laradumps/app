@@ -8,7 +8,7 @@ import { useProfileStore } from '@/store/profile';
 import { useCurrentProject } from '@ui/stores/current-project';
 import { useToastStore } from '@ui/stores/toast';
 import { useOnboardingStore } from '@/store/onboarding';
-import { useProjectShelfStore, type HeldMessage } from '@/store/project-shelf';
+import { NOT_DUMPS, useProjectShelfStore, type HeldMessage } from '@/store/project-shelf';
 import {
     usePausePayloadStore,
     usePauseLogsStore,
@@ -19,6 +19,7 @@ import { deepClone } from '@ui/utils/deep_clone';
 import { slimPayload } from '@ui/utils/slimPayload';
 import { checkApplicationPath, sendToScreenWindow, openNewScreenWindow } from '@/utils/ipc';
 import { ipc } from '@/ipc/client';
+import { projectKey } from '@shared/project-path';
 import { useClearAll } from '@/composables/useClearAll';
 import { useProjectShelf } from '@/composables/useProjectShelf';
 import type { ScreenNavigation } from '@/composables/useScreenNavigation';
@@ -58,15 +59,15 @@ export function useDumpDispatch(nav: ScreenNavigation) {
     const pauseProfileStore = usePauseProfileStore();
 
     const shelfStore = useProjectShelfStore();
-    const { show } = useProjectShelf();
+    const { show, heldLogs } = useProjectShelf();
 
     const applicationPath = ref('');
-    const { clearScreens } = useClearAll();
+    const { clearScreens, emptyWindows } = useClearAll();
 
     let replaying = false;
     const recentlyClosed = (screenName?: string) => !replaying && nav.recentlyClosed(screenName);
 
-    const maximizeApp = (autoInvokeApp: string | boolean): void => {
+    const maximizeApp = (autoInvokeApp?: string | boolean): void => {
         autoInvokeApp && !replaying && ipc.send('main:show');
     };
 
@@ -102,13 +103,17 @@ export function useDumpDispatch(nav: ScreenNavigation) {
         maximizeApp(content.auto_invoke_app);
 
         const targetScreen = content.to_screen?.screen_name;
-        if (targetScreen && !merged) {
+        if (targetScreen && !merged && !replaying) {
             const newWindow = content.to_screen.new_window;
 
             if (newWindow) {
-                openNewScreenWindow(screenStore, targetScreen, { payload: deepClone(payloadStore.get(targetScreen)) });
+                screenStore.hidden(targetScreen);
+                screenStore.markDetached(targetScreen);
+                openNewScreenWindow(targetScreen, shelfStore.shown, {
+                    payload: deepClone(payloadStore.get(targetScreen))
+                });
             } else if (screenStore.hasDetachedWindow(targetScreen)) {
-                sendToScreenWindow(targetScreen, { append: deepClone([content]), limit });
+                sendToScreenWindow(targetScreen, shelfStore.shown, { append: deepClone([content]), limit });
             }
         }
 
@@ -139,7 +144,7 @@ export function useDumpDispatch(nav: ScreenNavigation) {
             checkApplicationPath(content, applicationPath);
             opts.apply(content);
 
-            if (!content.to_screen) return;
+            if (!content.to_screen || replaying) return;
 
             const targetScreen = content.to_screen.screen_name;
             const newWindow = content.to_screen.new_window;
@@ -148,9 +153,11 @@ export function useDumpDispatch(nav: ScreenNavigation) {
 
             const data = { payload: {}, [opts.key]: deepClone(opts.snapshot()) };
             if (newWindow) {
-                openNewScreenWindow(screenStore, targetScreen, data);
+                screenStore.hidden(targetScreen);
+                screenStore.markDetached(targetScreen);
+                openNewScreenWindow(targetScreen, shelfStore.shown, data);
             } else {
-                sendToScreenWindow(targetScreen, data);
+                sendToScreenWindow(targetScreen, shelfStore.shown, data);
             }
         };
     };
@@ -276,6 +283,27 @@ export function useDumpDispatch(nav: ScreenNavigation) {
         (channel === 'log_application' && pauseLogsStore.is_paused) ||
         (channel === 'profiler' && pauseProfileStore.is_paused);
 
+    const heldWindowUpdate = (path: string, channel: string, content: Payload, limit: number): (() => void) => {
+        const screen = content.to_screen?.screen_name;
+        const opens = Boolean(content.to_screen?.new_window);
+        const isLog = channel === 'log_application';
+        if (channel === 'clear') return () => emptyWindows(path);
+        if (!screen || (NOT_DUMPS.includes(channel) && !isLog)) return () => {};
+        if (!opens && !screenStore.hasDetachedWindow(screen, path)) return () => {};
+
+        if (isLog) return () => sendToScreenWindow(screen, path, { payload: [], logs: deepClone(heldLogs(path)) });
+        if (opens) {
+            return () => {
+                screenStore.markDetached(screen, path);
+                openNewScreenWindow(screen, path, { payload: deepClone(shelfStore.dumpsOn(path, screen)) });
+            };
+        }
+        const repeated = content.fp && shelfStore.dumpsOn(path, screen).some(({ fp }) => fp === content.fp);
+        return () => {
+            if (!repeated) sendToScreenWindow(screen, path, { append: deepClone([content]), limit });
+        };
+    };
+
     const forShownProject =
         (channel: string, handler: IpcHandler): IpcHandler =>
         (event, message: { content: Payload }) => {
@@ -285,7 +313,11 @@ export function useDumpDispatch(nav: ScreenNavigation) {
 
             const follow = !shelfStore.settled;
             shelfStore.settled = true;
-            const isNew = shelfStore.hold(channel, slimPayload(content), settingsStore.settings.limit_dumps || 500);
+            const limit = settingsStore.settings.limit_dumps || 500;
+            const path = projectKey(content.application_path);
+            const updateWindow = heldWindowUpdate(path, channel, content, limit);
+            const isNew = shelfStore.hold(channel, slimPayload(content), limit);
+            updateWindow();
             if (isNew || follow) {
                 ipc.send('storage.check', { applicationPath: content.application_path, received: !follow });
             }
@@ -306,6 +338,9 @@ export function useDumpDispatch(nav: ScreenNavigation) {
             }
         }
         replaying = false;
+        screenStore.screens
+            .filter((screen) => screen.visible && screenStore.hasDetachedWindow(screen.screen_name))
+            .forEach((screen) => screenStore.hidden(screen.screen_name));
         pauses.forEach((store, index) => store.setPause(paused[index]));
     };
 

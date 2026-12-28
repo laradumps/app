@@ -1,6 +1,10 @@
 import { defineStore } from 'pinia';
 import { ScreenPayload } from '@ui/types/Payload';
 import { usePayloadStore } from '@ui/stores/payload';
+import { useProjectShelfStore } from '@/store/project-shelf';
+import { screenWindowKey } from '@shared/project-path';
+
+const ownKey = (screenName: string, project = useProjectShelfStore().shown) => screenWindowKey(screenName, project);
 
 export type Screen = ScreenPayload;
 
@@ -19,16 +23,22 @@ export const useScreenStore = defineStore('screen', {
         detached: []
     }),
     actions: {
-        markDetached(screenName: string) {
-            if (!this.detached.includes(screenName)) {
-                this.detached.push(screenName);
+        markDetached(screenName: string, project?: string) {
+            const key = ownKey(screenName, project);
+            if (!this.detached.includes(key)) {
+                this.detached.push(key);
             }
         },
-        unmarkDetached(screenName: string) {
-            this.detached = this.detached.filter((name) => name !== screenName);
+        unmarkDetached(screenName: string, project?: string) {
+            const closed = ownKey(screenName, project);
+            this.detached = this.detached.filter((key) => key !== closed);
         },
-        hasDetachedWindow(screenName: string): boolean {
-            return this.detached.includes(screenName);
+        hasDetachedWindow(screenName: string, project?: string): boolean {
+            return this.detached.includes(ownKey(screenName, project));
+        },
+        detachedOf(project: string): string[] {
+            const prefix = screenWindowKey('', project);
+            return this.detached.filter((key) => key.startsWith(prefix)).map((key) => key.slice(prefix.length));
         },
         activeScreen(value: string) {
             this.screen = value;

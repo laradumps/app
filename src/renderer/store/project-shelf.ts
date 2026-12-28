@@ -2,7 +2,7 @@ import { markRaw } from 'vue';
 import { defineStore } from 'pinia';
 import type { Payload } from '@ui/types/Payload';
 import { useCurrentProject } from '@ui/stores/current-project';
-import { projectKey, sameProject } from '@ui/utils/projectPath';
+import { projectKey, sameProject } from '@shared/project-path';
 import { oldestOverCap } from '@ui/utils/screenCap';
 import { dropOldest, dropOldestLogs } from '@/utils/pagedBuckets';
 import type { Log } from '@/store/logs';
@@ -26,6 +26,7 @@ export type HeldMessage = { channel: string; content: Payload; to_screen: { scre
 type Shelf = { messages: HeldMessage[]; view: ProjectView | null };
 
 const EDITS = ['label', 'context', 'color', 'screen', 'json_validate', 'validate'];
+export const NOT_DUMPS = [...EDITS, 'clear', 'log_application', 'profiler'];
 
 export const useProjectShelfStore = defineStore('projectShelf', {
     state: () => ({
@@ -93,6 +94,30 @@ export const useProjectShelfStore = defineStore('projectShelf', {
                     return path;
                 }
             }
+        },
+        dumpsOn(path: string, screen: string): Payload[] {
+            const { messages = [], view } = this.shelves.get(projectKey(path)) ?? {};
+            const seen = new Set<string>();
+            return [
+                ...(view?.payload.filter((dump) => dump.to_screen?.screen_name === screen) ?? []),
+                ...messages
+                    .filter((held) => !NOT_DUMPS.includes(held.channel) && held.to_screen.screen_name === screen)
+                    .map(({ content }) => content)
+            ].filter(({ fp }) => !fp || (!seen.has(fp) && seen.add(fp)));
+        },
+        heldLogsOf(path: string): Payload[] {
+            const { messages = [] } = this.shelves.get(projectKey(path)) ?? {};
+            return messages.filter(({ channel }) => channel === 'log_application').map(({ content }) => content);
+        },
+        remove(path: string, id: string): string | undefined {
+            const shelf = this.shelves.get(projectKey(path));
+            if (!shelf) return;
+            const dump =
+                shelf.view?.payload.find((item) => item.id === id) ??
+                shelf.messages.find(({ content }) => content.id === id)?.content;
+            if (shelf.view) shelf.view.payload = shelf.view.payload.filter((item) => item.id !== id);
+            shelf.messages = shelf.messages.filter(({ content }) => content.id !== id);
+            return dump?.to_screen?.screen_name;
         },
         drop(path: string) {
             const key = projectKey(path);

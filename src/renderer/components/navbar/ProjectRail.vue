@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
+import { PlusIcon } from '@heroicons/vue/24/outline';
+import { useI18n } from 'vue-i18n';
 import { ipc } from '@/ipc/client';
 import { useProjectShelfStore } from '@/store/project-shelf';
-import { projectTitle } from '@/composables/useProjectSwitching';
+import { projectTitle, useProjectSwitching } from '@/composables/useProjectSwitching';
 import { projectInitials, railShortcutIndex } from '@/utils/projectRail';
 import { modKey } from '@ui/composables/useWindowsNative';
 import { appPlatform } from '../../../shared/platform';
@@ -10,6 +12,8 @@ import { appPlatform } from '../../../shared/platform';
 defineProps<{ visible: boolean }>();
 
 const shelfStore = useProjectShelfStore();
+const { t } = useI18n();
+const { sortedProjects, openPath, removeProject, popupProjects } = useProjectSwitching({ listOnly: true });
 const icons = ref<Record<string, string | null>>({});
 
 const nameOf = (path: string) => path.split(/[\\/]/).pop() ?? path;
@@ -33,7 +37,28 @@ const projects = computed(() =>
 );
 
 const open = (path: string) => {
-    if (path !== shelfStore.shown) window.dispatchEvent(new CustomEvent('ld-open-project', { detail: path }));
+    if (path !== shelfStore.shown) openPath(path);
+};
+
+const onOpenRequest = (event: Event) => open((event as CustomEvent<string>).detail);
+
+const below = (event: MouseEvent) => {
+    const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
+    return { x: rect.left, y: rect.bottom + 4 };
+};
+
+const openAddMenu = (event: MouseEvent) =>
+    popupProjects(
+        below(event),
+        sortedProjects.value.filter(({ path }) => !shelfStore.rail.includes(path))
+    );
+
+const openProjectMenu = async (event: MouseEvent, path: string, title: string) => {
+    const picked = await ipc.invoke('menu:popup', {
+        ...below(event),
+        items: [{ id: 'remove', label: `${t('remove')} “${title}”…` }]
+    });
+    if (picked === 'remove') removeProject({ project: nameOf(path), path });
 };
 
 const onKeys = (event: KeyboardEvent) => {
@@ -55,8 +80,14 @@ watch(
     { immediate: true }
 );
 
-onMounted(() => window.addEventListener('keydown', onKeys));
-onUnmounted(() => window.removeEventListener('keydown', onKeys));
+onMounted(() => {
+    window.addEventListener('keydown', onKeys);
+    window.addEventListener('ld-open-project', onOpenRequest);
+});
+onUnmounted(() => {
+    window.removeEventListener('keydown', onKeys);
+    window.removeEventListener('ld-open-project', onOpenRequest);
+});
 </script>
 
 <template>
@@ -66,6 +97,20 @@ onUnmounted(() => window.removeEventListener('keydown', onKeys));
         :aria-label="$t('projects.title')"
         class="flex w-13 shrink-0 flex-col items-center gap-3 overflow-y-auto border-r border-base-content/10 py-3"
     >
+        <button
+            type="button"
+            data-ld-part="project-add"
+            aria-haspopup="menu"
+            :title="$t('projects.new')"
+            :aria-label="$t('projects.new')"
+            class="flex size-8 shrink-0 items-center justify-center rounded-lg text-base-content/60 hover:bg-base-content/10 hover:text-base-content focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-base-content"
+            @click="openAddMenu"
+        >
+            <PlusIcon
+                class="size-4"
+                aria-hidden="true"
+            />
+        </button>
         <button
             v-for="project in projects"
             :key="project.path"
@@ -84,6 +129,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeys));
                     : 'bg-base-content/5 text-base-content/75 hover:bg-base-content/10 hover:text-base-content'
             "
             @click="open(project.path)"
+            @contextmenu.prevent="openProjectMenu($event, project.path, project.title)"
         >
             <img
                 v-if="project.icon"
