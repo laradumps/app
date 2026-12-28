@@ -10,3 +10,8 @@ test('dates stay dates, and text that looks like a date stays text', () => {
     };
     assert.deepEqual(unpack(pack(session)), session);
 });
+
+test('a dump that uses the date marker as a key does not break the restore', () => {
+    const session = { dump: { '\u0000date': { toString: 1, valueOf: 1 } } };
+    assert.deepEqual(unpack(pack(session)), session);
+});

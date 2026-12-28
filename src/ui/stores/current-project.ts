@@ -1,18 +1,21 @@
 import { defineStore } from 'pinia';
+import { projectKey } from '@shared/project-path';
 
 export interface Project {
     path: string;
     project: string;
 }
 
+const clean = (project: Project): Project => project && { ...project, path: projectKey(project.path) };
+
 export const useCurrentProject = defineStore('currentProject', {
     state: () => ({
-        projectInfo: JSON.parse(localStorage.getItem('selectedProject') || 'null') as Project
+        projectInfo: clean(JSON.parse(localStorage.getItem('selectedProject') || 'null'))
     }),
     actions: {
         set(value: Project) {
-            localStorage.setItem('selectedProject', JSON.stringify(value));
-            this.projectInfo = value;
+            this.projectInfo = clean(value);
+            localStorage.setItem('selectedProject', JSON.stringify(this.projectInfo));
         },
         remove() {
             localStorage.removeItem('selectedProject');

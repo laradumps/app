@@ -8,5 +8,7 @@ export const pack = (value: unknown): string =>
 
 export const unpack = (text: string): any =>
     JSON.parse(text, (_key, item) =>
-        item && typeof item === 'object' && DATE in item ? new Date(item[DATE] ?? NaN) : item
+        item && typeof item === 'object' && (typeof item[DATE] === 'number' || item[DATE] === null)
+            ? new Date(item[DATE] ?? NaN)
+            : item
     );

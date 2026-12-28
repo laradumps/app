@@ -43,7 +43,7 @@ export function useProjectSwitching(hooks: Hooks = {}) {
     const setActiveProject = async (project: Project, force = false) => {
         const hasSent = shelfStore.senders.includes(projectKey(project?.path));
         if (project?.path && !hasSent && window.ipcRenderer?.invoke) {
-            const isCurrent = () => currentProjectStore.projectInfo?.path === project.path;
+            const isCurrent = () => sameProject(currentProjectStore.projectInfo?.path, project.path);
             const wasCurrent = isCurrent();
             const res = await window.ipcRenderer.invoke('storage.validate-project', {
                 project: project.project,
@@ -53,7 +53,9 @@ export function useProjectSwitching(hooks: Hooks = {}) {
             // Another project became active while this one was being checked again.
             if (wasCurrent && !isCurrent()) return;
             if (res?.status === 'removed') {
-                const fallback = projects.value.find((p) => p.project !== project.project && p.path !== project.path);
+                const fallback = projects.value.find(
+                    (p) => p.project !== project.project && !sameProject(p.path, project.path)
+                );
                 if (fallback) {
                     await setActiveProject(fallback, false);
                 } else {
@@ -75,7 +77,7 @@ export function useProjectSwitching(hooks: Hooks = {}) {
 
     const onProjects = (_: IpcRendererEvent, stored: Record<string, string>) => {
         if (!stored || typeof stored !== 'object') return;
-        projects.value = Object.entries(stored).map(([project, path]) => ({ project, path }));
+        projects.value = Object.entries(stored).map(([project, path]) => ({ project, path: projectKey(path) }));
         if (hooks.listOnly) return;
         const found = projects.value.find((p) => p.path === currentProjectStore.projectInfo?.path);
         if (found) setActiveProject(found, false);
@@ -114,8 +116,8 @@ export function useProjectSwitching(hooks: Hooks = {}) {
             forget(project.path);
             window.ipcRenderer.send('storage.get');
 
-            if (currentProjectStore.projectInfo?.path !== project.path) return;
-            const others = projects.value.filter((item) => item.path !== project.path);
+            if (!sameProject(currentProjectStore.projectInfo?.path, project.path)) return;
+            const others = projects.value.filter((item) => !sameProject(item.path, project.path));
             const next = others.find((item) => shelfStore.rail.includes(item.path)) ?? others[0];
             if (next) setActiveProject(next);
             else currentProjectStore.remove();

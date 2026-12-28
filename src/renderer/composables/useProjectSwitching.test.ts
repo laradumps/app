@@ -8,7 +8,7 @@ const src = resolve(import.meta.dirname, '../..');
 const bundle = await build({
     stdin: {
         contents: `
-            export { effectScope } from 'vue';
+            export { createRenderer } from 'vue';
             export { createPinia, setActivePinia } from 'pinia';
             export { useProjectSwitching } from '@/composables/useProjectSwitching';
             export { useProjectShelfStore } from '@/store/project-shelf';
@@ -38,6 +38,7 @@ const bundle = await build({
 });
 
 const asked: string[] = [];
+const listeners = new Map<string, (event: unknown, message: any) => void>();
 const storage = new Map<string, string>();
 const globals = globalThis as any;
 globals.localStorage = {
@@ -58,7 +59,7 @@ globals.window = Object.assign(new EventTarget(), {
     location: { search: '' },
     ipcRenderer: {
         send() {},
-        on() {},
+        on: (channel: string, listener: any) => listeners.set(channel, listener),
         off() {},
         invoke: async (channel: string, payload: { path: string }) => {
             asked.push(`${channel} ${payload.path}`);
@@ -71,14 +72,20 @@ const app = await import(
     `data:text/javascript;base64,${Buffer.from(bundle.outputFiles[0].contents).toString('base64')}`
 );
 
+const node = () => ({});
+const renderer = app.createRenderer({ createComment: node, createText: node, createElement: node, insert() {} });
+
 let openPath: (path: string) => Promise<void>;
+let switching: any;
 const current = () => app.useCurrentProject().projectInfo?.path;
 
 beforeEach(() => {
     storage.clear();
     asked.length = 0;
     app.setActivePinia(app.createPinia());
-    app.effectScope().run(() => ({ openPath } = app.useProjectSwitching({ listOnly: true })));
+    listeners.clear();
+    renderer.createApp({ setup: () => ((switching = app.useProjectSwitching()), () => null) }).mount({});
+    ({ openPath } = switching);
 });
 
 test('a project that sent dumps opens even when its laradumps.yaml cannot be found', async () => {
@@ -94,4 +101,23 @@ test('a project that sent nothing is still checked, and a cancelled check keeps 
     await openPath('/w/missing');
     assert.equal(current(), '/w/a');
     assert.deepEqual(asked, ['storage.validate-project /w/missing']);
+});
+
+test('a Windows folder saved with its last backslash is the same project as the one on the rail', async () => {
+    const shelf = app.useProjectShelfStore();
+    shelf.owns({ application_path: 'C:\\www\\shop\\' });
+    shelf.owns({ application_path: 'C:\\www\\blog\\' });
+    listeners.get('storage.get.reply')!(
+        {},
+        { api: 'C:\\www\\api\\', blog: 'C:\\www\\blog\\', shop: 'C:\\www\\shop\\' }
+    );
+    assert.deepEqual(
+        switching.projects.value.filter(({ path }: { path: string }) => shelf.rail.includes(path)).length,
+        2
+    );
+
+    await openPath('C:\\www\\shop');
+    switching.removeProject({ project: 'shop', path: 'C:\\www\\shop\\' });
+    listeners.get('main:dialog-choice')!({}, 0);
+    assert.equal(current(), 'C:\\www\\blog');
 });
