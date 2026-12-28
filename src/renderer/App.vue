@@ -8,6 +8,8 @@ import { usePayloadStore } from '@ui/stores/payload';
 import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import { useSettingsStore } from '@ui/stores/settings';
 import { useCurrentProject } from '@ui/stores/current-project';
+import { useProjectShelfStore } from '@/store/project-shelf';
+import ProjectRail from '@/components/navbar/ProjectRail.vue';
 import { useMcpStore } from '@/store/mcp';
 import { useOnboardingStore } from '@/store/onboarding';
 import { useMcpBridge } from '@/composables/useMcpBridge';
@@ -90,6 +92,15 @@ const readyToLoad = ref(false);
 const screen = ref<string | null>(new URLSearchParams(window.location.search).get('screen'));
 if (screen.value === 'default') onboarding.init();
 
+const shelfStore = useProjectShelfStore();
+const showRail = computed(
+    () =>
+        screen.value === 'default' &&
+        shelfStore.rail.length > 1 &&
+        !onboarding.active &&
+        !isTerminal.value &&
+        !pageOpen()
+);
 const isNotification = ref(new URLSearchParams(window.location.search).get('notification') === '1');
 
 const getZoomLevel = (value: number): void => {
@@ -260,75 +271,83 @@ onMounted(() => {
                 v-else-if="screen === 'default'"
                 has-color
             />
-            <div
-                v-if="screen === 'default' && !isTerminal"
-                v-show="
-                    macNative &&
-                    !onboarding.active &&
-                    !pageOpen() &&
-                    !(
-                        layout.tabs === 'side' ||
-                        (layout.tabs !== 'top' &&
-                            layout.tabs !== 'taskbar' &&
-                            settingsStore.settings.screen_layout === 'vertical')
-                    )
-                "
-                id="ld-mac-navigation"
-                class="ld-titlebar"
-                data-ld-part="tabs"
-            >
-                <div id="ld-mac-tabs"></div>
-            </div>
-            <WindowsCommandBar
-                v-if="screen === 'default' && winNative && !isTerminal"
-                v-show="!pageOpen()"
-            />
-            <div v-else-if="screen !== 'default'">
-                <div
-                    data-ld-part="titlebar"
-                    class="ld-titlebar flex text-base-content justify-between items-center px-2 text-center z-100 border-b border-base-content/10"
-                >
-                    <div class="w-full nav-bar">&nbsp;</div>
-                    <span class="uppercase text-xs font-semibold nav-bar flex items-center">{{ screen }}</span>
-                    <div class="w-full nav-bar">&nbsp;</div>
-                </div>
-            </div>
-
-            <div
-                v-show="layout.tabs === 'taskbar' && screen === 'default'"
-                data-ld-part="toolbar"
-                class="ld-taskbar-toolbar"
-            >
-                <span>Filter</span>
-                <div id="ld-taskbar-filter"></div>
-            </div>
-
-            <ThemeMenuBar v-if="layout.menubar && screen === 'default'" />
-            <div
-                v-if="layout.menubar && screen === 'default'"
-                id="ld-theme-tabs"
-                data-ld-part="tabs"
-            ></div>
-
-            <div class="relative flex flex-1 min-h-0">
-                <div
-                    class="isolate flex flex-col flex-1 min-w-0"
-                    :inert="pageOpen()"
-                >
-                    <main class="relative w-full flex-1 min-h-0 overflow-auto">
-                        <!-- Hidden, not unmounted: with glass the page background is see-through. -->
+            <div :class="showRail ? 'flex flex-1 min-h-0' : 'contents'">
+                <ProjectRail
+                    v-if="screen === 'default'"
+                    :visible="showRail"
+                />
+                <div :class="showRail ? 'flex flex-1 flex-col min-w-0 min-h-0' : 'contents'">
+                    <div
+                        v-if="screen === 'default' && !isTerminal"
+                        v-show="
+                            macNative &&
+                            !onboarding.active &&
+                            !pageOpen() &&
+                            !(
+                                layout.tabs === 'side' ||
+                                (layout.tabs !== 'top' &&
+                                    layout.tabs !== 'taskbar' &&
+                                    settingsStore.settings.screen_layout === 'vertical')
+                            )
+                        "
+                        id="ld-mac-navigation"
+                        class="ld-titlebar"
+                        data-ld-part="tabs"
+                    >
+                        <div id="ld-mac-tabs"></div>
+                    </div>
+                    <WindowsCommandBar
+                        v-if="screen === 'default' && winNative && !isTerminal"
+                        v-show="!pageOpen()"
+                    />
+                    <div v-else-if="screen !== 'default'">
                         <div
-                            class="contents"
-                            :class="{ invisible: pageOpen() }"
+                            data-ld-part="titlebar"
+                            class="ld-titlebar flex text-base-content justify-between items-center px-2 text-center z-100 border-b border-base-content/10"
                         >
-                            <RouterView :key="$route.fullPath" />
+                            <div class="w-full nav-bar">&nbsp;</div>
+                            <span class="uppercase text-xs font-semibold nav-bar flex items-center">{{ screen }}</span>
+                            <div class="w-full nav-bar">&nbsp;</div>
                         </div>
-                        <Toasters />
-                        <TheUpdateNotification />
-                        <XDebugSetupModal v-if="screen === 'default'" />
-                    </main>
+                    </div>
+
+                    <div
+                        v-show="layout.tabs === 'taskbar' && screen === 'default'"
+                        data-ld-part="toolbar"
+                        class="ld-taskbar-toolbar"
+                    >
+                        <span>Filter</span>
+                        <div id="ld-taskbar-filter"></div>
+                    </div>
+
+                    <ThemeMenuBar v-if="layout.menubar && screen === 'default'" />
+                    <div
+                        v-if="layout.menubar && screen === 'default'"
+                        id="ld-theme-tabs"
+                        data-ld-part="tabs"
+                    ></div>
+
+                    <div class="relative flex flex-1 min-h-0">
+                        <div
+                            class="isolate flex flex-col flex-1 min-w-0"
+                            :inert="pageOpen()"
+                        >
+                            <main class="relative w-full flex-1 min-h-0 overflow-auto">
+                                <!-- Hidden, not unmounted: with glass the page background is see-through. -->
+                                <div
+                                    class="contents"
+                                    :class="{ invisible: pageOpen() }"
+                                >
+                                    <RouterView :key="$route.fullPath" />
+                                </div>
+                                <Toasters />
+                                <TheUpdateNotification />
+                                <XDebugSetupModal v-if="screen === 'default'" />
+                            </main>
+                        </div>
+                        <ThemeBuddyList v-if="layout.sidebar === 'buddies' && screen === 'default'" />
+                    </div>
                 </div>
-                <ThemeBuddyList v-if="layout.sidebar === 'buddies' && screen === 'default'" />
             </div>
 
             <TerminalPromptDock

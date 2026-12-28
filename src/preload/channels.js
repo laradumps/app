@@ -81,6 +81,7 @@ export const INVOKE = [
     'storage.validate-project',
     'storage.yaml-backups-count',
     'storage.restore-yaml-backups',
+    'main:project-icon',
     'main:project-pick',
     'main:project-install',
     'main:project-test-dump',

@@ -255,3 +255,19 @@ test('a waiting dump tells which project holds it', () => {
     assert.equal(app.useProjectShelfStore().holderOf('b1'), B);
     assert.equal(app.useProjectShelfStore().holderOf('a1'), undefined);
 });
+
+test('the rail lists senders in order, keeps the project on screen and forgets removed ones', async () => {
+    const shelf = app.useProjectShelfStore();
+    assert.deepEqual(shelf.rail, [A]);
+
+    send(A, 'a1');
+    send(B, 'b1');
+    send(A, 'a2');
+    assert.deepEqual(shelf.rail, [A, B]);
+
+    await open('/w/c');
+    assert.deepEqual(shelf.rail, [A, B, '/w/c']);
+
+    app.useProjectShelf().forget(B);
+    assert.deepEqual(shelf.rail, [A, '/w/c']);
+});

@@ -401,6 +401,7 @@ export default {
         title: 'Projetos',
         new: 'Adicionar projeto',
         connections: 'Conexões',
+        new_items: '{count} novos',
         remove_title: 'Remover projeto',
         remove_message: 'Remover "{name}" da lista? O laradumps.yaml não é alterado.'
     },

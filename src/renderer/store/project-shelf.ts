@@ -32,13 +32,21 @@ export const useProjectShelfStore = defineStore('projectShelf', {
         shown: projectKey(useCurrentProject().projectInfo?.path),
         settled: false,
         unseen: {} as Record<string, number>,
+        senders: [] as string[],
         shelves: markRaw(new Map<string, Shelf>())
     }),
+    getters: {
+        rail(state): string[] {
+            const { shown, senders } = state;
+            return shown && !senders.includes(shown) ? [...senders, shown] : senders;
+        }
+    },
     actions: {
         owns(content: Payload): boolean {
             const path = projectKey(content.application_path);
             if (!path || content.origin) return true;
             this.shown ||= path;
+            if (!this.senders.includes(path)) this.senders.push(path);
             if (path !== this.shown) return false;
             this.settled = true;
             return true;
@@ -90,6 +98,7 @@ export const useProjectShelfStore = defineStore('projectShelf', {
             const key = projectKey(path);
             this.shelves.delete(key);
             delete this.unseen[key];
+            this.senders = this.senders.filter((sender) => sender !== key);
             if (sameProject(path, this.shown)) this.shown = '';
         },
         trim(max: number): boolean {

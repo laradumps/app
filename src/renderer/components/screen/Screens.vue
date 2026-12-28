@@ -26,6 +26,7 @@ import { appPlatform } from '../../../shared/platform';
 import { sidebarProjectHost } from '@/composables/useSidebarState';
 import { useOnboardingStore } from '@/store/onboarding';
 import { useCurrentProject } from '@ui/stores/current-project';
+import { useProjectShelfStore } from '@/store/project-shelf';
 
 const props = defineProps<{
     environments?: Environment[];
@@ -309,21 +310,24 @@ const formattedScreenName = (name: string) => {
         .join(' ');
 };
 
-const seenCounts = ref<Record<string, number>>({});
+const shelfStore = useProjectShelfStore();
+const seenByProject = ref<Record<string, Record<string, number>>>({});
+const seenCounts = computed(() => seenByProject.value[shelfStore.shown] ?? {});
 
 const screenSizes = computed(() =>
     Object.fromEntries(Object.entries(screenLists.value).map(([name, list]) => [name, list.length]))
 );
 
 watch(
-    [screenSizes, () => screenStore.screen, splitScreenName],
+    [screenSizes, () => screenStore.screen, splitScreenName, () => shelfStore.shown],
     () => {
+        const seenHere = (seenByProject.value[shelfStore.shown] ??= {});
         for (const [name, size] of Object.entries(screenSizes.value)) {
-            const seen = seenCounts.value[name];
+            const seen = seenHere[name];
             const onScreen = name === screenStore.screen || name === splitScreenName.value;
 
             if (seen === undefined || onScreen || size < seen) {
-                seenCounts.value[name] = size;
+                seenHere[name] = size;
             }
         }
     },
