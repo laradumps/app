@@ -205,6 +205,11 @@ const clearScreen = () => window.dispatchEvent(new Event('ld-clear-screen'));
                 </button>
             </div>
             <div
+                v-if="tabRow"
+                id="ld-mac-add-tab"
+                class="ld-mac-group empty:hidden!"
+            ></div>
+            <div
                 v-if="winNative"
                 id="ld-win-tools"
                 class="contents"

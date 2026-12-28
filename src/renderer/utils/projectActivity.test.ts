@@ -11,7 +11,7 @@ const bundle = await build({
     write: false,
     format: 'esm'
 });
-const { recordEntry, markOpened, totalOf, lastEntryAt, idleObservers, forgetActivity, savedActivity, restoreActivity } =
+const { recordEntry, markOpened, lastEntryAt, idleObservers, forgetActivity, savedActivity, restoreActivity } =
     await import(`data:text/javascript;base64,${Buffer.from(bundle.outputFiles[0].contents).toString('base64')}`);
 
 const MINUTE = 60_000;
@@ -29,12 +29,11 @@ test('an observer that keeps sending while its tab stays closed for 30 minutes i
     assert.deepEqual(idleObservers(`${A}/`, ['queries'], 30 * MINUTE), [{ screen: 'queries', waiting: 31, since: 0 }]);
 });
 
-test('opening the tab starts the count again and keeps the total', () => {
+test('opening the tab starts the count again', () => {
     everyMinute('queries', 0, 40);
     markOpened(A, ['queries'], 40 * MINUTE);
     everyMinute('queries', 41, 60);
     assert.deepEqual(idleObservers(A, ['queries'], 60 * MINUTE), []);
-    assert.equal(totalOf(A, 'queries'), 61);
     everyMinute('queries', 61, 70);
     assert.equal(idleObservers(A, ['queries'], 70 * MINUTE)[0].waiting, 30);
 });
@@ -61,5 +60,5 @@ test('a reload keeps the counts and the time the tab was last opened', () => {
     restoreActivity(saved);
     assert.deepEqual(idleObservers(A, ['queries'], 40 * MINUTE), [{ screen: 'queries', waiting: 41, since: 0 }]);
     recordEntry(A, 'queries', 41 * MINUTE);
-    assert.equal(totalOf(A, 'queries'), 42);
+    assert.equal(idleObservers(A, ['queries'], 41 * MINUTE)[0].waiting, 42);
 });

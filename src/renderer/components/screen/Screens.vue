@@ -10,7 +10,7 @@ import { useGlobalSearchStore } from '@ui/stores/global-search';
 import { useSettingsStore } from '@ui/stores/settings';
 import EnvironmentDropdown from './EnvironmentDropdown.vue';
 import type { Environment } from '../../../main/storage';
-import { ChevronLeftIcon, ChevronRightIcon, Squares2X2Icon, XMarkIcon } from '@heroicons/vue/20/solid';
+import { ChevronLeftIcon, ChevronRightIcon, PlusIcon, Squares2X2Icon, XMarkIcon } from '@heroicons/vue/20/solid';
 import { screenIcon } from './screen-icons';
 import { isSpecialEnvironment } from '@/constants';
 import { matchesScreenSearch } from '@ui/utils/searchMatchers';
@@ -21,6 +21,7 @@ import { useTabDrag } from '@/composables/useTabDrag';
 import { useTabOverflow } from '@/composables/useTabOverflow';
 import { useNativeSkin } from '@ui/composables/useWindowsNative';
 import { useThemeLayout } from '@ui/composables/useThemeLayout';
+import { appPlatform } from '../../../shared/platform';
 import { useOnboardingStore } from '@/store/onboarding';
 import { useCurrentProject } from '@ui/stores/current-project';
 import { useProjectShelfStore } from '@/store/project-shelf';
@@ -181,6 +182,12 @@ const availableEnvironments = computed(() => {
         .sort((a, b) => a.value.localeCompare(b.value));
 });
 
+const viewItems = computed(() =>
+    (props.environments ?? [])
+        .filter((env) => !isSpecialEnvironment(env.value))
+        .sort((a, b) => a.value.localeCompare(b.value))
+);
+
 const tabRow = useTabRow();
 const nativeSkin = useNativeSkin();
 const currentProjectStore = useCurrentProject();
@@ -196,7 +203,33 @@ const onlyHome = computed(() => {
 });
 useAppMenus(() => props.yamlConfig);
 
-const toggleEnvironmentDropdown = () => (showEnvironmentDropdown.value = !showEnvironmentDropdown.value);
+const useNativePopup = computed(
+    () => nativeSkin.value || (isTerminal.value && (appPlatform === 'darwin' || appPlatform === 'win32'))
+);
+
+const toggleEnvironmentDropdown = async (event: MouseEvent) => {
+    if (!useNativePopup.value) {
+        showEnvironmentDropdown.value = !showEnvironmentDropdown.value;
+        return;
+    }
+    const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
+    const picked: string | null = await window.ipcRenderer.invoke('menu:popup', {
+        x: rect.left,
+        y: rect.bottom + 4,
+        items: [
+            { label: 'Add / Toggle Tab', enabled: false },
+            ...viewItems.value.map((env) => ({
+                id: env.value,
+                label: formattedScreenName(env.value),
+                checked: Boolean(screenStore.get(env.value))
+            }))
+        ]
+    });
+    const env = viewItems.value.find((item) => item.value === picked);
+    if (!env) return;
+    if (screenStore.get(env.value)) closeTab(env.value);
+    else onEnvironmentSelected(env);
+};
 
 const onEnvironmentSelected = (environment) => {
     emit('environmentSelected', environment);
@@ -445,16 +478,44 @@ const isPill = computed(() => props.inNavbar && !settingsStore.settings.theme?.s
                     </span>
                 </button>
             </div>
+
+            <Teleport
+                defer
+                to="#ld-mac-add-tab"
+                :disabled="!tabRow || !onlyHome || !inNavbar"
+            >
+                <button
+                    v-if="
+                        nativeSkin &&
+                        !isTerminal &&
+                        !onboarding.active &&
+                        (viewItems.length > 0 ||
+                            availableEnvironments.length > 0 ||
+                            currentProjectStore.projectInfo?.path)
+                    "
+                    type="button"
+                    class="ld-tab-add shrink-0 inline-flex items-center gap-1 cursor-pointer select-none"
+                    aria-label="Add Tab"
+                    title="Add / Toggle Tab"
+                    aria-haspopup="menu"
+                    data-add-env-button
+                    @click="toggleEnvironmentDropdown"
+                >
+                    <PlusIcon class="size-3.5" />
+                    <span v-if="!onlyHome">Tab</span>
+                </button>
+            </Teleport>
         </div>
 
         <Teleport
-            v-if="isTerminal && !nativeSkin"
+            v-if="!nativeSkin"
+            :key="isTerminal ? 'terminal' : 'navbar'"
             defer
-            to="#terminal-navbar-actions"
+            :to="isTerminal ? '#terminal-navbar-actions' : '#navbar-actions'"
             :disabled="!inNavbar"
         >
             <div
-                v-if="availableEnvironments.length > 0 || currentProjectStore.projectInfo?.path"
+                v-if="availableEnvironments.length > 0 || (isTerminal && currentProjectStore.projectInfo?.path)"
                 class="flex items-center shrink-0"
             >
                 <button

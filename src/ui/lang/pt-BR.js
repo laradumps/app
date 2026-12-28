@@ -404,7 +404,7 @@ export default {
         waiting: 'itens novos',
         connections: 'Conexões',
         new_items: '{count} novos',
-        info: 'Info e observers do projeto',
+        info: 'Info do projeto',
         idle_hint: 'um observer está ligado sem uso',
         runs_in: 'Roda em',
         runtime: {
@@ -417,7 +417,6 @@ export default {
         folder: 'Pasta',
         last_entry: 'Última entrada',
         no_entries: 'Nenhuma ainda',
-        no_config: 'laradumps.yaml não existe ou não pôde ser lido.',
         idle: '{name} está ligado: {count} entrada, e a aba não é aberta há {time}. | {name} está ligado: {count} entradas, e a aba não é aberta há {time}.',
         turn_off: 'Desligar',
         remove_title: 'Remover projeto',

@@ -404,7 +404,7 @@ export default {
         waiting: 'new items',
         connections: 'Connections',
         new_items: '{count} new',
-        info: 'Project info and observers',
+        info: 'Project info',
         idle_hint: 'an observer is on without use',
         runs_in: 'Runs in',
         runtime: {
@@ -417,7 +417,6 @@ export default {
         folder: 'Folder',
         last_entry: 'Last entry',
         no_entries: 'None yet',
-        no_config: 'laradumps.yaml is missing or cannot be read.',
         idle: '{name} is on: {count} entry, and its tab was not opened for {time}. | {name} is on: {count} entries, and its tab was not opened for {time}.',
         turn_off: 'Turn off',
         remove_title: 'Remove project',

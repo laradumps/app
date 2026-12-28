@@ -4,12 +4,11 @@ import type { IpcRendererEvent } from 'electron';
 import { useI18n } from 'vue-i18n';
 import { InformationCircleIcon } from '@heroicons/vue/24/outline';
 import { ipc } from '@/ipc/client';
-import { isSpecialEnvironment } from '@/constants';
 import { useObserverSwitches } from '@/composables/useObserverSwitches';
 import { useProjectShelfStore } from '@/store/project-shelf';
 import { useScreenStore } from '@/store/screen';
 import { useSplitPanesStore } from '@/store/split-panes';
-import { idleObservers, lastEntryAt, markOpened, totalOf } from '@/utils/projectActivity';
+import { idleObservers, lastEntryAt, markOpened } from '@/utils/projectActivity';
 import { useCurrentProject } from '@ui/stores/current-project';
 
 type Observer = { value: string; name: string; selected: boolean };
@@ -68,9 +67,6 @@ const ago = computed(() => {
     if (seconds < 3600) return format.format(-Math.round(seconds / 60), 'minute');
     return format.format(-Math.round(seconds / 3600), 'hour');
 });
-const rows = computed(() =>
-    observers.value.map((observer) => ({ ...observer, total: now.value && totalOf(path.value, observer.value) }))
-);
 const nameOf = (value: string) => observers.value.find((observer) => observer.value === value)?.name ?? value;
 
 const look = () => {
@@ -83,18 +79,15 @@ watch([() => shelfStore.shown, visible], ([shown, screens], [before, left]) => {
     now.value = Date.now();
 });
 
-const turn = (value: string, on: boolean) => {
-    const observer = observers.value.find((item) => item.value === value);
-    if (observer) observer.selected = on;
-    setObserver(value, on);
-};
 const turnOff = (value: string) => {
-    turn(value, false);
+    const observer = observers.value.find((item) => item.value === value);
+    if (observer) observer.selected = false;
+    setObserver(value, false);
     panel.value?.focus();
 };
 
 const onObservers = (_event: IpcRendererEvent, list: Observer[]) => {
-    if (Array.isArray(list)) observers.value = list.filter(({ value }) => !isSpecialEnvironment(value));
+    if (Array.isArray(list)) observers.value = list;
 };
 
 const close = (refocus = false) => {
@@ -222,32 +215,6 @@ onUnmounted(() => {
                     >
                         {{ $t('projects.turn_off') }}
                     </button>
-                </div>
-                <div class="mt-3 border-t border-base-content/10 pt-2">
-                    <p
-                        v-if="!rows.length"
-                        class="text-base-content/70"
-                    >
-                        {{ $t('projects.no_config') }}
-                    </p>
-                    <label
-                        v-for="row in rows"
-                        :key="row.value"
-                        class="-mx-1.5 flex h-7 cursor-pointer items-center gap-2 rounded-md px-1.5 hover:bg-base-content/8"
-                    >
-                        <span class="flex-1 truncate capitalize">{{ row.name }}</span>
-                        <span
-                            v-if="row.total"
-                            class="tabular-nums text-ld-xs text-base-content/70"
-                            >{{ number(row.total) }}</span
-                        >
-                        <input
-                            type="checkbox"
-                            class="toggle toggle-xs toggle-accent shrink-0"
-                            :checked="row.selected"
-                            @change="turn(row.value, ($event.target as HTMLInputElement).checked)"
-                        />
-                    </label>
                 </div>
             </div>
         </div>
