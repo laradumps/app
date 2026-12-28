@@ -46,6 +46,8 @@ export type BrainStoreState = {
     brains: Record<string, BrainWorkflow>;
 };
 
+const UNNAMED = 'Unnamed workflow';
+
 export const useBrainStore = defineStore('brainStore', {
     state: (): BrainStoreState => ({
         brains: {}
@@ -53,10 +55,12 @@ export const useBrainStore = defineStore('brainStore', {
 
     actions: {
         addOrUpdateBrain(payload: any) {
-            const runWorkflowId = String(payload.brain.run_workflow_id);
+            if (!payload.brain || typeof payload.brain !== 'object') return;
+
+            const runWorkflowId = String(payload.brain.run_workflow_id ?? payload.id);
 
             const eventType = payload.brain.type;
-            const className = payload.brain.className || null;
+            const className = payload.brain.className ? String(payload.brain.className) : null;
             const applicationPath = payload.application_path || null;
             const ideHandle: IdeHandle | undefined = payload.ide_handle;
 
@@ -81,7 +85,13 @@ export const useBrainStore = defineStore('brainStore', {
             this._removeOldestBrainsIfExceedsLimit();
 
             if (!this.brains[runWorkflowId]) {
-                this.initializeBrainWorkflow(runWorkflowId, applicationPath, className, microtime, ideHandle);
+                this.initializeBrainWorkflow(
+                    runWorkflowId,
+                    applicationPath,
+                    className ?? UNNAMED,
+                    microtime,
+                    ideHandle
+                );
             }
 
             const brain = this.brains[runWorkflowId];
