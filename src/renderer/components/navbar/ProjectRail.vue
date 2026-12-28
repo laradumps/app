@@ -174,6 +174,11 @@ watch(
     { immediate: true }
 );
 
+watch(
+    () => shelfStore.shown,
+    () => nextTick(() => list.value?.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' }))
+);
+
 onMounted(() => {
     window.ipcRenderer.on('storage.get-projects-order', onOrder);
     window.ipcRenderer.send('storage.get-projects-order');
@@ -194,7 +199,7 @@ onUnmounted(() => {
         ref="list"
         data-ld-part="project-rail"
         :aria-label="$t('projects.title')"
-        class="relative flex w-13 shrink-0 flex-col items-center gap-3 overflow-y-auto border-r border-base-content/10 py-3"
+        class="relative flex w-13 shrink-0 flex-col items-center gap-3 overflow-y-auto [scrollbar-width:none] border-r border-base-content/10 py-3"
         @keydown.left.exact.prevent.stop
         @keydown.right.exact.prevent.stop="focusTabs()"
     >
@@ -229,7 +234,7 @@ onUnmounted(() => {
                         : project.title
                 "
                 :aria-current="project.path === shelfStore.shown ? 'true' : undefined"
-                class="relative flex size-8 shrink-0 items-center justify-center rounded-lg text-ld-sm font-semibold focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-base-content"
+                class="relative flex size-8 shrink-0 scroll-my-3 items-center justify-center rounded-lg text-ld-sm font-semibold focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-base-content"
                 :class="[
                     project.path === shelfStore.shown
                         ? 'bg-base-content/10 text-base-content outline-2 outline-offset-1 outline-primary'

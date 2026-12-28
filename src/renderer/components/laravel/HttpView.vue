@@ -8,12 +8,17 @@ import { httpRequestsOf } from '../../../lens/http-calls';
 import { usePayloadStore } from '@ui/stores/payload';
 import type { Payload } from '@ui/types/Payload';
 import { computed } from 'vue';
+import { useProjectShelfStore } from '@/store/project-shelf';
 import { useRequestSelection } from '@/composables/useRequestSelection';
 
 const payloadStore = usePayloadStore();
+const shelfStore = useProjectShelfStore();
 const items = computed(() => payloadStore.get('http') as Payload[]);
 const grouped = computed(() => httpRequestsOf(items.value));
-const { selectedId, newCount, select, selectLatest, markSeen } = useRequestSelection(grouped);
+const { selectedId, newCount, select, selectLatest, markSeen } = useRequestSelection(
+    grouped,
+    () => `http ${shelfStore.shown}`
+);
 
 const shown = computed(() => (selectedId.value ? (grouped.value.byRequest.get(selectedId.value) ?? []) : items.value));
 const emptySet = new Set<string>();

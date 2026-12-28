@@ -1241,6 +1241,9 @@ html[data-platform='darwin'] :focus-visible:not(input, textarea, select, [conten
     outline: 3px solid color-mix(in srgb, var(--ld-accent, var(--color-primary)) 55%, transparent);
     outline-offset: 1px;
 }
+html[data-platform] [data-ld-part='tabs'] [data-ld-part='tab']:focus-visible {
+    outline-offset: -3px;
+}
 html[data-platform='darwin'] ::selection {
     background: color-mix(in srgb, var(--ld-accent, var(--color-primary)) 35%, transparent);
 }

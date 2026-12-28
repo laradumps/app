@@ -9,12 +9,17 @@ import { requestsOf } from '@/utils/queryRequests';
 import { usePayloadStore } from '@ui/stores/payload';
 import type { Payload } from '@ui/types/Payload';
 import { computed } from 'vue';
+import { useProjectShelfStore } from '@/store/project-shelf';
 import { useRequestSelection } from '@/composables/useRequestSelection';
 
 const payloadStore = usePayloadStore();
+const shelfStore = useProjectShelfStore();
 const items = computed(() => payloadStore.get('queries') as Payload[]);
 const grouped = computed(() => requestsOf(items.value));
-const { selectedId, newCount, select, selectLatest, markSeen } = useRequestSelection(grouped);
+const { selectedId, newCount, select, selectLatest, markSeen } = useRequestSelection(
+    grouped,
+    () => `queries ${shelfStore.shown}`
+);
 
 const queryCount = computed(() => items.value.filter((item) => !item.queries?.transaction).length);
 const shown = computed(() => (selectedId.value ? (grouped.value.byRequest.get(selectedId.value) ?? []) : items.value));
