@@ -25,6 +25,7 @@ import { appPlatform } from '../../../shared/platform';
 import { useOnboardingStore } from '@/store/onboarding';
 import { useCurrentProject } from '@ui/stores/current-project';
 import { useProjectShelfStore } from '@/store/project-shelf';
+import { focusRail } from '@/composables/useProjectRail';
 
 const props = defineProps<{
     environments?: Environment[];
@@ -151,6 +152,7 @@ const onKeydownNavigate = (e: KeyboardEvent) => {
     if (!direction) return;
 
     e.preventDefault();
+    if (direction === -1 && navigableScreens()[0]?.screen_name === screenStore.screen && focusRail()) return;
     navigateScreens(direction);
     if (target?.closest('[role="tab"]')) focusActiveTab();
 };

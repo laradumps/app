@@ -42,7 +42,7 @@ const {
 } = useProjectSwitching({
     onActivate: () => {
         projectInstallRef.value?.closeModal();
-        if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+        if (!document.activeElement?.closest('[data-ld-part="project-rail"]')) closeMenu();
     },
     onAdded: async () => {
         if (onboarding.active) return;
