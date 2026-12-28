@@ -1,4 +1,5 @@
 <script lang="ts" setup>
+import { useColorStore } from '@ui/stores/colors';
 import { usePayloadStore } from '@ui/stores/payload';
 import { useScreenStore } from '@/store/screen';
 import { Payload } from '@ui/types/Payload';
@@ -26,6 +27,7 @@ const props = withDefaults(
     }
 );
 
+const colorStore = useColorStore();
 const payloadStore = usePayloadStore();
 const screenStore = useScreenStore();
 const listScreen = computed(() => props.screenName ?? screenStore.screen);
@@ -125,6 +127,7 @@ const stickyClass = computed(() => (nativeSkin.value ? 'sticky top-0' : 'sticky 
             <NoMatches
                 v-if="showEmpty && screenDumpCount > 0"
                 class="flex-1"
+                @clear="colorStore.clear()"
             />
             <EmptyHero
                 v-else-if="showEmpty"

@@ -1,17 +1,14 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { useColorStore } from '@ui/stores/colors';
 import { useGlobalSearchStore } from '@ui/stores/global-search';
 
 const emit = defineEmits<{ (e: 'clear'): void }>();
 
 const searchStore = useGlobalSearchStore();
-const colorStore = useColorStore();
 const term = computed(() => searchStore.search.trim());
 
 const clear = () => {
     searchStore.clear();
-    colorStore.colors = [];
     emit('clear');
 };
 </script>

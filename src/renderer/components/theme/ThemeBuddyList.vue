@@ -5,23 +5,16 @@ import ThemeBuddyGroups from '@/components/theme/ThemeBuddyGroups.vue';
 import { useColorStore } from '@ui/stores/colors';
 import { usePayloadStore } from '@ui/stores/payload';
 import { useScreenStore } from '@/store/screen';
-import { useTailLogStore } from '@/store/tail-log';
-import { useSettingsStore } from '@ui/stores/settings';
 import { COLOR_DOT, DUMP_COLORS } from '@/utils/dumpColors';
 
 const { t } = useI18n();
 const colorStore = useColorStore();
 const payloadStore = usePayloadStore();
 const screenStore = useScreenStore();
-const tailLogStore = useTailLogStore();
-const settingsStore = useSettingsStore();
 
 // A color is "online" while the current screen has entries of it; clicking it toggles the same color filter as the header dots.
 const buddies = computed(() => {
-    const entries: { color?: string }[] =
-        screenStore.screen === 'logs' && settingsStore.settings.tail_log_enabled
-            ? Object.values(tailLogStore.entries)
-            : payloadStore.get(screenStore.screen);
+    const entries: { color?: string }[] = payloadStore.get(screenStore.screen);
 
     return DUMP_COLORS.map((color) => ({
         id: color,

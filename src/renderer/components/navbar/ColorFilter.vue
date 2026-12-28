@@ -3,14 +3,21 @@ import { computed } from 'vue';
 import { useThemeLayout } from '@ui/composables/useThemeLayout';
 import { useColorStore } from '@ui/stores/colors';
 import { usePayloadStore } from '@ui/stores/payload';
+import { useScreenStore } from '@/store/screen';
+import { useSplitPanesStore } from '@/store/split-panes';
 import { COLOR_DOT, filterableColors } from '@/utils/dumpColors';
 
 const { layout } = useThemeLayout();
 const colorStore = useColorStore();
 const payloadStore = usePayloadStore();
+const screenStore = useScreenStore();
+const splitPanesStore = useSplitPanesStore();
 
+const onlyLogs = computed(() => screenStore.screen === 'logs' && !splitPanesStore.splitConfig);
 const colors = computed(() =>
-    layout.value.sidebar === 'buddies' ? [] : filterableColors(payloadStore.payload, colorStore.colors)
+    layout.value.sidebar === 'buddies' || onlyLogs.value
+        ? []
+        : filterableColors(payloadStore.payload, colorStore.colors)
 );
 const isOn = (color: string) => colorStore.colors.includes(color);
 </script>

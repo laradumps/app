@@ -14,7 +14,6 @@ import { Log, useLogStore } from '@/store/logs';
 import { useTailLogStore } from '@/store/tail-log';
 import ViewToolbar from '@/components/common/ViewToolbar.vue';
 import PauseBanner from '@/components/common/PauseBanner.vue';
-import { useColorStore } from '@ui/stores/colors';
 import ThemeBuddyGroups from '@/components/theme/ThemeBuddyGroups.vue';
 import { useThemeLayout } from '@ui/composables/useThemeLayout';
 import { useScreenStore } from '@/store/screen';
@@ -32,7 +31,7 @@ import LogOption from '@/components/laravel/LogOption.vue';
 import TailFilePicker from '@/components/laravel/TailFilePicker.vue';
 import { BUCKET_DOT, showOrigin } from '@/components/laravel/logRow';
 import { matchesLogSearch } from '@ui/utils/searchMatchers';
-import { levelClasses, levelBucket, LEVEL_BUCKETS, type LevelBucket } from '@ui/utils/logLevel';
+import { filterableLevels, levelClasses, levelBucket, type LevelBucket } from '@ui/utils/logLevel';
 import { useSettingsStore } from '@ui/stores/settings';
 import { useCurrentProject } from '@ui/stores/current-project';
 import { useConfirm } from '@/composables/useConfirm';
@@ -40,7 +39,6 @@ import { useI18n } from 'vue-i18n';
 
 const logStore = useLogStore();
 const tailLogStore = useTailLogStore();
-const colorStore = useColorStore();
 const globalSearchStore = useGlobalSearchStore();
 const pauseLogsStore = usePauseLogsStore();
 const settingsStore = useSettingsStore();
@@ -85,6 +83,7 @@ const bucketCounts = computed(() =>
         { error: 0, warning: 0, info: 0, debug: 0 } as Record<LevelBucket, number>
     )
 );
+const levels = computed(() => filterableLevels(bucketCounts.value, levelFilter.value));
 
 const { layout } = useThemeLayout();
 const screenStore = useScreenStore();
@@ -104,9 +103,6 @@ const logs = computed(() => {
     const term = globalSearchStore.search.toLowerCase();
 
     return Object.values(sourceLogs.value)
-        .filter(
-            (log) => !(colorStore.colors.length > 0 && !levelsInSidebar.value) || colorStore.colors.includes(log.color)
-        )
         .filter((log) => matchesLogSearch(log, term))
         .filter((log) => levelFilter.value === null || levelBucket(log.level) === levelFilter.value)
         .map((log) => ({ log, time: new Date(log.created_at || 0).getTime() }))
@@ -282,10 +278,7 @@ const chipClass = (bucket: LevelBucket | null) => [
         ? bucket === null
             ? 'bg-base-content/14 text-base-content'
             : BUCKET_ACTIVE_PILL[bucket]
-        : [
-              'hover:bg-base-content/[0.06] hover:text-base-content',
-              bucket !== null && bucketCounts.value[bucket] === 0 ? 'text-base-content/35' : 'text-base-content/75'
-          ]
+        : 'text-base-content/75 hover:bg-base-content/[0.06] hover:text-base-content'
 ];
 
 const bucketLabel = (bucket: LevelBucket) => bucket.charAt(0).toUpperCase() + bucket.slice(1);
@@ -361,6 +354,7 @@ const toolButton = (active: boolean) => [
 
             <template #chips>
                 <div
+                    v-if="levels.length"
                     role="group"
                     :aria-label="$t('level')"
                     class="inline-flex items-center h-6 p-0.5 gap-0.5 shrink-0"
@@ -376,7 +370,7 @@ const toolButton = (active: boolean) => [
                         <span class="font-mono text-ld-2xs opacity-75">{{ totalLogs }}</span>
                     </button>
                     <button
-                        v-for="bucket in LEVEL_BUCKETS"
+                        v-for="bucket in levels"
                         :key="bucket"
                         type="button"
                         :aria-pressed="levelFilter === bucket"
@@ -387,11 +381,8 @@ const toolButton = (active: boolean) => [
                     >
                         <span
                             aria-hidden="true"
-                            class="size-2 rounded-full shrink-0 transition-opacity"
-                            :class="[
-                                BUCKET_DOT[bucket],
-                                levelFilter !== bucket && bucketCounts[bucket] === 0 ? 'opacity-45' : ''
-                            ]"
+                            class="size-2 rounded-full shrink-0"
+                            :class="BUCKET_DOT[bucket]"
                         ></span>
                         <span class="font-mono text-ld-2xs">{{ bucketCounts[bucket] }}</span>
                     </button>

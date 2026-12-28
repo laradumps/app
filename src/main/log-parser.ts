@@ -27,7 +27,6 @@ export interface ParsedLog {
     created_at: string;
     ide_handle: TailIdeHandle;
     code_snippet: Frame[];
-    color: string;
     queries: any[];
     requests: any[];
     channel?: string;
@@ -80,24 +79,6 @@ const KNOWN_ROOTS = 'app|src|vendor|routes|database|config|tests|bootstrap|resou
 
 export function isHeaderLine(line: string): boolean {
     return HEADER.test(line) || LEADING_TS.test(line);
-}
-
-function parseColor(level: string): string {
-    switch (level) {
-        case 'error':
-        case 'critical':
-        case 'alert':
-        case 'emergency':
-            return 'red';
-        case 'warning':
-            return 'orange';
-        case 'info':
-            return 'blue';
-        case 'notice':
-            return 'green';
-        default:
-            return 'gray';
-    }
 }
 
 function escapeHtml(value: string): string {
@@ -166,7 +147,6 @@ function parseGenericEntry(
         created_at: toIso(ts),
         ide_handle: emptyIdeHandle(projectPath),
         code_snippet: [],
-        color: parseColor(level),
         queries: [],
         requests: []
     };
@@ -320,7 +300,6 @@ export async function parseEntry(lines: string[], seq: number, projectPath: stri
             created_at: new Date().toISOString(),
             ide_handle: emptyIdeHandle(projectPath),
             code_snippet: [],
-            color: 'gray',
             queries: [],
             requests: []
         };
@@ -390,7 +369,6 @@ export async function parseEntry(lines: string[], seq: number, projectPath: stri
         created_at: toIso(ts),
         ide_handle,
         code_snippet,
-        color: parseColor(level),
         queries: [],
         requests: [],
         channel: headerMatch[2]

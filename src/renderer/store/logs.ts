@@ -14,7 +14,6 @@ export type Log = {
     created_at: Date;
     ide_handle: IdeHandle;
     code_snippet: CodeSnippet[];
-    color: string;
     queries: string[];
     requests: any[];
     related_job?: { job_id: string; display_name: string };
@@ -159,7 +158,6 @@ export const useLogStore = defineStore('logStore', {
                 created_at: payload.held_at ?? new Date(),
                 code_snippet,
                 ide_handle,
-                color: this._parseColor(log_application.level),
                 queries: log_application.queries || [],
                 requests: log_application.request || [],
                 related_job: payload.related_job || undefined,
@@ -179,23 +177,6 @@ export const useLogStore = defineStore('logStore', {
                       }
                     : {})
             });
-        },
-        _parseColor(level: string) {
-            switch (level) {
-                case 'error':
-                case 'critical':
-                case 'alert':
-                case 'emergency':
-                    return 'red';
-                case 'warning':
-                    return 'orange';
-                case 'info':
-                    return 'blue';
-                case 'notice':
-                    return 'green';
-                default:
-                    return 'gray';
-            }
         }
     }
 });
