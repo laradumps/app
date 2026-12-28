@@ -173,6 +173,10 @@ const handleCloseSplit = () => {
 
 const splitEmptyCount = ref(0);
 const splitSize = computed(() => settingsStore.settings.split_pane_size ?? 50);
+const previewSpace = computed(() => {
+    const space = `${100 - splitSize.value}%`;
+    return { right: { right: space }, bottom: { bottom: space } }[splitPanesStore.dragPreview?.zone ?? ''];
+});
 const titleInTabRow = computed(() => hasNavbar && macNative.value && !isTerminal.value && splitPanesStore.sideBySide);
 const splitActive = computed(() => Boolean(splitPanesStore.splitConfig?.active));
 provide('sharedBackdrop', {
@@ -191,7 +195,7 @@ provide('sharedBackdrop', {
         :class="{ absolute: !inScreenWindow }"
         class="flex overflow-hidden flex-col flex-1 right-0 left-0 h-fill-available"
     >
-        <DropZones />
+        <DropZones :size="splitSize" />
 
         <div
             v-if="inScreenWindow"
@@ -323,7 +327,10 @@ provide('sharedBackdrop', {
                 </div>
 
                 <div v-else>
-                    <div class="flex flex-col flex-1 absolute inset-0 overflow-hidden">
+                    <div
+                        class="flex flex-col flex-1 absolute inset-0 overflow-hidden"
+                        :style="previewSpace"
+                    >
                         <main class="flex flex-col flex-1 h-full min-h-0">
                             <div>
                                 <Teleport

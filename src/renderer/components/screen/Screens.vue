@@ -603,10 +603,13 @@ const isPill = computed(() => props.inNavbar && !settingsStore.settings.theme?.s
 }
 
 .ld-tab.is-dragging {
-    opacity: 0.75;
+    opacity: 0.6;
+    cursor: grabbing !important;
+}
+
+.ld-tab.is-dragging:not(.is-pill) {
     background-color: color-mix(in oklab, var(--ld-accent, var(--color-primary)) 16%, transparent) !important;
     box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--ld-accent, var(--color-primary)) 55%, transparent) !important;
-    cursor: grabbing !important;
 }
 
 .no-scrollbar::-webkit-scrollbar {

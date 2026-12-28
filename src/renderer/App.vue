@@ -43,6 +43,11 @@ const currentProjectStore = useCurrentProject();
 const mcpStore = useMcpStore();
 const onboarding = useOnboardingStore();
 const splitPanesStore = useSplitPanesStore();
+const tabRowSpace = computed(() =>
+    splitPanesStore.dragPreview?.zone === 'right' && !splitPanesStore.sideBySide
+        ? { paddingRight: `${100 - (settingsStore.settings.split_pane_size ?? 50)}%` }
+        : undefined
+);
 const { layout, isTerminal } = useThemeLayout();
 
 const { t } = useI18n();
@@ -263,6 +268,7 @@ onMounted(() => {
                         v-show="macNative && !onboarding.active && !pageOpen()"
                         id="ld-mac-navigation"
                         :data-split-title="splitPanesStore.sideBySide || undefined"
+                        :style="tabRowSpace"
                         class="ld-titlebar"
                         data-ld-part="tabs"
                     >
