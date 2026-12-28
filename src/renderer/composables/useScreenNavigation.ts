@@ -148,6 +148,12 @@ export function useScreenNavigation() {
         }
     };
 
+    const hasEntries = (screenName: string): boolean => {
+        if (screenName === 'logs') return Object.keys(logStore.all).length > 0;
+        if (screenName === 'profiler') return Object.keys(profileStore.profiles).length > 0;
+        return payloadStore.get(screenName).length > 0;
+    };
+
     const handleAddScreen = (event: Event) => {
         const detail: Environment = (event as CustomEvent).detail;
         const screenName = detail.value;
@@ -160,7 +166,7 @@ export function useScreenNavigation() {
                 pinned: false,
                 new_window: false
             });
-        } else {
+        } else if (!hasEntries(screenName)) {
             screenStore.remove(screenName);
         }
     };

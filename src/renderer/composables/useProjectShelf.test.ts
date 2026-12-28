@@ -375,3 +375,15 @@ test('a detached Logs window of a project off screen gets its new logs once each
     entry('l3', 'same');
     assert.deepEqual(Object.keys(windowUpdates().at(-1).logs), ['log_l1', 'log_l2']);
 });
+
+test('a watcher turned off in the project file closes only a tab with nothing in it', async () => {
+    const turnedOff = (value: string) => nav.handleAddScreen({ detail: { value, selected: false } });
+    app.useScreenStore().add({ screen_name: 'mail', raise_in: 0, visible: true, pinned: false, new_window: false });
+    send(B, 'b1', { to_screen: { screen_name: 'queries', raise_in: 0, new_window: false } });
+    await open(B);
+
+    turnedOff('queries');
+    turnedOff('mail');
+    assert.equal(visible('queries'), true);
+    assert.equal(visible('mail'), undefined);
+});
