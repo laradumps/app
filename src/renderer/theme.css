@@ -974,6 +974,9 @@ html[data-fluent] .ld-win-titlebar > .ld-page-title {
     order: -5;
     font-size: var(--win-text-body);
 }
+html[data-fluent] .ld-win-titlebar > [data-ld-part='rail-toggle'] {
+    order: -5;
+}
 html[data-fluent] .ld-win-titlebar > .ld-win-project {
     order: -4;
     padding-inline: 4px 6px;

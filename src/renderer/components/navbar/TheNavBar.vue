@@ -15,10 +15,13 @@ import IconPin from '@/components/Icons/IconPin.vue';
 import IconPlug from '@/components/Icons/IconPlug.vue';
 import ToolbarIcon from '@/components/Icons/ToolbarIcon.vue';
 import { useMcpStatus } from '@/composables/useMcpStatus';
+import RailToggle from '@/components/navbar/RailToggle.vue';
+import { useProjectRail } from '@/composables/useProjectRail';
 import SshChip from '@/components/navbar/SshChip.vue';
 import ColorFilter from '@/components/navbar/ColorFilter.vue';
 
 const macNative = useMacNative();
+const { canCollapse } = useProjectRail();
 const winNative = useWindowsNative();
 const sshStore = useSSHStore();
 const xDebugStore = useXDebug();
@@ -61,6 +64,11 @@ const clearScreen = () => window.dispatchEvent(new Event('ld-clear-screen'));
         :class="{ 'ld-titlebar-page': pageOpen(), 'ld-mac-toolbar': macNative, 'ld-win-titlebar': winNative }"
         :style="{ height: titlebarHeight + 'px' }"
     >
+        <RailToggle
+            v-if="canCollapse"
+            v-show="!pageOpen()"
+            :style="trafficLightSpace"
+        />
         <!-- v-show: HomeView teleports the dump tabs and actions here and stays mounted under a page. -->
         <div
             v-if="winNative"
@@ -73,13 +81,13 @@ const clearScreen = () => window.dispatchEvent(new Event('ld-clear-screen'));
             v-show="!pageOpen() && !macNative"
             id="navbar-views"
             class="flex items-center self-stretch min-w-0"
-            :style="trafficLightSpace"
+            :style="canCollapse ? undefined : trafficLightSpace"
         ></div>
         <div
             v-if="macNative"
             v-show="!pageOpen()"
             class="flex items-center min-w-0"
-            :style="trafficLightSpace"
+            :style="canCollapse ? undefined : trafficLightSpace"
         >
             <NavBarProjectSwitcher variant="title" />
         </div>

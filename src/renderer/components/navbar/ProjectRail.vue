@@ -31,7 +31,10 @@ const place = (path: string, index: number) => {
     savedOrder.value = [...onRail, ...savedOrder.value.filter((name) => !onRail.includes(name))];
 };
 
-const saveOrder = () => window.ipcRenderer.send('storage.set-projects-order', [...savedOrder.value]);
+const saveOrder = () => {
+    window.ipcRenderer.send('storage.set-projects-order', [...savedOrder.value]);
+    window.ipcRenderer.send('storage.get-projects-order');
+};
 
 const onOrder = (_event: unknown, order: unknown) => {
     if (Array.isArray(order)) savedOrder.value = order;
