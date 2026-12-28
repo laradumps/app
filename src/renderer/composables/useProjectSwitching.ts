@@ -5,7 +5,7 @@ import { useCurrentProject } from '@ui/stores/current-project';
 import { isSpecialEnvironment } from '@/constants';
 import { useProjectShelf } from '@/composables/useProjectShelf';
 import { useProjectShelfStore } from '@/store/project-shelf';
-import { sameProject } from '@shared/project-path';
+import { projectKey, sameProject } from '@shared/project-path';
 
 export interface Project {
     path: string;
@@ -41,7 +41,8 @@ export function useProjectSwitching(hooks: Hooks = {}) {
     };
 
     const setActiveProject = async (project: Project, force = false) => {
-        if (project?.path && window.ipcRenderer?.invoke) {
+        const hasSent = shelfStore.senders.includes(projectKey(project?.path));
+        if (project?.path && !hasSent && window.ipcRenderer?.invoke) {
             const isCurrent = () => currentProjectStore.projectInfo?.path === project.path;
             const wasCurrent = isCurrent();
             const res = await window.ipcRenderer.invoke('storage.validate-project', {
