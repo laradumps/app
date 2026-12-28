@@ -18,6 +18,7 @@ const props = defineProps<{
     newCount?: number;
     scope?: RequestScope;
     scopeCounts?: Record<RequestScope, number>;
+    dockable?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -27,6 +28,8 @@ const emit = defineEmits<{
     (e: 'read-all'): void;
     (e: 'latest'): void;
     (e: 'scope', scope: RequestScope): void;
+    (e: 'seen'): void;
+    (e: 'dock'): void;
 }>();
 
 const open = ref(false);
@@ -156,6 +159,7 @@ onUnmounted(stopListening);
                 :new-count="newCount"
                 :scope="scope"
                 :scope-counts="scopeCounts"
+                :dockable="dockable"
                 @select="pick"
                 @latest="
                     emit('latest');
@@ -164,6 +168,11 @@ onUnmounted(stopListening);
                 @menu="(id, x, y) => emit('menu', id, x, y)"
                 @read-all="emit('read-all')"
                 @scope="emit('scope', $event)"
+                @seen="emit('seen')"
+                @dock="
+                    close(true);
+                    emit('dock');
+                "
                 @close="close(true)"
             />
         </div>
