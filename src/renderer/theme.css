@@ -1010,18 +1010,23 @@ html[data-fluent] #navbar-views .ld-tab-add:hover {
     color: var(--color-base-content);
     background-color: color-mix(in oklab, var(--color-base-content) 6%, transparent);
 }
+html[data-fluent]:not([data-theme^='ld-']) #navbar-views [role='tablist'] {
+    padding-block: 3px;
+}
+html[data-fluent]:not([data-theme^='ld-']) #navbar-views .ld-tab-add {
+    align-self: center;
+    margin-bottom: 0;
+}
 html[data-fluent]:not([data-theme^='ld-']) #navbar-views .ld-tab {
     position: relative;
     flex: 0 0 auto;
+    justify-content: center;
     min-width: 96px;
     padding-inline: 12px;
     border-start-start-radius: 6px;
     border-start-end-radius: 6px;
     font-size: var(--win-text-control);
     font-weight: 400;
-}
-html[data-fluent]:not([data-theme^='ld-']) #navbar-views [data-ld-part='tab-label-group'] {
-    flex: 1 1 auto;
 }
 html[data-fluent]:not([data-theme^='ld-']) #navbar-views [data-ld-part='tab-label'] {
     overflow: hidden;
