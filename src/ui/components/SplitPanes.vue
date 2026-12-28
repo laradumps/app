@@ -72,7 +72,7 @@ onUnmounted(() => {
             <slot name="pane-a"></slot>
         </div>
         <div
-            class="divider"
+            class="split-divider"
             role="separator"
             :aria-orientation="orientation === 'horizontal' ? 'horizontal' : 'vertical'"
             :aria-valuenow="Math.round(splitPosition)"
@@ -118,68 +118,58 @@ onUnmounted(() => {
     @apply flex-1 min-w-0 min-h-0;
 }
 
-.divider {
+.split-divider {
     position: relative;
     z-index: 40;
     flex-shrink: 0;
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 0.375rem;
+    width: 1px;
     height: 100%;
     cursor: col-resize;
     user-select: none;
-    background: transparent;
-    margin: var(--divider-m, 0);
-}
-
-.divider::before {
-    content: '';
-    position: absolute;
-    inset-block: 0;
-    left: 50%;
-    width: 1px;
-    transform: translateX(-0.5px);
     background-color: color-mix(in oklab, var(--color-base-content) 12%, transparent);
     transition: background-color 150ms ease;
 }
 
-.divider::after {
+.split-divider::before {
+    content: '';
+    position: absolute;
+    inset: 0 -3px;
+}
+
+.split-divider::after {
     content: '';
     position: relative;
-    width: 2px;
+    flex-shrink: 0;
+    width: 3px;
     height: 2rem;
     border-radius: 9999px;
-    background-color: color-mix(in oklab, var(--color-base-content) 22%, transparent);
+    background-color: color-mix(in oklab, var(--color-base-content) 30%, var(--color-base-100));
     transition: background-color 150ms ease;
     pointer-events: none;
 }
 
-.divider:hover::before,
-.divider:active::before,
-.divider:hover::after,
-.divider:active::after {
-    background-color: color-mix(in oklab, var(--ld-accent, var(--color-primary)) 65%, transparent);
+.split-divider:hover,
+.split-divider:active,
+.split-divider:hover::after,
+.split-divider:active::after {
+    background-color: var(--ld-accent, var(--color-primary));
 }
 
-.split-root.horizontal .divider {
+.split-root.horizontal .split-divider {
     width: 100%;
-    height: 0.375rem;
+    height: 1px;
     cursor: row-resize;
 }
 
-.split-root.horizontal .divider::before {
-    inset-block: auto;
-    inset-inline: 0;
-    top: 50%;
-    left: 0;
-    width: 100%;
-    height: 1px;
-    transform: translateY(-0.5px);
+.split-root.horizontal .split-divider::before {
+    inset: -3px 0;
 }
 
-.split-root.horizontal .divider::after {
+.split-root.horizontal .split-divider::after {
     width: 2rem;
-    height: 2px;
+    height: 3px;
 }
 </style>
