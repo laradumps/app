@@ -276,6 +276,21 @@ test('the rail lists senders in order, keeps the project on screen and forgets r
     assert.deepEqual(shelf.rail, [A, '/w/c']);
 });
 
+test('a project opened by hand stays on the rail, in the same place, before it sends anything', async () => {
+    const shelf = app.useProjectShelfStore();
+    await open(B);
+    assert.deepEqual(shelf.rail, [A, B]);
+    await open(A);
+    assert.deepEqual(shelf.rail, [A, B]);
+
+    send('/w/c', 'c1');
+    send(B, 'b1');
+    assert.deepEqual(shelf.rail, [A, B, '/w/c']);
+
+    app.useProjectShelf().forget(B);
+    assert.deepEqual(shelf.rail, [A, '/w/c']);
+});
+
 const toShared = { to_screen: { screen_name: 'shared', raise_in: 0, new_window: false } };
 const windowUpdates = () =>
     sent.filter(({ channel }) => channel === 'send-screen-window-update').map(({ data }) => data);
@@ -453,6 +468,7 @@ test('a page reload brings back every project, its tabs and what was on screen',
     await open(B);
     send(A, 'a3');
     log(A, 'lb');
+    await open('/w/c');
     await open(A);
     send(B, 'b2');
     app.useScreenStore().activeScreen('payments');

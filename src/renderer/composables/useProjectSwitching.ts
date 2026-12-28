@@ -53,6 +53,7 @@ export function useProjectSwitching(hooks: Hooks = {}) {
             // Another project became active while this one was being checked again.
             if (wasCurrent && !isCurrent()) return;
             if (res?.status === 'removed') {
+                forget(project.path);
                 const fallback = projects.value.find(
                     (p) => p.project !== project.project && !sameProject(p.path, project.path)
                 );

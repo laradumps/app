@@ -38,6 +38,7 @@ const bundle = await build({
 });
 
 const asked: string[] = [];
+let answer = 'cancelled';
 const listeners = new Map<string, (event: unknown, message: any) => void>();
 const storage = new Map<string, string>();
 const globals = globalThis as any;
@@ -63,7 +64,7 @@ globals.window = Object.assign(new EventTarget(), {
         off() {},
         invoke: async (channel: string, payload: { path: string }) => {
             asked.push(`${channel} ${payload.path}`);
-            return { status: 'cancelled' };
+            return { status: answer };
         }
     }
 });
@@ -82,6 +83,7 @@ const current = () => app.useCurrentProject().projectInfo?.path;
 beforeEach(() => {
     storage.clear();
     asked.length = 0;
+    answer = 'cancelled';
     app.setActivePinia(app.createPinia());
     listeners.clear();
     renderer.createApp({ setup: () => ((switching = app.useProjectSwitching()), () => null) }).mount({});
@@ -101,6 +103,16 @@ test('a project that sent nothing is still checked, and a cancelled check keeps 
     await openPath('/w/missing');
     assert.equal(current(), '/w/a');
     assert.deepEqual(asked, ['storage.validate-project /w/missing']);
+});
+
+test('a project removed because its folder is gone leaves the rail', async () => {
+    const shelf = app.useProjectShelfStore();
+    shelf.take('/w/gone');
+    shelf.take('/w/a');
+    assert.deepEqual(shelf.rail, ['/w/gone', '/w/a']);
+    answer = 'removed';
+    await openPath('/w/gone');
+    assert.deepEqual(shelf.rail, ['/w/a']);
 });
 
 test('a Windows folder saved with its last backslash is the same project as the one on the rail', async () => {

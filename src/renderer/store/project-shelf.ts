@@ -35,20 +35,25 @@ export const useProjectShelfStore = defineStore('projectShelf', {
         settled: false,
         unseen: {} as Record<string, number>,
         senders: [] as string[],
+        opened: [] as string[],
         shelves: markRaw(new Map<string, Shelf>())
     }),
     getters: {
         rail(state): string[] {
-            const { shown, senders } = state;
-            return shown && !senders.includes(shown) ? [...senders, shown] : senders;
+            const { shown, opened } = state;
+            return shown && !opened.includes(shown) ? [...opened, shown] : opened;
         }
     },
     actions: {
+        keepOnRail(path: string) {
+            if (path && !this.opened.includes(path)) this.opened.push(path);
+        },
         owns(content: Payload): boolean {
             const path = projectKey(content.application_path);
             if (!path || content.origin) return true;
             this.shown ||= path;
             if (!this.senders.includes(path)) this.senders.push(path);
+            this.keepOnRail(path);
             if (path !== this.shown) return false;
             this.settled = true;
             return true;
@@ -85,6 +90,8 @@ export const useProjectShelfStore = defineStore('projectShelf', {
             const shelf = this.shelves.get(key) ?? { messages: [], view: null };
             this.shelves.delete(key);
             delete this.unseen[key];
+            this.keepOnRail(this.shown);
+            this.keepOnRail(key);
             this.shown = key;
             this.settled = true;
             return shelf;
@@ -136,6 +143,7 @@ export const useProjectShelfStore = defineStore('projectShelf', {
             this.shelves.delete(key);
             delete this.unseen[key];
             this.senders = this.senders.filter((sender) => sender !== key);
+            this.opened = this.opened.filter((other) => other !== key);
             if (sameProject(path, this.shown)) this.shown = '';
         },
         trim(max: number): boolean {

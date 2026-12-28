@@ -120,13 +120,13 @@ export function useProjectShelf() {
     };
 
     const keepSession = () => {
-        const { shown, settled, unseen, senders, shelves } = shelfStore;
+        const { shown, settled, unseen, senders, opened, shelves } = shelfStore;
         const { detached } = screenStore;
         try {
             window.__ldIpc?.sendSync(
                 'session.keep',
                 pack({
-                    shelf: { shown, settled, unseen, senders },
+                    shelf: { shown, settled, unseen, senders, opened },
                     shelves: [...shelves],
                     view: currentView(),
                     detached,
