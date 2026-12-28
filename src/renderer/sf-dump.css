@@ -199,20 +199,30 @@ pre.sf-dump .sf-dump-default {
     word-break: break-word;
     padding: 0;
 }
+pre.sf-dump {
+    --ld-dump-number: light-dark(oklch(from #1299da 0.47 c h), #1299da);
+    --ld-dump-primary: light-dark(oklch(from var(--color-primary) min(l, 0.45) c h), var(--color-primary));
+    --ld-dump-secondary: light-dark(oklch(from var(--color-secondary) min(l, 0.45) c h), var(--color-secondary));
+}
 pre.sf-dump .sf-dump-num {
     font-weight: 500;
-    color: #1299da;
+    color: var(--ld-dump-number);
 }
 
 pre.sf-dump .sf-dump-const {
-    @apply font-medium text-secondary;
+    @apply font-medium;
+    color: var(--ld-dump-secondary);
 }
 
 pre.sf-dump .sf-dump-note {
-    @apply font-medium text-primary;
+    @apply font-medium;
+    color: var(--ld-dump-primary);
 }
 pre.sf-dump .sf-dump-ref {
-    @apply text-base-content/40;
+    color: light-dark(
+        color-mix(in oklab, var(--color-base-content) 82%, transparent),
+        color-mix(in oklab, var(--color-base-content) 40%, transparent)
+    );
 }
 pre.sf-dump .sf-dump-public {
     @apply text-base-content;
@@ -227,32 +237,29 @@ pre.sf-dump .sf-dump-private {
     @apply text-base-content;
 }
 pre.sf-dump .sf-dump-meta {
-    @apply text-primary;
+    color: var(--ld-dump-primary);
 }
 pre.sf-dump .sf-dump-key {
     @apply text-base-content/90;
 }
 
 pre.sf-dump .sf-dump-index {
-    color: #1299da;
+    color: var(--ld-dump-number);
 }
 pre.sf-dump .sf-dump-ellipsis {
-    @apply text-secondary;
+    color: var(--ld-dump-secondary);
 }
 pre.sf-dump .sf-dump-ns {
     user-select: none;
 }
 pre.sf-dump .sf-dump-ellipsis-note {
-    @apply text-primary opacity-90;
-}
-
-[data-theme='light'] pre.sf-dump .sf-dump-default {
-    color: #ff8400;
+    @apply opacity-90;
+    color: var(--ld-dump-primary);
 }
 
 [data-theme] pre.sf-dump .sf-dump-str {
     @apply font-normal;
-    color: color-mix(in oklab, var(--color-primary) 30%, var(--color-base-content));
+    color: color-mix(in oklab, var(--ld-dump-primary) 30%, var(--color-base-content));
 }
 
 /* Dump tree (utils/dumpTree.ts): same object handle under the mouse, and the text arrows of its search box. */

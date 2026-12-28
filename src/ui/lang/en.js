@@ -412,6 +412,12 @@ export default {
     load_more: 'Load more ({count})',
     empty: 'Nothing here yet',
     empty_message: 'New entries show up here as your app sends them.',
+    no_matches: {
+        search: 'No results for “{term}”',
+        filter: 'Nothing matches this filter',
+        hint: 'Entries are still here, only hidden by the filter.',
+        clear: 'Clear filter'
+    },
     list_tail: {
         waiting: 'Waiting for new entries',
         last: 'Last entry {time}'

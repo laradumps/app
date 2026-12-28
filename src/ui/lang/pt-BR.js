@@ -412,6 +412,12 @@ export default {
     load_more: 'Carregar mais ({count})',
     empty: 'Nada por aqui ainda',
     empty_message: 'Novas entradas aparecem aqui assim que sua aplicação enviar.',
+    no_matches: {
+        search: 'Nenhum resultado para “{term}”',
+        filter: 'Nada corresponde a este filtro',
+        hint: 'As entradas continuam aqui, só estão escondidas pelo filtro.',
+        clear: 'Limpar filtro'
+    },
     list_tail: {
         waiting: 'Aguardando novas entradas',
         last: 'Última entrada {time}'

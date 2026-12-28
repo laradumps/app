@@ -20,6 +20,7 @@ import { useThemeLayout } from '@ui/composables/useThemeLayout';
 import { useScreenStore } from '@/store/screen';
 import { useRowExpand } from '@ui/composables/useRowExpand';
 import EmptyHero from '@/components/app/EmptyHero.vue';
+import NoMatches from '@/components/app/NoMatches.vue';
 import ListTail from '@/components/app/ListTail.vue';
 import { useGlobalSearchStore } from '@ui/stores/global-search';
 import IconPause from '@/components/Icons/IconPause.vue';
@@ -532,7 +533,7 @@ const toolButton = (active: boolean) => [
                             :data-row-id="log.log_id"
                             tabindex="0"
                             :aria-expanded="isOpen(log.log_id)"
-                            class="ld-log-row grid items-center gap-2.5 px-3.5 py-2.5 cursor-pointer focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary"
+                            class="ld-log-row grid items-center gap-2.5 px-4 py-2.5 cursor-pointer focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary"
                             @click="toggleLogExpand(log.log_id)"
                             @keydown="onRowKeydown($event, log.log_id)"
                         >
@@ -615,6 +616,12 @@ const toolButton = (active: boolean) => [
                     :last-at="logs[0]?.created_at ?? null"
                 />
             </template>
+
+            <NoMatches
+                v-else-if="Object.keys(sourceLogs).length > 0"
+                class="h-full"
+                @clear="levelFilter = null"
+            />
 
             <EmptyHero
                 v-else

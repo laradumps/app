@@ -4,6 +4,7 @@ import { useScreenStore } from '@/store/screen';
 import { Payload } from '@ui/types/Payload';
 import DumpStream from '@ui/dumps/DumpStream.vue';
 import EmptyHero from '@/components/app/EmptyHero.vue';
+import NoMatches from '@/components/app/NoMatches.vue';
 import ListTail from '@/components/app/ListTail.vue';
 import ViewToolbar from '@/components/common/ViewToolbar.vue';
 import { computed, onMounted, onUnmounted, provide, ref } from 'vue';
@@ -121,8 +122,12 @@ const stickyClass = computed(() => (nativeSkin.value ? 'sticky top-0' : 'sticky 
                 :group-sticky-class="stickyClass"
             />
 
+            <NoMatches
+                v-if="showEmpty && screenDumpCount > 0"
+                class="flex-1"
+            />
             <EmptyHero
-                v-if="showEmpty"
+                v-else-if="showEmpty"
                 class="flex-1"
                 :screen="listScreen"
             />
