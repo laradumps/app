@@ -974,7 +974,6 @@ html[data-fluent] .ld-win-titlebar > .ld-page-title {
 html[data-fluent] .ld-win-titlebar > .ld-win-project {
     order: -4;
     padding-inline: 4px 6px;
-    -webkit-app-region: no-drag;
 }
 html[data-fluent] .ld-win-titlebar > #navbar-views {
     order: -3;

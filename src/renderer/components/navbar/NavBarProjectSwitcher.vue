@@ -180,7 +180,7 @@ const popupProjects = (event: MouseEvent) => {
         :aria-haspopup="hasRail ? undefined : 'menu'"
         :title="selectedProject.path"
         class="ld-mac-title group flex flex-col items-start min-w-0 px-1.5 -mx-1.5 py-0.5 rounded-md text-left cursor-default"
-        :class="{ 'hover:bg-current/[0.06]': !hasRail }"
+        :class="hasRail ? '[-webkit-app-region:drag]' : '[-webkit-app-region:no-drag] hover:bg-current/[0.06]'"
         v-on="hasRail ? {} : { click: popupProjects }"
     >
         <span

@@ -17,7 +17,7 @@ import { appPlatform, isViewer } from '../../../shared/platform';
 import IconPin from '@/components/Icons/IconPin.vue';
 import IconPlug from '@/components/Icons/IconPlug.vue';
 import ToolbarIcon from '@/components/Icons/ToolbarIcon.vue';
-import NavBarMCP from '@/components/navbar/NavBarMCP.vue';
+import { useMcpStatus } from '@/composables/useMcpStatus';
 import SshChip from '@/components/navbar/SshChip.vue';
 import { useOnboardingStore } from '@/store/onboarding';
 
@@ -29,6 +29,7 @@ const xDebugStore = useXDebug();
 const pauseStore = usePausePayloadStore();
 const { isAlwaysOnTop, toggleAlwaysOnTop } = useAlwaysOnTop('main');
 const hasActiveConnection = computed(() => Boolean(sshStore.listenId || xDebugStore.active));
+const { failed: mcpFailed } = useMcpStatus();
 
 const settingsStore = useSettingsStore();
 const onboarding = useOnboardingStore();
@@ -156,7 +157,7 @@ const clearScreen = () => window.dispatchEvent(new Event('ld-clear-screen'));
         </div>
         <div
             v-if="macNative && isSidebarShown"
-            class="flex items-center min-w-0"
+            class="flex items-center self-stretch min-w-0 [-webkit-app-region:drag]"
             style="margin-inline-start: 12.25rem"
         >
             <span class="text-ld-md font-semibold text-base-content select-none truncate">{{ activeScreenTitle }}</span>
@@ -170,7 +171,6 @@ const clearScreen = () => window.dispatchEvent(new Event('ld-clear-screen'));
             class="contents"
         >
             <SshChip />
-            <NavBarMCP />
         </div>
         <div
             v-show="!pageOpen()"
@@ -237,7 +237,7 @@ const clearScreen = () => window.dispatchEvent(new Event('ld-clear-screen'));
                 </button>
                 <button
                     type="button"
-                    title="Connections (Xdebug, SSH, MCP, Lens)"
+                    :title="mcpFailed ? 'MCP Server could not start' : 'Connections (Xdebug, SSH, MCP, Lens)'"
                     aria-label="Connections"
                     aria-haspopup="menu"
                     @click="openConnectionsMenu"
@@ -245,8 +245,9 @@ const clearScreen = () => window.dispatchEvent(new Event('ld-clear-screen'));
                     <span class="relative inline-flex items-center">
                         <IconPlug class="size-3.5" />
                         <span
-                            v-if="hasActiveConnection"
-                            class="absolute -top-0.5 -right-0.5 size-1.5 rounded-full bg-success"
+                            v-if="mcpFailed || hasActiveConnection"
+                            class="absolute -top-0.5 -right-0.5 size-1.5 rounded-full"
+                            :class="mcpFailed ? 'bg-error' : 'bg-success'"
                         />
                     </span>
                 </button>

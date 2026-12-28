@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useMcpStatus } from '@/composables/useMcpStatus';
 import { computed } from 'vue';
 import { Cog6ToothIcon } from '@heroicons/vue/24/outline';
 import { openSettings } from '@/composables/usePages';
@@ -19,6 +20,7 @@ const sshStore = useSSHStore();
 const xDebugStore = useXDebug();
 const { isAlwaysOnTop, toggleAlwaysOnTop } = useAlwaysOnTop('main');
 const hasActiveConnection = computed(() => Boolean(sshStore.listenId || xDebugStore.active));
+const { failed: mcpFailed } = useMcpStatus();
 const { countLabel, canClear } = useViewSummary();
 const clearShortcut = computed(() => settingsStore.settings.shortcuts?.clear_screen?.originalValue ?? 'Ctrl+L');
 
@@ -99,7 +101,7 @@ const openCommands = (event: MouseEvent) => {
         <button
             type="button"
             data-ld-action="icon"
-            title="Connections (Xdebug, SSH, MCP, Lens)"
+            :title="mcpFailed ? 'MCP Server could not start' : 'Connections (Xdebug, SSH, MCP, Lens)'"
             aria-label="Connections"
             aria-haspopup="menu"
             @click="openConnections"
@@ -107,8 +109,9 @@ const openCommands = (event: MouseEvent) => {
             <span class="relative inline-flex items-center">
                 <IconPlug class="size-4" />
                 <span
-                    v-if="hasActiveConnection"
-                    class="absolute -top-0.5 -right-0.5 size-1.5 rounded-full bg-success"
+                    v-if="mcpFailed || hasActiveConnection"
+                    class="absolute -top-0.5 -right-0.5 size-1.5 rounded-full"
+                    :class="mcpFailed ? 'bg-error' : 'bg-success'"
                 />
             </span>
         </button>

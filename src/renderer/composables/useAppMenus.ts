@@ -1,3 +1,4 @@
+import { useMcpStatus } from '@/composables/useMcpStatus';
 import { computed, onMounted, onUnmounted, watch } from 'vue';
 import { SPECIAL_ENVIRONMENTS_LIST } from '@/constants';
 import { openSettings } from '@/composables/usePages';
@@ -7,7 +8,6 @@ import { useXDebug } from '@/store/xdebug';
 import { useNativeSkin } from '@ui/composables/useWindowsNative';
 import { useCurrentProject } from '@ui/stores/current-project';
 import { useSavedDumpsStore } from '@ui/stores/saved-dumps';
-import { useSettingsStore } from '@ui/stores/settings';
 import { isOn, lensEnabled, valueAt } from '../../shared/laradumps-yaml';
 import { appPlatform } from '../../shared/platform';
 
@@ -25,7 +25,7 @@ const menuPosition = (event: Event) => {
 
 export function useAppMenus(yamlConfig: () => Record<string, any> | undefined) {
     const nativeSkin = useNativeSkin();
-    const settingsStore = useSettingsStore();
+    const mcp = useMcpStatus();
     const savedStore = useSavedDumpsStore();
     const currentProjectStore = useCurrentProject();
     const xDebugStore = useXDebug();
@@ -104,16 +104,16 @@ export function useAppMenus(yamlConfig: () => Record<string, any> | undefined) {
     };
 
     const openConnectionsMenu = async (event: Event) => {
-        const mcpLabel = settingsStore.settings.mcp_enabled
-            ? `MCP Server (:${settingsStore.settings.mcp_port || 3002})`
-            : 'MCP Server (Off)';
+        const mcpLabel = !mcp.enabled.value
+            ? 'MCP Server (Off)'
+            : `MCP Server (${mcp.failed.value ? 'could not start on ' : ''}:${mcp.port.value})`;
         const picked: string | null = await window.ipcRenderer.invoke('menu:popup', {
             ...menuPosition(event),
             items: [
                 { id: 'xdebug', label: 'Xdebug', checked: xDebugStore.active },
                 { label: 'SSH', submenu: sshItems() },
                 { separator: true },
-                { id: '__mcp', label: mcpLabel, checked: Boolean(settingsStore.settings.mcp_enabled) },
+                { id: '__mcp', label: mcpLabel, checked: mcp.enabled.value && !mcp.failed.value },
                 ...(hasProject.value ? [{ id: LENS_ITEM, label: 'Lens', checked: lensOn.value }] : [])
             ]
         });
