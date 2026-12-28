@@ -6,6 +6,7 @@ import { useToastStore } from '@ui/stores/toast';
 import { useSettingsSave } from '@/composables/useSettingsSave';
 import McpToolsTable from './McpToolsTable.vue';
 import SettingsRow from '../SettingsRow.vue';
+import { DEFAULT_PORT, serverPorts } from '@shared/server-ports';
 
 const settingsStore = useSettingsStore();
 const mcpStore = useMcpStore();
@@ -47,7 +48,11 @@ onMounted(async () => {
     mcpServerPath.value = await window.ipcRenderer.invoke('get-mcp-server-path');
 });
 
-const stdioCommand = () => `node ${mcpServerPath.value} --port=${settingsStore.settings.mcp_port}`;
+const stdioCommand = () => {
+    const [port] = serverPorts(settingsStore.settings.server_ports);
+    const appPort = port === DEFAULT_PORT ? '' : ` --app-port=${port}`;
+    return `node ${mcpServerPath.value} --port=${settingsStore.settings.mcp_port}${appPort}`;
+};
 
 const saveMcpSettings = async () => {
     await save();

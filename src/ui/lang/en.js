@@ -104,6 +104,10 @@ export default {
         show_badge_count: 'Show unread count',
         show_dump_notifications: 'Show dump notifications',
         show_ssh_button: 'Show SSH Button',
+        server_ports: 'Ports',
+        server_ports_invalid: 'Use numbers from 1024 to 65535, separated by commas. The MCP port is taken.',
+        server_port_busy: 'Port {port} is in use by another program.',
+        server_port_failed: 'Port {port} could not be opened ({error}).',
         server_token: 'Server token',
         server_token_regenerate: 'Regenerate',
         server_token_copied: 'Token copied',
@@ -157,6 +161,8 @@ export default {
             keep_per_view: 'When a view is full, the oldest entry goes first.',
             scroll_direction: 'Where the list jumps when a dump arrives.',
             show_badge_count: 'Number of unread dumps on the app icon.',
+            server_ports:
+                'The app receives on all of them at once, separated by commas. A project sends to the app.port of its laradumps.yaml.',
             server_token:
                 'Clients outside this machine (Docker, VM, another host) send it as app.token in laradumps.yaml. It starts as 123456, the value ds:init writes, which only works from this machine and Docker. For a VM or another host, set your own here and in laradumps.yaml.',
             ide_handler: 'Editor that opens files from a dump.'
@@ -217,7 +223,7 @@ export default {
         live: 'live',
         paused: 'paused',
         paused_hint: 'Paused: new dumps are ignored. Click to resume.',
-        live_hint: 'Listening on :9191. Click to pause.',
+        live_hint: 'Listening on {address}. Click to pause.',
         commands: 'Commands'
     },
     confirm: {
@@ -312,7 +318,7 @@ export default {
             connection_hint: 'A test dump from your project to this app.',
             connection_missing: 'The test dump did not arrive',
             connection_missing_hint:
-                'Your project could not reach `127.0.0.1:9191`. If it runs in Docker or a VM, check `app.host` in laradumps.yaml.',
+                'Your project could not reach `{address}`. If it runs in Docker or a VM, check `app.host` in laradumps.yaml.',
             test_again: 'Test again',
             log: 'Setup log'
         },

@@ -2,11 +2,13 @@
 import { CommandLineIcon } from '@heroicons/vue/24/outline';
 import { useOnboardingStore } from '@/store/onboarding';
 import { usePausePayloadStore } from '@/store/pauses';
+import { useSettingsStore } from '@ui/stores/settings';
 import { tinkerCommand } from '@/utils/onboarding';
 import CopyCode from './CopyCode.vue';
 import OnboardingRow from './OnboardingRow.vue';
 
 const onboarding = useOnboardingStore();
+const settingsStore = useSettingsStore();
 const pauseStore = usePausePayloadStore();
 </script>
 
@@ -41,7 +43,7 @@ const pauseStore = usePausePayloadStore();
             {{
                 pauseStore.is_paused
                     ? $t('welcome.paused')
-                    : $t('onboarding.dump.waiting', { address: '127.0.0.1:9191' })
+                    : $t('onboarding.dump.waiting', { address: settingsStore.serverAddress })
             }}
         </p>
     </div>

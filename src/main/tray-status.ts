@@ -13,9 +13,8 @@ export const passesHibernation = (type: string): boolean => isUserDump(type) || 
 export const trayCount = (count: number): string => (count <= 0 ? '' : count > 99 ? '99+' : String(count));
 
 export type StatusInput = {
-    listening: boolean;
+    ports: { port: number; error: string }[];
     hibernating?: boolean;
-    listenError?: string;
     paused?: boolean;
     lastDumpAt?: number;
     lens?: boolean;
@@ -35,13 +34,19 @@ export const ago = (ms: number): string => {
 };
 
 const appRow = (s: StatusInput, now: number): StatusRow => {
-    if (!s.listening) {
-        const detail = s.listenError === 'EADDRINUSE' ? 'not receiving · port 9191 in use' : 'not receiving';
+    const failed = s.ports.filter(({ error }) => error);
+    if (failed.length === s.ports.length) {
+        const busy = failed.filter(({ error }) => error === 'EADDRINUSE').map(({ port }) => port);
+        const detail = busy.length ? `not receiving · port ${busy.join(', ')} in use` : 'not receiving';
         return { label: 'App', detail, tone: 'bad' };
     }
     const last = s.lastDumpAt ? `last dump ${ago(now - s.lastDumpAt)}` : 'no dumps yet';
     if (s.hibernating) return { label: 'App', detail: `hibernating, ds() only · ${last}`, tone: 'ok' };
     if (s.paused) return { label: 'App', detail: `paused · ${last}`, tone: 'warn' };
+    if (failed.length) {
+        const closed = failed.map(({ port }) => port).join(', ');
+        return { label: 'App', detail: `receiving, not on port ${closed} · ${last}`, tone: 'warn' };
+    }
     return { label: 'App', detail: `receiving · ${last}`, tone: 'ok' };
 };
 
@@ -73,6 +78,6 @@ export function statusRows(s: StatusInput, now: number): StatusRow[] {
             : { label: 'Lens', detail: s.lens ? 'on' : 'off', tone: s.lens ? 'ok' : 'off' },
         mcpRow(s.mcp),
         xdebugRow(s.xdebug),
-        { label: 'SSH tunnel', detail: s.ssh ? `${s.ssh} → 9191` : 'off', tone: s.ssh ? 'ok' : 'off' }
+        { label: 'SSH tunnel', detail: s.ssh ? `${s.ssh} → ${s.ports.map(({ port }) => port).join(', ')}` : 'off', tone: s.ssh ? 'ok' : 'off' }
     ];
 }

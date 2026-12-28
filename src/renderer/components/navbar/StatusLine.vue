@@ -420,7 +420,11 @@ onUnmounted(() => {
                 type="button"
                 data-ld-part="live-state"
                 :aria-pressed="pauseStore.is_paused"
-                :title="pauseStore.is_paused ? $t('status_line.paused_hint') : $t('status_line.live_hint')"
+                :title="
+                    pauseStore.is_paused
+                        ? $t('status_line.paused_hint')
+                        : $t('status_line.live_hint', { address: settingsStore.serverAddress })
+                "
                 class="inline-flex items-center gap-1.5 px-1.5 h-5 -ml-1.5 rounded text-ld-xs transition-colors cursor-pointer"
                 :class="
                     pauseStore.is_paused
@@ -497,7 +501,11 @@ onUnmounted(() => {
                 type="button"
                 data-ld-part="live-state"
                 :aria-pressed="pauseStore.is_paused"
-                :title="pauseStore.is_paused ? $t('status_line.paused_hint') : $t('status_line.live_hint')"
+                :title="
+                    pauseStore.is_paused
+                        ? $t('status_line.paused_hint')
+                        : $t('status_line.live_hint', { address: settingsStore.serverAddress })
+                "
                 class="inline-flex items-center gap-1.5 px-2 rounded-md cursor-pointer transition-colors"
                 :class="
                     pauseStore.is_paused

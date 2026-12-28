@@ -42,6 +42,7 @@ export interface Settings {
     mcp_enabled: boolean;
     mcp_default_on: boolean;
     mcp_port: number;
+    server_ports: number[];
     limit_laravel_logs: number;
     memory_guard_enabled: boolean;
     memory_soft_mb: number;

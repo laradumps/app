@@ -74,6 +74,7 @@ export const INVOKE = [
     'pause.state',
     'get-mcp-server-path',
     'mcp:get-logs-buffer',
+    'server.listen',
     'read-file',
     'tail-log:list-files',
     'xdebug:get-breakpoints',

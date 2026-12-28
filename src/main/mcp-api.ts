@@ -5,7 +5,6 @@ import { applyLimit, slimForMcp } from './http-utils';
 import { readLensStore } from './lens-files.ts';
 import { findLensRecord, lensDigest, lensRows, LENS_RECORD_ID } from '../shared/lens-mcp.ts';
 
-export const PORT = 9191;
 const QUERY_TIMEOUT_MS = 5000;
 const PROFILER_TOP_ENTRIES = 10;
 const LIST_ERROR = 'Store not initialized or error retrieving';
@@ -17,7 +16,7 @@ type QueryResult = { down?: QueryDown; body?: any };
 
 const isLocalApiCall = (req) =>
     !req.headers.origin &&
-    [`127.0.0.1:${PORT}`, `localhost:${PORT}`, `[::1]:${PORT}`].includes(req.headers.host) &&
+    ['127.0.0.1', 'localhost', '[::1]'].some((host) => req.headers.host === `${host}:${req.socket.localPort}`) &&
     ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress);
 
 export const localOnly: RequestHandler = (req, res, next) => {

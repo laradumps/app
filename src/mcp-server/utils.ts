@@ -1,7 +1,6 @@
 import { z } from 'zod';
 import { redact } from '../shared/lens-mcp';
-
-const API_BASE = 'http://127.0.0.1:9191/api/mcp';
+import { appPort } from '../shared/server-ports';
 
 export async function fetchData(endpoint: string, data?: any) {
     try {
@@ -16,7 +15,7 @@ export async function fetchData(endpoint: string, data?: any) {
             options.body = JSON.stringify(data);
         }
 
-        const response = await fetch(`${API_BASE}/${endpoint}`, options);
+        const response = await fetch(`http://127.0.0.1:${appPort.current}/api/mcp/${endpoint}`, options);
 
         if (!response.ok) {
             const body = await response.json().catch(() => null);

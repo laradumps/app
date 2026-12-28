@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n';
 import { ClipboardDocumentIcon, CubeIcon, DocumentTextIcon, SignalIcon } from '@heroicons/vue/24/outline';
 import { useCopy } from '@/composables/useCopy';
 import { useOnboardingStore } from '@/store/onboarding';
+import { useSettingsStore } from '@ui/stores/settings';
 import CodeText from './CodeText.vue';
 import OnboardingRow from './OnboardingRow.vue';
 
@@ -12,6 +13,7 @@ type Key = 'package' | 'config' | 'connection';
 const onboarding = useOnboardingStore();
 const copy = useCopy();
 const { t } = useI18n();
+const settingsStore = useSettingsStore();
 
 const ICONS: Record<Key, Component> = { package: CubeIcon, config: DocumentTextIcon, connection: SignalIcon };
 
@@ -140,7 +142,13 @@ const hint = (key: Key): string => {
                 v-else-if="onboarding.items[key] === 'warning'"
                 #default
             >
-                <p><CodeText :text="$t('onboarding.install.connection_missing_hint')" /></p>
+                <p>
+                    <CodeText
+                        :text="
+                            $t('onboarding.install.connection_missing_hint', { address: settingsStore.serverAddress })
+                        "
+                    />
+                </p>
                 <button
                     type="button"
                     class="btn btn-sm mt-2"

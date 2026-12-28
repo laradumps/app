@@ -104,6 +104,10 @@ export default {
         show_badge_count: 'Mostrar contador no ícone (macOS, linux)',
         show_dump_notifications: 'Mostrar notificações de dumps',
         show_ssh_button: 'Mostrar botão SSH',
+        server_ports: 'Portas',
+        server_ports_invalid: 'Use números de 1024 a 65535, separados por vírgula. A porta do MCP já está ocupada.',
+        server_port_busy: 'A porta {port} está em uso por outro programa.',
+        server_port_failed: 'Não foi possível abrir a porta {port} ({error}).',
         server_token: 'Token do servidor',
         server_token_regenerate: 'Gerar outro',
         server_token_copied: 'Token copiado',
@@ -157,6 +161,8 @@ export default {
             keep_per_view: 'Quando a view enche, a entrada mais antiga sai primeiro.',
             scroll_direction: 'Para onde a lista rola quando chega um dump.',
             show_badge_count: 'Dumps não lidos no ícone do app.',
+            server_ports:
+                'O app recebe em todas ao mesmo tempo, separadas por vírgula. O projeto envia para o app.port do laradumps.yaml dele.',
             server_token:
                 'Clientes fora desta máquina (Docker, VM, outro host) enviam ele como app.token no laradumps.yaml. Começa como 123456, o valor que o ds:init grava, que só vale desta máquina e do Docker. Para uma VM ou outro host, defina o seu aqui e no laradumps.yaml.',
             ide_handler: 'Editor que abre arquivos a partir de um dump.'
@@ -217,7 +223,7 @@ export default {
         live: 'ao vivo',
         paused: 'pausado',
         paused_hint: 'Pausado: novos dumps são ignorados. Clique para retomar.',
-        live_hint: 'Escutando na :9191. Clique para pausar.',
+        live_hint: 'Escutando em {address}. Clique para pausar.',
         commands: 'Comandos'
     },
     confirm: {
@@ -312,7 +318,7 @@ export default {
             connection_hint: 'Um dump de teste do seu projeto para este app.',
             connection_missing: 'O dump de teste não chegou',
             connection_missing_hint:
-                'Seu projeto não alcançou `127.0.0.1:9191`. Se ele roda em Docker ou VM, confira `app.host` no laradumps.yaml.',
+                'Seu projeto não alcançou `{address}`. Se ele roda em Docker ou VM, confira `app.host` no laradumps.yaml.',
             test_again: 'Testar de novo',
             log: 'Log da configuração'
         },

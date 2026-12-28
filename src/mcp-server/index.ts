@@ -7,6 +7,7 @@ import express from 'express';
 import { registerTools } from './tools';
 import { registerPrompts } from './prompts';
 import { listenMcp } from './listen';
+import { appPort } from '../shared/server-ports';
 import http from 'http';
 import crypto from 'crypto';
 
@@ -190,6 +191,7 @@ if (isStandalone) {
     const args = process.argv.slice(2);
     const portIndex = args.indexOf('--port');
     const port = portIndex !== -1 ? parseInt(args[portIndex + 1], 10) : 0;
+    appPort.current = Number(args.find((arg) => arg.startsWith('--app-port='))?.split('=')[1]) || appPort.current;
 
     runStandalone(port).catch((err) => {
         console.error('Server failed to start:', err);

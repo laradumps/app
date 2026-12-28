@@ -1,10 +1,11 @@
 import { defineStore } from 'pinia';
-import { ref, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { Settings } from '../../shared/settings/types';
 import { DEFAULT_SETTINGS } from '../../shared/settings/defaults';
 import { deepClone } from '@ui/utils/deep_clone';
 import { themeName } from '../../shared/theme';
 import { appPlatform } from '../../shared/platform';
+import { serverAddress as addressOf } from '../../shared/server-ports';
 import { IDE_HANDLERS } from '../../shared/ide-handlers';
 import {
     codeFontForUi,
@@ -90,6 +91,7 @@ export const useSettingsStore = defineStore('settings', () => {
     const savedSettings = localStorage.getItem('user-settings');
     const initial = savedSettings ? JSON.parse(savedSettings) : {};
     const settings = ref<Settings>({ ...DEFAULT_SETTINGS, ...initial });
+    const serverAddress = computed(() => addressOf(settings.value.server_ports));
 
     settings.value.theme = normalizeTheme(settings.value.theme);
     settings.value.ui_font = resolveUiFontId(settings.value.ui_font);
@@ -225,6 +227,7 @@ export const useSettingsStore = defineStore('settings', () => {
 
     return {
         settings,
+        serverAddress,
         update,
         themes,
         languageOptions,

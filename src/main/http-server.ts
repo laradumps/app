@@ -2,10 +2,11 @@ import { ipcMain, type BrowserWindow } from 'electron';
 import { contractEvents, frameToInternal } from '../shared/contract.ts';
 import { RepeatMemory, localFingerprint } from '../shared/repeats.ts';
 import express from 'express';
-import type { Server } from 'http';
 import { isAllowed, TOKEN_HEADER } from './server-auth';
 import { LOCK_ID, PauseLocks } from './pause-locks.ts';
-import { localOnly, mcpRoutes, PORT } from './mcp-api';
+import { localOnly, mcpRoutes } from './mcp-api';
+import { portListeners, type PortStatus } from './port-listeners.ts';
+import { appPort } from '../shared/server-ports.ts';
 
 const MAX_BUFFERED_DUMPS = 500;
 
@@ -16,11 +17,10 @@ const dumpListeners: Array<(arg: DumpMessage) => void> = [];
 let getWindow: () => BrowserWindow | null = () => null;
 let rendererReady = false;
 let readyBeforeBind = false;
-let server: Server | null = null;
-let listenError = '';
+let started = false;
 let onDump: (arg: DumpMessage) => void = () => {};
-let onListenError: (err: NodeJS.ErrnoException) => void = () => {};
 let serverToken: () => string = () => '';
+let ports: () => number[] = () => [];
 
 const queue: DumpMessage[] = [];
 const repeats = new RepeatMemory();
@@ -100,6 +100,7 @@ export function ingestDump(body: Record<string, any> | null | undefined, at?: Da
 }
 
 const app = express();
+const listeners = portListeners(app);
 
 // Token gate and CORS for every route (src/main/server-auth.ts).
 app.use((req, res, next) => {
@@ -205,26 +206,30 @@ ipcMain.on('renderer:ready', (event) => {
     setRendererReady(true);
 });
 
+const listenOnPorts = async (): Promise<PortStatus[]> => {
+    const status = await listeners.listen(ports());
+    appPort.current = (status.find(({ error }) => !error) ?? status[0]).port;
+    return status;
+};
+
 export const startHttpServer = (options: {
     onDump: (arg: DumpMessage) => void;
-    onListenError: (err: NodeJS.ErrnoException) => void;
+    onListenError: (failed: PortStatus) => void;
     token: () => string;
+    ports: () => number[];
 }) => {
     serverToken = options.token;
     onDump = options.onDump;
-    onListenError = options.onListenError;
+    ports = options.ports;
 
-    if (server) return;
+    if (started) return;
+    started = true;
 
-    server = app
-        .listen(PORT, '0.0.0.0', () => {
-            console.log(`[HTTP Server] Started on port ${PORT}`);
-        })
-        .on('error', (err: NodeJS.ErrnoException) => {
-            listenError = err.code ?? 'error';
-            console.error(`[HTTP Server] Error: ${err.message}`, err);
-            setTimeout(() => onListenError(err), 3000);
-        });
+    void listenOnPorts().then((status) => {
+        const failed = status.filter(({ error }) => error);
+        if (failed.length) setTimeout(() => failed.forEach(options.onListenError), 3000);
+    });
+    ipcMain.handle('server.listen', listenOnPorts);
 
     app.use((req, res) => {
         console.error(`[HTTP Server] 404: ${req.method} ${req.path}`);
@@ -232,12 +237,9 @@ export const startHttpServer = (options: {
     });
 };
 
-export const serverStatus = () => ({ listening: Boolean(server?.listening), error: listenError });
+export const serverStatus = listeners.status;
 
 export const closeHttpServer = () => {
     pauseLocks.releaseAll();
-    if (!server) return;
-    const current = server;
-    server = null;
-    current.close();
+    listeners.close();
 };

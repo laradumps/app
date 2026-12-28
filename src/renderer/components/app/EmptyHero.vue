@@ -19,9 +19,11 @@ import { useNativeSkin } from '@ui/composables/useWindowsNative';
 import { useThemeLayout } from '@ui/composables/useThemeLayout';
 import { usePausePayloadStore } from '@/store/pauses';
 import { useOnboardingStore } from '@/store/onboarding';
+import { useSettingsStore } from '@ui/stores/settings';
 import logo from '../../../img/icon.png';
 
 const props = defineProps<{ screen: string }>();
+const settingsStore = useSettingsStore();
 
 type SharedBackdrop = {
     active: ComputedRef<boolean>;
@@ -188,7 +190,11 @@ watch(
                     class="size-1.5 rounded-full"
                     :class="pauseStore.is_paused ? 'bg-warning' : 'bg-success/80'"
                 ></span>
-                {{ pauseStore.is_paused ? t('welcome.paused') : t('welcome.listening', { address: '127.0.0.1:9191' }) }}
+                {{
+                    pauseStore.is_paused
+                        ? t('welcome.paused')
+                        : t('welcome.listening', { address: settingsStore.serverAddress })
+                }}
             </p>
         </div>
     </div>

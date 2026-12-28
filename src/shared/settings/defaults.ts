@@ -1,5 +1,6 @@
 import { appPlatform } from '../platform';
 import { defaultCodeFontSize } from './code-font';
+import { DEFAULT_PORT } from '../server-ports';
 import { Settings } from './types';
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -47,6 +48,7 @@ export const DEFAULT_SETTINGS: Settings = {
     mcp_enabled: true,
     mcp_default_on: false,
     mcp_port: 3002,
+    server_ports: [DEFAULT_PORT],
     limit_laravel_logs: 100,
     split_pane_orientation: 'vertical',
     split_pane_size: 50,

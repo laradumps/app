@@ -2,7 +2,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 
 const MAX_BODY = 50 * 1024 * 1024;
 
-type Relay = { port: number; token: () => string; screen: string; newWindow: boolean };
+type Relay = { port: () => number; token: () => string; screen: string; newWindow: boolean };
 
 const readBody = async (request: IncomingMessage): Promise<Buffer | null> => {
     const chunks: Buffer[] = [];
@@ -43,7 +43,7 @@ const relay = async (request: IncomingMessage, response: ServerResponse, options
         }
     }
 
-    const answer = await fetch(`http://127.0.0.1:${options.port}${url}`, {
+    const answer = await fetch(`http://127.0.0.1:${options.port()}${url}`, {
         method: request.method,
         headers: { 'Content-Type': 'application/json', 'X-LaraDumps-Token': options.token() },
         body
