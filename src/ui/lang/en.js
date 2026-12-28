@@ -397,6 +397,7 @@ export default {
     projects: {
         title: 'Projects',
         new: 'Add project',
+        choose_folder: 'Choose folder',
         connections: 'Connections',
         new_items: '{count} new',
         remove_title: 'Remove project',

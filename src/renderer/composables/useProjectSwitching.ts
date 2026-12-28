@@ -52,9 +52,7 @@ export function useProjectSwitching(hooks: Hooks = {}) {
             // Another project became active while this one was being checked again.
             if (wasCurrent && !isCurrent()) return;
             if (res?.status === 'removed') {
-                const fallback = projects.value.find(
-                    (p) => p.project !== project.project && p.path !== project.path
-                );
+                const fallback = projects.value.find((p) => p.project !== project.project && p.path !== project.path);
                 if (fallback) {
                     await setActiveProject(fallback, false);
                 } else {
@@ -139,7 +137,11 @@ export function useProjectSwitching(hooks: Hooks = {}) {
         }
     };
 
-    const popupProjects = async (position: { x: number; y: number }, list: Project[] = sortedProjects.value) => {
+    const popupProjects = async (
+        position: { x: number; y: number },
+        list: Project[] = sortedProjects.value,
+        addLabel = t('projects.new')
+    ) => {
         const current = currentProjectStore.projectInfo?.project ? currentProjectStore.projectInfo : null;
         const picked: string | null = await window.ipcRenderer.invoke('menu:popup', {
             ...position,
@@ -151,7 +153,7 @@ export function useProjectSwitching(hooks: Hooks = {}) {
                     projectIcon: project.path
                 })),
                 ...(list.length ? [{ separator: true }] : []),
-                { id: '__add', label: `${t('projects.new')}…` },
+                { id: '__add', label: `${addLabel}…` },
                 ...(current && hooks.onRemove
                     ? [{ id: '__remove', label: `${t('remove')} “${projectTitle(current.project)}”…` }]
                     : [])

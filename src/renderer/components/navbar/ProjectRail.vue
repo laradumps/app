@@ -137,11 +137,12 @@ const below = (event: MouseEvent) => {
     return { x: rect.left, y: rect.bottom + 4 };
 };
 
-const openAddMenu = (event: MouseEvent) =>
-    popupProjects(
-        below(event),
-        sortedProjects.value.filter(({ path }) => !shelfStore.rail.includes(path))
-    );
+const offRail = computed(() => sortedProjects.value.filter(({ path }) => !shelfStore.rail.includes(path)));
+
+const addProject = (event: MouseEvent) => {
+    if (offRail.value.length) popupProjects(below(event), offRail.value, t('projects.choose_folder'));
+    else window.ipcRenderer.send('main:project-setup');
+};
 
 const openProjectMenu = async (event: MouseEvent, path: string, title: string) => {
     const picked = await ipc.invoke('menu:popup', {
@@ -197,11 +198,10 @@ onUnmounted(() => {
         <button
             type="button"
             data-ld-part="project-add"
-            aria-haspopup="menu"
-            :title="$t('projects.new')"
+            :aria-haspopup="offRail.length ? 'menu' : undefined"
             :aria-label="$t('projects.new')"
             class="flex size-8 shrink-0 items-center justify-center rounded-lg text-base-content/60 hover:bg-base-content/10 hover:text-base-content focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-base-content"
-            @click="openAddMenu"
+            @click="addProject"
         >
             <PlusIcon
                 class="size-4"
