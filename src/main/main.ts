@@ -26,6 +26,7 @@ import { appIconPath, applyAppIcon } from './window/app-icon';
 import { isLinux, isMac, isWindows } from './platform';
 import { registerAppHandlers } from './ipc/app';
 import { registerDumpHandlers } from './ipc/dumps';
+import { registerSessionHandlers } from './ipc/session';
 import { openExternalSafe, registerFileHandlers } from './ipc/files';
 import { registerProjectHandlers } from './ipc/project';
 import { registerWindowHandlers } from './ipc/window';
@@ -343,6 +344,7 @@ function setBadgeCount(_count: number): void {
     }
 }
 
+registerSessionHandlers();
 registerDumpHandlers({
     getMainWindow: () => mainWindow,
     decrementBadge: () => {

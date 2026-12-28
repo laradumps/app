@@ -11,6 +11,7 @@ import type { IpcReceiveChannel } from '@/types/ipc';
 import { useScreenNavigation } from '@/composables/useScreenNavigation';
 import { useDumpDispatch } from '@/composables/useDumpDispatch';
 import { useProjectShelfStore } from '@/store/project-shelf';
+import { useProjectShelf } from '@/composables/useProjectShelf';
 import { useDumpSelection } from '@ui/composables/useDumpSelection';
 import { createFrameQueue } from '@/utils/frameQueue';
 
@@ -18,7 +19,7 @@ type IpcHandler = (event: IpcRendererEvent, ...args: any[]) => void;
 
 const DRAIN_GC_BYTES = 64 * 1024 * 1024;
 
-const HOME_SCREEN ={ screen_name: 'home', raise_in: 0, visible: true, pinned: false, new_window: false };
+const HOME_SCREEN = { screen_name: 'home', raise_in: 0, visible: true, pinned: false, new_window: false };
 
 export function useIpcHandlers() {
     const nav = useScreenNavigation();
@@ -49,13 +50,16 @@ export function useIpcHandlers() {
 
     const frameQueue = createFrameQueue(collectGarbage);
     const DUMP_HANDLERS: Record<string, IpcHandler> = Object.fromEntries(
-        Object.entries(dumps.DUMP_HANDLERS).map(([channel, handler]) => [
-            channel,
-            frameQueue.wrap(handler)
-        ])
+        Object.entries(dumps.DUMP_HANDLERS).map(([channel, handler]) => [channel, frameQueue.wrap(handler)])
     );
 
     const { selectedId } = useDumpSelection();
+    const { keepSession, restoreSession } = useProjectShelf();
+    const isMainWindow = new URLSearchParams(window.location.search).get('screen') === 'default';
+    const onLeave = () => {
+        frameQueue.flush();
+        keepSession();
+    };
 
     const revealDump = (_event: IpcRendererEvent, target: { id?: unknown; screen?: unknown }) => {
         if (typeof target?.id !== 'string') return;
@@ -107,6 +111,10 @@ export function useIpcHandlers() {
             nav.xdebugMode.value = typeof xDebugStore.current.project_path !== 'undefined';
         }
 
+        if (isMainWindow) {
+            restoreSession();
+            window.addEventListener('pagehide', onLeave);
+        }
         nav.addScreen({ ...HOME_SCREEN });
 
         bind(APP_HANDLERS, true);
@@ -144,6 +152,7 @@ export function useIpcHandlers() {
         bind(DUMP_HANDLERS, false);
         document.removeEventListener('visibilitychange', frameQueue.flush);
         window.removeEventListener('add-screen', nav.handleAddScreen);
+        window.removeEventListener('pagehide', onLeave);
     };
 
     return {

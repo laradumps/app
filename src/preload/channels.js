@@ -66,6 +66,8 @@ export const SEND = [
     'menu:state'
 ];
 
+export const SEND_SYNC = ['session.keep', 'session.take'];
+
 export const INVOKE = [
     'ssh:seal',
     'pause.continue',

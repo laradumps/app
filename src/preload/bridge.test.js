@@ -13,4 +13,6 @@ test('assertChannel allows listed channels and the two dynamic prefixes', () => 
     assert.throws(() => assertChannel('send', 'mcp.query.reply:'), /not allowed/);
     assert.throws(() => assertChannel('send', 'nope'), /IPC channel not allowed: nope/);
     assert.throws(() => assertChannel('receive', 'renderer:ready'), /not allowed/);
+    assert.doesNotThrow(() => assertChannel('sendSync', 'session.keep'));
+    assert.throws(() => assertChannel('sendSync', 'renderer:ready'), /not allowed/);
 });

@@ -438,3 +438,61 @@ test('MCP never answers for a project that is unknown or ambiguous', async () =>
     }
     assert.deepEqual(idsOf(await ask('dumps', { project: B })), ['b1']);
 });
+
+test('a page reload brings back every project, its tabs and what was on screen', async () => {
+    let kept: string | null = null;
+    globals.window.__ldIpc = {
+        sendSync: (channel: string, session: string) => (channel === 'session.keep' ? (kept = session) : kept)
+    };
+
+    send(A, 'a1', { fp: 'same' });
+    send(A, 'a2', { to_screen: { screen_name: 'payments', raise_in: 0, new_window: false } });
+    log(A, 'la');
+    send(B, 'b1');
+    send(B, 'b1', { color: { color: 'red' } }, 'color');
+    await open(B);
+    send(A, 'a3');
+    log(A, 'lb');
+    await open(A);
+    send(B, 'b2');
+    app.useScreenStore().activeScreen('payments');
+    app.useScreenStore().markDetached('logs', B);
+    app.useGlobalSearchStore().search = 'a';
+    app.usePausePayloadStore().setPause(true);
+
+    const state = () => {
+        const { shown, senders, unseen, rail } = app.useProjectShelfStore();
+        const { screens, screen, detached } = app.useScreenStore();
+        return structuredClone(
+            JSON.parse(
+                JSON.stringify({
+                    ...{ shown, senders, unseen, rail, screens, screen, detached },
+                    dumps: app.usePayloadStore().payload,
+                    onScreen: app.usePayloadStore().filteredPayload,
+                    logs: app.useLogStore().logs,
+                    held: app.useProjectShelfStore().dumpsOn(B),
+                    search: app.useGlobalSearchStore().search,
+                    paused: app.usePausePayloadStore().is_paused
+                })
+            )
+        );
+    };
+    const before = state();
+    app.useProjectShelf().keepSession();
+
+    app.setActivePinia(app.createPinia());
+    nav = app.useScreenNavigation();
+    handlers = app.useDumpDispatch(nav).DUMP_HANDLERS;
+    app.useProjectShelf().restoreSession();
+    delete globals.window.__ldIpc;
+
+    assert.deepEqual(state(), before);
+    assert.ok(app.usePayloadStore().payload[0].date_time instanceof Date);
+
+    app.usePausePayloadStore().setPause(false);
+    send(A, 'a4', { fp: 'same' });
+    assert.equal(app.usePayloadStore().payload.length, before.dumps.length);
+    await open(B);
+    assert.deepEqual(shown(), ['b1', 'b2']);
+    assert.equal(app.usePayloadStore().payload[0].color, 'red');
+});

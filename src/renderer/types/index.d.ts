@@ -8,6 +8,7 @@ declare global {
         __ldIpc: {
             send(channel: string, ...args: any[]): void;
             invoke(channel: string, ...args: any[]): Promise<any>;
+            sendSync(channel: string, ...args: any[]): any;
             listen(channel: string, dispatcher: IpcListener): void;
             unlisten(channel: string): void;
         };

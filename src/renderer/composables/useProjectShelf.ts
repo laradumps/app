@@ -1,4 +1,4 @@
-import { toRaw } from 'vue';
+import { markRaw, toRaw } from 'vue';
 import { useColorStore } from '@ui/stores/colors';
 import { useGlobalSearchStore } from '@ui/stores/global-search';
 import { usePayloadStore } from '@ui/stores/payload';
@@ -10,7 +10,9 @@ import { useProjectShelfStore, type HeldMessage, type ProjectView } from '@/stor
 import { useScreenStore, type Screen } from '@/store/screen';
 import { useSplitPanesStore } from '@/store/split-panes';
 import { useTailLogStore } from '@/store/tail-log';
+import { usePausePayloadStore } from '@/store/pauses';
 import { useClearAll } from '@/composables/useClearAll';
+import { pack, unpack } from '@/utils/session';
 
 const tab = (screen_name: string): Screen => ({
     screen_name,
@@ -18,6 +20,16 @@ const tab = (screen_name: string): Screen => ({
     visible: true,
     pinned: false,
     new_window: false
+});
+
+const rawValues = <T extends object>(items: Record<string, T>): Record<string, T> =>
+    Object.fromEntries(Object.entries(items).map(([id, item]) => [id, markRaw(item)]));
+
+const rawView = (view: ProjectView): ProjectView => ({
+    ...view,
+    payload: view.payload.map((dump) => markRaw(dump)),
+    logs: rawValues(view.logs),
+    incoming: rawValues(view.incoming)
 });
 
 export function useProjectShelf() {
@@ -31,6 +43,7 @@ export function useProjectShelf() {
     const searchStore = useGlobalSearchStore();
     const colorStore = useColorStore();
     const settingsStore = useSettingsStore();
+    const pauseStore = usePausePayloadStore();
     const { clear } = useClearAll();
 
     const currentView = (): ProjectView => ({
@@ -45,6 +58,15 @@ export function useProjectShelf() {
         colors: toRaw(colorStore.colors)
     });
 
+    const fill = (view: ProjectView | null) => {
+        payloadStore.restore(view?.payload ?? []);
+        logStore.restore(view?.logs ?? {}, view?.incoming ?? {});
+        profileStore.profiles = view?.profiles ?? {};
+        profileStore.selectedProfileId = view?.selectedProfileId ?? null;
+        searchStore.search = view?.search ?? '';
+        colorStore.colors = view?.colors ?? [];
+    };
+
     const inOwnPane = (name: string) =>
         screenStore.hasDetachedWindow(name) || splitPanesStore.splitConfig?.screenName === name;
 
@@ -58,12 +80,7 @@ export function useProjectShelf() {
         profileStore.clear();
         tailLogStore.clearAll();
 
-        payloadStore.restore(view?.payload ?? []);
-        logStore.restore(view?.logs ?? {}, view?.incoming ?? {});
-        profileStore.profiles = view?.profiles ?? {};
-        profileStore.selectedProfileId = view?.selectedProfileId ?? null;
-        searchStore.search = view?.search ?? '';
-        colorStore.colors = view?.colors ?? [];
+        fill(view);
 
         screenStore.screens = (view?.screens ?? [tab('home')]).map((screen) => ({
             ...screen,
@@ -101,5 +118,41 @@ export function useProjectShelf() {
         shelfStore.drop(path);
     };
 
-    return { show, forget, heldLogs, heldProfiles };
+    const keepSession = () => {
+        const { shown, settled, unseen, senders, shelves } = shelfStore;
+        const { detached } = screenStore;
+        try {
+            window.__ldIpc?.sendSync(
+                'session.keep',
+                pack({
+                    shelf: { shown, settled, unseen, senders },
+                    shelves: [...shelves],
+                    view: currentView(),
+                    detached,
+                    paused: pauseStore.is_paused
+                })
+            );
+        } catch (error) {
+            console.error('Error keeping the session:', error);
+        }
+    };
+
+    const restoreSession = () => {
+        const kept = window.__ldIpc?.sendSync('session.take');
+        if (!kept) return;
+        const { shelf, shelves, view, detached, paused } = unpack(kept);
+
+        Object.assign(shelfStore, shelf);
+        for (const [path, held] of shelves) {
+            for (const { content } of held.messages) markRaw(content);
+            shelfStore.shelves.set(path, { messages: held.messages, view: held.view && rawView(held.view) });
+        }
+        fill(rawView(view));
+        screenStore.screens = view.screens;
+        screenStore.detached = detached;
+        screenStore.activeScreen(view.screen);
+        pauseStore.setPause(paused);
+    };
+
+    return { show, forget, heldLogs, heldProfiles, keepSession, restoreSession };
 }

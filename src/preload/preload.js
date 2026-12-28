@@ -12,6 +12,10 @@ const raw = {
         assertChannel('invoke', channel);
         return ipcRenderer.invoke(channel, ...args);
     },
+    sendSync(channel, ...args) {
+        assertChannel('sendSync', channel);
+        return ipcRenderer.sendSync(channel, ...args);
+    },
     listen(channel, dispatcher) {
         assertChannel('receive', channel);
         if (dispatchers.has(channel)) return;
