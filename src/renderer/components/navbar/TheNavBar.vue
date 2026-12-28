@@ -19,6 +19,7 @@ import IconPlug from '@/components/Icons/IconPlug.vue';
 import ToolbarIcon from '@/components/Icons/ToolbarIcon.vue';
 import { useMcpStatus } from '@/composables/useMcpStatus';
 import SshChip from '@/components/navbar/SshChip.vue';
+import ColorFilter from '@/components/navbar/ColorFilter.vue';
 import { useOnboardingStore } from '@/store/onboarding';
 
 const macNative = useMacNative();
@@ -182,6 +183,7 @@ const clearScreen = () => window.dispatchEvent(new Event('ld-clear-screen'));
             v-show="!pageOpen()"
             class="contents"
         >
+            <ColorFilter v-if="!winNative" />
             <div
                 v-if="macNative"
                 id="ld-mac-search"

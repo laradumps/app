@@ -7,17 +7,7 @@ import { usePayloadStore } from '@ui/stores/payload';
 import { useScreenStore } from '@/store/screen';
 import { useTailLogStore } from '@/store/tail-log';
 import { useSettingsStore } from '@ui/stores/settings';
-
-const COLORS = ['red', 'orange', 'blue', 'green', 'black', 'gray'];
-
-const DOT: Record<string, string> = {
-    red: 'bg-error',
-    orange: 'bg-warning',
-    blue: 'bg-info',
-    green: 'bg-success',
-    black: 'bg-neutral',
-    gray: 'bg-base-content/40'
-};
+import { COLOR_DOT, DUMP_COLORS } from '@/utils/dumpColors';
 
 const { t } = useI18n();
 const colorStore = useColorStore();
@@ -33,12 +23,12 @@ const buddies = computed(() => {
             ? Object.values(tailLogStore.entries)
             : payloadStore.get(screenStore.screen);
 
-    return COLORS.map((color) => ({
+    return DUMP_COLORS.map((color) => ({
         id: color,
         label: t(`theme_buddies.colors.${color}`),
         count: entries.filter((entry) => entry.color === color).length,
         on: colorStore.colors.includes(color),
-        dot: DOT[color]
+        dot: COLOR_DOT[color]
     }));
 });
 </script>

@@ -412,6 +412,7 @@ export default {
     load_more: 'Carregar mais ({count})',
     empty: 'Nada por aqui ainda',
     empty_message: 'Novas entradas aparecem aqui assim que sua aplicação enviar.',
+    color_filter: 'Filtrar por cor',
     no_matches: {
         search: 'Nenhum resultado para “{term}”',
         filter: 'Nada corresponde a este filtro',

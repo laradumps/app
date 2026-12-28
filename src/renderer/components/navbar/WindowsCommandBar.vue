@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ColorFilter from '@/components/navbar/ColorFilter.vue';
 import { useMcpStatus } from '@/composables/useMcpStatus';
 import { computed } from 'vue';
 import { Cog6ToothIcon } from '@heroicons/vue/24/outline';
@@ -46,6 +47,7 @@ const openCommands = (event: MouseEvent) => {
         role="toolbar"
     >
         <span class="ld-win-count">{{ pauseStore.is_paused ? `Paused · ${countLabel}` : countLabel }}</span>
+        <ColorFilter />
         <div
             id="ld-win-search"
             class="ld-win-search"

@@ -412,6 +412,7 @@ export default {
     load_more: 'Load more ({count})',
     empty: 'Nothing here yet',
     empty_message: 'New entries show up here as your app sends them.',
+    color_filter: 'Filter by color',
     no_matches: {
         search: 'No results for “{term}”',
         filter: 'Nothing matches this filter',
