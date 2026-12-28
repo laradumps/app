@@ -96,7 +96,6 @@ export default {
         menu_bar_mode_hint:
             'Fechar a janela mantém o LaraDumps recebendo dumps pela barra de menus. Com a inicialização automática ligada, ele abre ali no login.',
         scroll_direction: 'Direção de rolagem',
-        screen_layout: 'Layout das telas',
         use_theme_layout: 'Usar o layout do tema',
         show_screen_icons: 'Exibir ícones',
         app_icon: 'Ícone do app',
@@ -141,8 +140,6 @@ export default {
         limit_logs: 'Logs',
         newest_first: 'Mais novos primeiro',
         oldest_first: 'Mais antigos primeiro',
-        layout_top: 'Topo',
-        layout_side: 'Lateral',
         sections: {
             capture: 'Captura e retenção',
             reading: 'Leitura de dumps',

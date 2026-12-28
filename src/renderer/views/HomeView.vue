@@ -25,7 +25,6 @@ import { groupByTime } from '@ui/utils/dumpGrouping';
 import { useThemeLayout } from '@ui/composables/useThemeLayout';
 import { useMacNative } from '@/composables/useMacNative';
 import { modKey, useNativeSkin } from '@ui/composables/useWindowsNative';
-import { sidebarCollapsed } from '@/composables/useSidebarState';
 import { useOnboardingStore } from '@/store/onboarding';
 
 const screenStore = useScreenStore();
@@ -57,23 +56,14 @@ const {
     clearListeners
 } = useIpcHandlers();
 
-const isVerticalLayout = computed(
-    () =>
-        !isTerminal.value &&
-        (themeLayout.value.tabs === 'side' ||
-            (themeLayout.value.tabs !== 'top' &&
-                themeLayout.value.tabs !== 'taskbar' &&
-                settingsStore.settings.screen_layout === 'vertical'))
-);
 const hasNavbar = new URLSearchParams(window.location.search).get('screen') === 'default';
-const tabsInPlace = computed(() => isVerticalLayout.value || !hasNavbar);
 const macNative = useMacNative();
 const nativeSkin = useNativeSkin();
 const tabsTarget = computed(() => {
     if (isTerminal.value) return '#ld-terminal-tabs';
     if (themeLayout.value.tabs === 'taskbar') return '#ld-taskbar-tabs';
     if (macNative.value) return '#ld-mac-tabs';
-    if (themeLayout.value.menubar && !isVerticalLayout.value) return '#ld-theme-tabs';
+    if (themeLayout.value.menubar) return '#ld-theme-tabs';
     return '#navbar-views';
 });
 
@@ -238,28 +228,101 @@ provide('sharedBackdrop', {
                     :data-ld-split="splitPanesStore.splitConfig.orientation"
                     class="absolute inset-0 isolate flex flex-col overflow-hidden"
                 >
-                <AmbientBackdrop v-if="splitEmptyCount > 0" />
-                <SplitPanes
-                    :orientation="splitPanesStore.splitConfig.orientation"
-                    :initial-split="settingsStore.settings.split_pane_size ?? 50"
-                    @resize="handleSplitResize"
-                >
-                    <template #pane-a>
-                        <div class="flex flex-col h-full min-h-0">
-                            <div
-                                class="shrink-0 z-380"
-                                :data-ld-part="isVerticalLayout ? 'sidebar' : undefined"
-                                :class="{ 'flex h-12 px-1.5 items-center': isVerticalLayout }"
-                            >
+                    <AmbientBackdrop v-if="splitEmptyCount > 0" />
+                    <SplitPanes
+                        :orientation="splitPanesStore.splitConfig.orientation"
+                        :initial-split="settingsStore.settings.split_pane_size ?? 50"
+                        @resize="handleSplitResize"
+                    >
+                        <template #pane-a>
+                            <div class="flex flex-col h-full min-h-0">
+                                <div class="shrink-0 z-380">
+                                    <Teleport
+                                        defer
+                                        :to="tabsTarget"
+                                        :disabled="!hasNavbar"
+                                    >
+                                        <Screens
+                                            class="flex-1 min-w-0"
+                                            :environments="environments"
+                                            :in-navbar="hasNavbar"
+                                            :yaml-config="yamlConfig"
+                                            @toggleScreen="toggleScreen"
+                                            @splitScreen="handleSplitScreen"
+                                            @environmentSelected="handleEnvironmentSelected"
+                                            @removeEnvironmentScreen="handleRemoveEnvironmentScreen"
+                                            @openScreenWindow="openScreenWindow"
+                                        />
+                                    </Teleport>
+                                </div>
+                                <div
+                                    data-ld-part="screen-stage"
+                                    class="flex flex-col flex-1 min-h-0"
+                                    :class="isKnownScreen(screenStore.screen) ? 'overflow-hidden' : 'overflow-auto'"
+                                >
+                                    <ScreenContent
+                                        :screen-name="screenStore.screen"
+                                        mode="split-pane"
+                                        extra-class="w-full h-full min-h-0 text-base"
+                                        :yaml-config="yamlConfig"
+                                        :dumps-bag-filtered="dumpsBagFiltered"
+                                        :grouped-dumps="groupedDumps"
+                                        :empty-screen-exclude="['logs', 'profiler']"
+                                    />
+                                </div>
+                            </div>
+                        </template>
+
+                        <template #pane-b>
+                            <div class="flex flex-col h-full min-h-0 overflow-hidden">
+                                <div
+                                    class="shrink-0 h-8 flex items-center justify-between pl-3 pr-1.5 border-b border-base-content/10 bg-base-200/35 text-ld-xs font-medium text-base-content/75 capitalize"
+                                >
+                                    {{ splitPanesStore.splitConfig.screenName.replace(/_/g, ' ') }}
+                                    <IconButton
+                                        label="Close split"
+                                        variant="danger"
+                                        @click="handleCloseSplit"
+                                    >
+                                        <XMarkIcon class="w-4 h-4" />
+                                    </IconButton>
+                                </div>
+                                <div
+                                    data-ld-part="screen-stage"
+                                    class="flex flex-col flex-1 min-h-0"
+                                    :class="
+                                        isKnownScreen(splitPanesStore.splitConfig.screenName)
+                                            ? 'overflow-hidden'
+                                            : 'overflow-auto'
+                                    "
+                                >
+                                    <ScreenContent
+                                        :screen-name="splitPanesStore.splitConfig.screenName"
+                                        mode="split-pane"
+                                        extra-class="w-full h-full min-h-0 text-base"
+                                        :yaml-config="yamlConfig"
+                                        :dumps-bag-filtered="splitDumps"
+                                        :grouped-dumps="groupedSplitDumps"
+                                    />
+                                </div>
+                            </div>
+                        </template>
+                    </SplitPanes>
+                </div>
+
+                <div v-else>
+                    <div class="flex flex-col flex-1 absolute inset-0 overflow-hidden">
+                        <main class="flex flex-col flex-1 h-full min-h-0">
+                            <div>
                                 <Teleport
                                     defer
                                     :to="tabsTarget"
-                                    :disabled="tabsInPlace"
+                                    :disabled="!hasNavbar"
                                 >
                                     <Screens
                                         class="flex-1 min-w-0"
                                         :environments="environments"
-                                        :in-navbar="!tabsInPlace"
+                                        :in-navbar="hasNavbar"
                                         :yaml-config="yamlConfig"
                                         @toggleScreen="toggleScreen"
                                         @splitScreen="handleSplitScreen"
@@ -269,126 +332,38 @@ provide('sharedBackdrop', {
                                     />
                                 </Teleport>
                             </div>
-                            <div
-                                data-ld-part="screen-stage"
-                                class="flex flex-col flex-1 min-h-0"
-                                :class="isKnownScreen(screenStore.screen) ? 'overflow-hidden' : 'overflow-auto'"
-                            >
-                                <ScreenContent
-                                    :screen-name="screenStore.screen"
-                                    mode="split-pane"
-                                    extra-class="w-full h-full min-h-0 text-base"
-                                    :yaml-config="yamlConfig"
-                                    :dumps-bag-filtered="dumpsBagFiltered"
-                                    :grouped-dumps="groupedDumps"
-                                    :empty-screen-exclude="['logs', 'profiler']"
+                            <div class="flex flex-col flex-1 min-w-0 min-h-0">
+                                <FirstDumpNotice
+                                    v-if="
+                                        onboarding.celebrating &&
+                                        screenStore.screen === 'home' &&
+                                        payloadStore.get('home').length > 0
+                                    "
                                 />
-                            </div>
-                        </div>
-                    </template>
-
-                    <template #pane-b>
-                        <div class="flex flex-col h-full min-h-0 overflow-hidden">
-                            <div
-                                class="shrink-0 h-8 flex items-center justify-between pl-3 pr-1.5 border-b border-base-content/10 bg-base-200/35 text-ld-xs font-medium text-base-content/75 capitalize"
-                            >
-                                {{ splitPanesStore.splitConfig.screenName.replace(/_/g, ' ') }}
-                                <IconButton
-                                    label="Close split"
-                                    variant="danger"
-                                    @click="handleCloseSplit"
+                                <div
+                                    data-ld-part="screen-stage"
+                                    class="flex flex-col flex-1 min-h-0"
+                                    :class="isKnownScreen(screenStore.screen) ? 'overflow-hidden' : 'overflow-y-auto'"
                                 >
-                                    <XMarkIcon class="w-4 h-4" />
-                                </IconButton>
+                                    <OnboardingFlow
+                                        v-if="onboarding.active"
+                                        class="min-h-0 flex-1"
+                                    />
+                                    <ScreenContent
+                                        v-else
+                                        :screen-name="screenStore.screen"
+                                        mode="normal"
+                                        :yaml-config="yamlConfig"
+                                        extra-class="w-full h-full min-h-0 text-base"
+                                        :dumps-bag-filtered="dumpsBagFiltered"
+                                        :grouped-dumps="groupedDumps"
+                                        :empty-screen-exclude="['logs', 'profiler']"
+                                    />
+                                </div>
                             </div>
-                            <div
-                                data-ld-part="screen-stage"
-                                class="flex flex-col flex-1 min-h-0"
-                                :class="
-                                    isKnownScreen(splitPanesStore.splitConfig.screenName)
-                                        ? 'overflow-hidden'
-                                        : 'overflow-auto'
-                                "
-                            >
-                                <ScreenContent
-                                    :screen-name="splitPanesStore.splitConfig.screenName"
-                                    mode="split-pane"
-                                    extra-class="w-full h-full min-h-0 text-base"
-                                    :yaml-config="yamlConfig"
-                                    :dumps-bag-filtered="splitDumps"
-                                    :grouped-dumps="groupedSplitDumps"
-                                />
-                            </div>
-                        </div>
-                    </template>
-                </SplitPanes>
-            </div>
-
-            <div v-else>
-                <div class="flex flex-col flex-1 absolute inset-0 overflow-hidden">
-                    <main
-                        class="flex flex-1 h-full min-h-0"
-                        :class="isVerticalLayout ? 'flex-row' : 'flex-col'"
-                    >
-                        <div
-                            v-show="!isVerticalLayout || (!sidebarCollapsed && !onboarding.active)"
-                            :data-ld-part="isVerticalLayout ? 'sidebar' : undefined"
-                            :class="
-                                isVerticalLayout
-                                    ? 'ld-screens-sidebar shrink-0 z-50 flex flex-col h-full w-50 px-2 py-2 bg-base-200/75 border-r border-base-content/10'
-                                    : ''
-                            "
-                        >
-                            <Teleport
-                                defer
-                                :to="tabsTarget"
-                                :disabled="tabsInPlace"
-                            >
-                                <Screens
-                                    class="flex-1 min-w-0"
-                                    :environments="environments"
-                                    :in-navbar="!tabsInPlace"
-                                    :yaml-config="yamlConfig"
-                                    @toggleScreen="toggleScreen"
-                                    @splitScreen="handleSplitScreen"
-                                    @environmentSelected="handleEnvironmentSelected"
-                                    @removeEnvironmentScreen="handleRemoveEnvironmentScreen"
-                                    @openScreenWindow="openScreenWindow"
-                                />
-                            </Teleport>
-                        </div>
-                        <div class="flex flex-col flex-1 min-w-0 min-h-0">
-                            <FirstDumpNotice
-                                v-if="
-                                    onboarding.celebrating &&
-                                    screenStore.screen === 'home' &&
-                                    payloadStore.get('home').length > 0
-                                "
-                            />
-                            <div
-                                data-ld-part="screen-stage"
-                                class="flex flex-col flex-1 min-h-0"
-                                :class="isKnownScreen(screenStore.screen) ? 'overflow-hidden' : 'overflow-y-auto'"
-                            >
-                                <OnboardingFlow
-                                    v-if="onboarding.active"
-                                    class="min-h-0 flex-1"
-                                />
-                                <ScreenContent
-                                    v-else
-                                    :screen-name="screenStore.screen"
-                                    mode="normal"
-                                    :yaml-config="yamlConfig"
-                                    extra-class="w-full h-full min-h-0 text-base"
-                                    :dumps-bag-filtered="dumpsBagFiltered"
-                                    :grouped-dumps="groupedDumps"
-                                    :empty-screen-exclude="['logs', 'profiler']"
-                                />
-                            </div>
-                        </div>
-                    </main>
+                        </main>
+                    </div>
                 </div>
-            </div>
             </div>
         </div>
     </div>

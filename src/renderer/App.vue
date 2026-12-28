@@ -35,28 +35,13 @@ import ThemeBuddyList from '@/components/theme/ThemeBuddyList.vue';
 import ThemeWink from '@/components/theme/ThemeWink.vue';
 import TerminalTitleBar from '@/components/theme/TerminalTitleBar.vue';
 import TerminalPromptDock from '@/components/theme/TerminalPromptDock.vue';
-import { sidebarCollapsed } from '@/composables/useSidebarState';
-import { useXDebug } from '@/store/xdebug';
 
 const payloadStore = usePayloadStore();
 const settingsStore = useSettingsStore();
-const xDebugStore = useXDebug();
 const currentProjectStore = useCurrentProject();
 const mcpStore = useMcpStore();
 const onboarding = useOnboardingStore();
 const { layout, isTerminal } = useThemeLayout();
-const isVerticalSidebar = computed(
-    () =>
-        !isTerminal.value &&
-        !onboarding.active &&
-        !pageOpen() &&
-        !(xDebugStore.active && xDebugStore.current?.project_path) &&
-        !sidebarCollapsed.value &&
-        (layout.value.tabs === 'side' ||
-            (layout.value.tabs !== 'top' &&
-                layout.value.tabs !== 'taskbar' &&
-                settingsStore.settings.screen_layout === 'vertical'))
-);
 
 const { t } = useI18n();
 
@@ -253,7 +238,6 @@ onMounted(() => {
             :data-ld-statusbar="layout.statusbar"
             :data-ld-cli="layout.cli"
             :data-ld-terminal="isTerminal || undefined"
-            :data-ld-sidebar="isVerticalSidebar || undefined"
             :class="{
                 'space-y-0!': payloadStore.payload.length > 0
             }"
@@ -274,17 +258,7 @@ onMounted(() => {
                 <div :class="showRail ? 'flex flex-1 flex-col min-w-0 min-h-0' : 'contents'">
                     <div
                         v-if="screen === 'default' && !isTerminal"
-                        v-show="
-                            macNative &&
-                            !onboarding.active &&
-                            !pageOpen() &&
-                            !(
-                                layout.tabs === 'side' ||
-                                (layout.tabs !== 'top' &&
-                                    layout.tabs !== 'taskbar' &&
-                                    settingsStore.settings.screen_layout === 'vertical')
-                            )
-                        "
+                        v-show="macNative && !onboarding.active && !pageOpen()"
                         id="ld-mac-navigation"
                         class="ld-titlebar"
                         data-ld-part="tabs"

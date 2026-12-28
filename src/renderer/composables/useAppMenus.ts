@@ -136,6 +136,4 @@ export function useAppMenus(yamlConfig: () => Record<string, any> | undefined) {
         window.removeEventListener('ld-toggle-lens', toggleLens);
         window.ipcRenderer.removeListener('menu:action', onMenuBarAction);
     });
-
-    return { lensOn, toggleLens };
 }

@@ -12,7 +12,7 @@ export type InstalledTheme = {
 };
 
 export type ThemeLayout = {
-    tabs?: 'top' | 'side' | 'taskbar';
+    tabs?: 'top' | 'taskbar';
     dump?: 'card' | 'window' | 'group' | 'row';
     menubar?: boolean;
     statusbar?: 'default' | 'panels' | 'keys';
@@ -22,7 +22,7 @@ export type ThemeLayout = {
 };
 
 const LAYOUT_VALUES = {
-    tabs: ['top', 'side', 'taskbar'],
+    tabs: ['top', 'taskbar'],
     dump: ['card', 'window', 'group', 'row'],
     statusbar: ['default', 'panels', 'keys'],
     chrome: ['native', 'classic'],

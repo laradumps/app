@@ -122,7 +122,7 @@ test('theme layouts keep only closed variants and provide rollout presets', () =
     assert.deepEqual(themeLayout({ name: 'Terminal' }), {
         cli: true
     });
-    assert.deepEqual(themeLayout({ name: 'Taskbar 2001', layout: { tabs: 'side' } }), { tabs: 'side' });
+    assert.deepEqual(themeLayout({ name: 'Taskbar 2001', layout: { tabs: 'top' } }), { tabs: 'top' });
 });
 
 test('custom theme: free keeps only its variables, pro keeps the css, unsafe css is dropped for both', () => {

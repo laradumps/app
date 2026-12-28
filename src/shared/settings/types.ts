@@ -27,7 +27,6 @@ export interface Settings {
     ide_handler: string;
     shortcuts: Shortcuts;
     dump_order: 'normal' | 'reversed';
-    screen_layout: 'horizontal' | 'vertical';
     show_screen_icons: boolean;
     app_icon: AppIcon;
     ui_font: UiFontId;

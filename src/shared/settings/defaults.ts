@@ -13,7 +13,6 @@ export const DEFAULT_SETTINGS: Settings = {
     menu_bar_mode: appPlatform === 'darwin',
     scroll_direction: 'top',
     dump_order: 'normal',
-    screen_layout: 'horizontal',
     show_screen_icons: false,
     app_icon: 'classic',
     ui_font: 'geist',

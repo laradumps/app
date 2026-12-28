@@ -1387,66 +1387,6 @@ html:is([data-mac-native], [data-fluent], [data-platform='linux'])
     --color-error: #b91c1c;
 }
 
-/* macOS full-height sidebar continuity: extends sidebar tint & divider up under the traffic lights with NO top border over the sidebar. */
-html[data-mac-native] [data-ld-part='window'][data-ld-sidebar] .ld-mac-toolbar {
-    border-bottom-color: transparent !important;
-    background: linear-gradient(
-        to right,
-        var(--glass-base-200, var(--color-base-200)) 12.5rem,
-        color-mix(in oklab, var(--color-base-content) 10%, transparent) 12.5rem,
-        color-mix(in oklab, var(--color-base-content) 10%, transparent) calc(12.5rem + 1px),
-        var(--glass-base-100, var(--color-base-100)) calc(12.5rem + 1px)
-    ) !important;
-}
-html[data-mac-native] [data-ld-part='window'][data-ld-sidebar] .ld-mac-toolbar::after {
-    content: '';
-    position: absolute;
-    left: 12.5rem;
-    right: 0;
-    bottom: 0;
-    height: 1px;
-    background: color-mix(in oklab, var(--color-base-content) 10%, transparent);
-    pointer-events: none;
-}
-html[data-mac-native] [data-ld-part='window'][data-ld-sidebar] [data-ld-part='sidebar'] {
-    background-color: var(--glass-base-200, var(--color-base-200));
-}
-
-html[data-mac-native] [data-ld-part='sidebar'] .ld-tab.is-vertical {
-    position: relative;
-    border-radius: 6px;
-}
-html[data-mac-native] [data-ld-part='sidebar'] .ld-tab.is-vertical.is-active {
-    background-color: color-mix(in oklab, var(--color-base-content) 7%, transparent) !important;
-    color: var(--color-base-content) !important;
-    box-shadow: none !important;
-}
-html[data-mac-native] [data-ld-part='sidebar'] .ld-tab.is-vertical.is-active [data-ld-part='tab-count'] {
-    background-color: color-mix(in oklab, var(--color-base-content) 14%, transparent);
-    color: var(--color-base-content) !important;
-}
-
-html[data-platform='linux']:not(:has([data-ld-terminal])) [data-ld-part='sidebar'] .ld-tab.is-vertical {
-    position: relative;
-    border-radius: 6px;
-}
-html[data-platform='linux']:not(:has([data-ld-terminal])) [data-ld-part='sidebar'] .ld-tab.is-vertical.is-active {
-    background-color: color-mix(in oklab, var(--color-base-content) 7%, transparent) !important;
-    color: var(--color-base-content) !important;
-    box-shadow: none !important;
-}
-
-/* Native Windows 11 Fluent Left Sidebar: 4px corners, gray selected pill, no accent bar. */
-html[data-fluent] [data-ld-part='sidebar'] .ld-tab.is-vertical {
-    position: relative;
-    border-radius: 4px;
-}
-html[data-fluent] [data-ld-part='sidebar'] .ld-tab.is-vertical.is-active {
-    background-color: color-mix(in oklab, var(--color-base-content) 7%, transparent) !important;
-    color: var(--color-base-content) !important;
-    box-shadow: none !important;
-}
-
 /* Lens-aligned Home dump rows on native skins (compatible with all built-in and store non-terminal themes). */
 html:is([data-mac-native], [data-fluent]) [data-ld-part='dump'][data-ld-clean] {
     border-bottom: 1px solid color-mix(in oklab, var(--color-base-content) 8%, transparent);
@@ -1940,42 +1880,6 @@ html:is([data-mac-native], [data-fluent], [data-platform='linux']:not(:has([data
 }
 html[data-fluent] [data-ld-part='empty-hero'] p {
     font-size: var(--win-text-body);
-}
-
-html:is([data-mac-native], [data-fluent], [data-platform='linux']:not(:has([data-ld-terminal]))) .ld-sidebar-heading {
-    text-transform: none;
-    letter-spacing: normal;
-    font-weight: 500;
-    color: color-mix(in oklab, var(--color-base-content) 55%, transparent);
-}
-html[data-fluent] .ld-sidebar-heading {
-    font-size: var(--win-text-caption);
-}
-html[data-mac-native] .ld-sidebar-heading {
-    font-size: var(--mac-text-secondary);
-}
-html:is([data-mac-native], [data-fluent], [data-platform='linux']:not(:has([data-ld-terminal])))
-    [data-ld-part='sidebar']
-    :is(.ld-tab, button) {
-    font-weight: 400;
-}
-html[data-fluent] [data-ld-part='sidebar'] :is(.ld-tab, button) {
-    font-size: var(--win-text-control);
-}
-html[data-mac-native] [data-ld-part='sidebar'] :is(.ld-tab, button) {
-    font-size: var(--mac-text-control);
-}
-html:is([data-mac-native], [data-fluent], [data-platform='linux']:not(:has([data-ld-terminal])))
-    [data-ld-part='sidebar']
-    .ld-sidebar-value {
-    font-family: inherit;
-    font-weight: 400;
-}
-html[data-fluent] [data-ld-part='sidebar'] .ld-sidebar-value {
-    font-size: var(--win-text-caption);
-}
-html[data-mac-native] [data-ld-part='sidebar'] .ld-sidebar-value {
-    font-size: var(--mac-text-secondary);
 }
 
 html:is([data-mac-native], [data-fluent], [data-platform='linux']:not(:has([data-ld-terminal]))):not(

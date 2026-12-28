@@ -24,11 +24,6 @@ const settingsStore = useSettingsStore();
 const { save } = useSettingsSave();
 const { t } = useI18n();
 
-const layoutOptions = computed(() => [
-    { value: 'horizontal', label: t('settings.layout_top'), side: false },
-    { value: 'vertical', label: t('settings.layout_side'), side: true }
-]);
-
 const appIcons = [
     { value: 'classic', label: 'Classic', src: classicIcon },
     { value: 'carbon', label: 'Carbon', src: carbonIcon },
@@ -167,57 +162,6 @@ const setCodeFontSize = async (size: (typeof CODE_FONT_SIZES)[number]) => {
                 :style="{ fontFamily: previewFontStack, fontSize: `${currentCodeFontSize}px`, lineHeight: 1.55 }"
             ><span class="ld-hash"><span class="sf-dump-toggle">▾ </span><span class="sf-dump-note">App\Models\User</span><span class="sf-dump-ref"> #15</span><div class="ld-children"><div><span class="sf-dump-toggle">▾ </span><span class="sf-dump-protected">#attributes</span>: <span class="ld-hash"><span class="sf-dump-note">array:3</span><div class="ld-children"><div><span class="ld-caret-space">  </span><span class="sf-dump-key">id</span>: <span class="sf-dump-num">42</span></div><div><span class="ld-caret-space">  </span><span class="sf-dump-key">name</span>: <span class="sf-dump-str">"Luan Freitas"</span></div><div><span class="ld-caret-space">  </span><span class="sf-dump-key">active</span>: <span class="sf-dump-const">true</span></div></div></span></div></div></span></pre>
         </div>
-
-        <SettingsRow :label="$t('settings.screen_layout')">
-            <div
-                role="radiogroup"
-                :aria-label="$t('settings.screen_layout')"
-                class="grid grid-cols-2 gap-2 w-64 max-w-full"
-            >
-                <label
-                    v-for="option in layoutOptions"
-                    :key="option.value"
-                    class="flex flex-col gap-1.5 p-1.5 rounded-lg border cursor-pointer transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-primary"
-                    :class="
-                        settingsStore.settings.screen_layout === option.value
-                            ? 'border-primary'
-                            : 'border-base-300 hover:border-base-content/30'
-                    "
-                >
-                    <input
-                        type="radio"
-                        name="screen_layout"
-                        class="sr-only"
-                        :value="option.value"
-                        v-model="settingsStore.settings.screen_layout"
-                        @change="save()"
-                    />
-                    <span
-                        aria-hidden="true"
-                        class="flex h-14 rounded-md overflow-hidden bg-base-300"
-                        :class="option.side ? 'flex-row' : 'flex-col'"
-                    >
-                        <span
-                            class="flex gap-1 p-1.5 border-base-content/10"
-                            :class="option.side ? 'flex-col border-r' : 'flex-row border-b'"
-                        >
-                            <span
-                                v-for="tab in 3"
-                                :key="tab"
-                                class="h-1 rounded-sm"
-                                :class="[option.side ? 'w-5' : 'w-3', tab === 1 ? 'bg-primary' : 'bg-base-content/30']"
-                            ></span>
-                        </span>
-                        <span class="flex-1 flex flex-col gap-1 p-1.5">
-                            <span class="h-1 w-4/5 rounded-sm bg-base-content/15"></span>
-                            <span class="h-1 w-3/5 rounded-sm bg-base-content/15"></span>
-                            <span class="h-1 w-2/3 rounded-sm bg-base-content/15"></span>
-                        </span>
-                    </span>
-                    <span class="text-xs font-medium">{{ option.label }}</span>
-                </label>
-            </div>
-        </SettingsRow>
 
         <SettingsRow :label="$t('settings.show_screen_icons')">
             <input

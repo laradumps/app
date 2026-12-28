@@ -96,7 +96,6 @@ export default {
         menu_bar_mode_hint:
             'Closing the window keeps LaraDumps receiving dumps from the menu bar. With Auto-Launch on, it starts there at login.',
         scroll_direction: 'Scroll Direction',
-        screen_layout: 'Screen Layout',
         use_theme_layout: "Use the theme's layout",
         show_screen_icons: 'Display Icons',
         app_icon: 'App icon',
@@ -141,8 +140,6 @@ export default {
         limit_logs: 'Logs',
         newest_first: 'Newest first',
         oldest_first: 'Oldest first',
-        layout_top: 'Top',
-        layout_side: 'Side',
         sections: {
             capture: 'Capture & retention',
             reading: 'Reading dumps',

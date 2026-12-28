@@ -5,14 +5,11 @@ import { useMacNative } from '@/composables/useMacNative';
 import NavBarProjectSwitcher from '@/components/navbar/NavBarProjectSwitcher.vue';
 import { useViewSummary } from '@/composables/useActiveView';
 import { useWindowsNative } from '@ui/composables/useWindowsNative';
-import { useScreenStore } from '@/store/screen';
 import { useSettingsStore } from '@ui/stores/settings';
 import { useSSHStore } from '@/store/ssh';
 import { useXDebug } from '@/store/xdebug';
 import { usePausePayloadStore } from '@/store/pauses';
 import { useAlwaysOnTop } from '@/composables/useAlwaysOnTop';
-import { useThemeLayout } from '@ui/composables/useThemeLayout';
-import { sidebarCollapsed, sidebarProjectHost, toggleSidebarCollapsed } from '@/composables/useSidebarState';
 import { appPlatform, isViewer } from '../../../shared/platform';
 import IconPin from '@/components/Icons/IconPin.vue';
 import IconPlug from '@/components/Icons/IconPlug.vue';
@@ -20,11 +17,9 @@ import ToolbarIcon from '@/components/Icons/ToolbarIcon.vue';
 import { useMcpStatus } from '@/composables/useMcpStatus';
 import SshChip from '@/components/navbar/SshChip.vue';
 import ColorFilter from '@/components/navbar/ColorFilter.vue';
-import { useOnboardingStore } from '@/store/onboarding';
 
 const macNative = useMacNative();
 const winNative = useWindowsNative();
-const screenStore = useScreenStore();
 const sshStore = useSSHStore();
 const xDebugStore = useXDebug();
 const pauseStore = usePausePayloadStore();
@@ -33,25 +28,6 @@ const hasActiveConnection = computed(() => Boolean(sshStore.listenId || xDebugSt
 const { failed: mcpFailed } = useMcpStatus();
 
 const settingsStore = useSettingsStore();
-const onboarding = useOnboardingStore();
-const { layout: themeLayout, isTerminal } = useThemeLayout();
-const isVerticalMode = computed(
-    () =>
-        !isTerminal.value &&
-        !onboarding.active &&
-        (themeLayout.value.tabs === 'side' ||
-            (themeLayout.value.tabs !== 'top' &&
-                themeLayout.value.tabs !== 'taskbar' &&
-                settingsStore.settings.screen_layout === 'vertical'))
-);
-const isXdebugOpen = computed(() => Boolean(xDebugStore.active && xDebugStore.current?.project_path));
-const isSidebarShown = computed(
-    () => isVerticalMode.value && !sidebarCollapsed.value && !pageOpen() && !isXdebugOpen.value
-);
-const activeScreenTitle = computed(() => {
-    const raw = screenStore.screen || 'home';
-    return raw.replace(/[_-]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
-});
 const titlebarHeight = 40;
 const trafficLightPosition = {
     x: 14,
@@ -99,71 +75,14 @@ const clearScreen = () => window.dispatchEvent(new Event('ld-clear-screen'));
             class="flex items-center self-stretch min-w-0"
             :style="trafficLightSpace"
         ></div>
-        <!-- Left Sidebar collapse/expand button (Finder-style) -->
-        <button
-            v-if="isVerticalMode && !pageOpen() && !isXdebugOpen"
-            type="button"
-            class="relative z-10 [-webkit-app-region:no-drag] grid place-items-center size-7 rounded-md text-base-content/60 hover:bg-base-content/8 hover:text-base-content cursor-pointer shrink-0 transition-colors"
-            :style="
-                macNative
-                    ? isSidebarShown
-                        ? { position: 'absolute', left: '10.25rem' }
-                        : trafficLightSpace
-                    : undefined
-            "
-            :title="sidebarCollapsed ? 'Show Sidebar' : 'Hide Sidebar'"
-            :aria-label="sidebarCollapsed ? 'Show Sidebar' : 'Hide Sidebar'"
-            :aria-pressed="!sidebarCollapsed"
-            @click="toggleSidebarCollapsed()"
-        >
-            <svg
-                class="size-4"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="1.8"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                aria-hidden="true"
-            >
-                <rect
-                    x="3"
-                    y="4"
-                    width="18"
-                    height="16"
-                    rx="2"
-                />
-                <line
-                    x1="9"
-                    y1="4"
-                    x2="9"
-                    y2="20"
-                />
-            </svg>
-        </button>
-
-        <!-- Single permanently-mounted ProjectSwitcher: teleports cleanly into the Left Sidebar once its host DOM node mounts. -->
         <div
             v-if="macNative"
-            v-show="!pageOpen() && !isSidebarShown"
+            v-show="!pageOpen()"
             class="flex items-center min-w-0"
-            :style="isVerticalMode ? undefined : trafficLightSpace"
+            :style="trafficLightSpace"
         >
-            <Teleport
-                :to="sidebarProjectHost ?? 'body'"
-                :disabled="!isSidebarShown || !sidebarProjectHost"
-            >
-                <NavBarProjectSwitcher variant="title" />
-            </Teleport>
+            <NavBarProjectSwitcher variant="title" />
         </div>
-        <div
-            v-if="macNative && isSidebarShown"
-            class="flex items-center self-stretch min-w-0 [-webkit-app-region:drag]"
-            style="margin-inline-start: 12.25rem"
-        >
-            <span class="text-ld-md font-semibold text-base-content select-none truncate">{{ activeScreenTitle }}</span>
-        </div>
-
         <div class="ld-mac-spacer flex-1 self-stretch min-w-20 select-none [-webkit-app-region:drag]"></div>
 
         <div

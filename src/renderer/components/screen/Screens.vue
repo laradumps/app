@@ -9,7 +9,6 @@ import { useSplitPanesStore } from '@/store/split-panes';
 import { useGlobalSearchStore } from '@ui/stores/global-search';
 import { useSettingsStore } from '@ui/stores/settings';
 import EnvironmentDropdown from './EnvironmentDropdown.vue';
-import SidebarStatus from './SidebarStatus.vue';
 import type { Environment } from '../../../main/storage';
 import { ChevronLeftIcon, ChevronRightIcon, PlusIcon, Squares2X2Icon, XMarkIcon } from '@heroicons/vue/20/solid';
 import { screenIcon } from './screen-icons';
@@ -23,11 +22,9 @@ import { useTabOverflow } from '@/composables/useTabOverflow';
 import { useNativeSkin } from '@ui/composables/useWindowsNative';
 import { useThemeLayout } from '@ui/composables/useThemeLayout';
 import { appPlatform } from '../../../shared/platform';
-import { sidebarProjectHost } from '@/composables/useSidebarState';
 import { useOnboardingStore } from '@/store/onboarding';
 import { useCurrentProject } from '@ui/stores/current-project';
 import { useProjectShelfStore } from '@/store/project-shelf';
-import { useProjectRail } from '@/composables/useProjectRail';
 
 const props = defineProps<{
     environments?: Environment[];
@@ -50,14 +47,6 @@ const onboarding = useOnboardingStore();
 const settingsStore = useSettingsStore();
 
 const { layout: themeLayout, isTerminal } = useThemeLayout();
-const isVertical = computed(
-    () =>
-        !isTerminal.value &&
-        (themeLayout.value.tabs === 'side' ||
-            (themeLayout.value.tabs !== 'top' &&
-                themeLayout.value.tabs !== 'taskbar' &&
-                settingsStore.settings.screen_layout === 'vertical'))
-);
 const showIcons = computed(() => settingsStore.settings.show_screen_icons === true);
 
 const showEnvironmentDropdown = ref(false);
@@ -115,10 +104,6 @@ const closeContextMenu = () => {
     contextMenu.value.visible = false;
 };
 
-const setSidebarProjectHost = (el: unknown) => {
-    sidebarProjectHost.value = el instanceof HTMLElement ? el : null;
-};
-
 const handleClickOutside = (e: MouseEvent) => {
     if (!(e.target as HTMLElement).closest('.screen-context-menu')) {
         closeContextMenu();
@@ -161,9 +146,7 @@ const onKeydownNavigate = (e: KeyboardEvent) => {
         return;
     }
 
-    const keys: Record<string, 1 | -1> = isVertical.value
-        ? { ArrowDown: 1, ArrowUp: -1 }
-        : { ArrowRight: 1, ArrowLeft: -1 };
+    const keys: Record<string, 1 | -1> = { ArrowRight: 1, ArrowLeft: -1 };
     const direction = keys[e.key];
     if (!direction) return;
 
@@ -177,13 +160,12 @@ onMounted(() => {
     window.addEventListener('keydown', onKeydownNavigate);
 });
 onUnmounted(() => {
-    sidebarProjectHost.value = null;
     document.removeEventListener('click', handleClickOutside);
     window.removeEventListener('keydown', onKeydownNavigate);
 });
 
 const onWheelScroll = (e: WheelEvent) => {
-    if (!tablistRef.value || isVertical.value) return;
+    if (!tablistRef.value) return;
     e.preventDefault();
     const delta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
     tablistRef.value.scrollLeft += delta;
@@ -210,14 +192,13 @@ const currentProjectStore = useCurrentProject();
 const onlyHome = computed(() => {
     const visible = screenStore.allVisible();
     return (
-        !isVertical.value &&
         !isTerminal.value &&
         themeLayout.value.tabs !== 'taskbar' &&
         visible.length === 1 &&
         visible[0].screen_name === 'home'
     );
 });
-const { lensOn, toggleLens } = useAppMenus(() => props.yamlConfig);
+useAppMenus(() => props.yamlConfig);
 
 const useNativePopup = computed(
     () => nativeSkin.value || (isTerminal.value && (appPlatform === 'darwin' || appPlatform === 'win32'))
@@ -272,7 +253,6 @@ const closeTitle = () => 'Close view · turns the observer off';
 
 const { draggingScreen, onTabPointerDown, wasDragged } = useTabDrag({
     tablist: tablistRef,
-    isVertical,
     canSplit,
     labelOf: (screenName) => formattedScreenName(screenName),
     onSplit: (screenName, orientation) => emit('splitScreen', screenName, orientation)
@@ -312,7 +292,6 @@ const formattedScreenName = (name: string) => {
 };
 
 const shelfStore = useProjectShelfStore();
-const { hasRail } = useProjectRail();
 const seenByProject = ref<Record<string, Record<string, number>>>({});
 const seenCounts = computed(() => seenByProject.value[shelfStore.shown] ?? {});
 
@@ -340,54 +319,29 @@ const hasUnseen = (name: string) => (screenSizes.value[name] ?? 0) > (seenCounts
 
 const { hiddenUnseen, tabOverflow, tablistMask, scrollTabs, updateHiddenUnseen } = useTabOverflow({
     tablist: tablistRef,
-    isVertical,
     hasUnseen,
     unseen: () => Object.keys(screenSizes.value).filter(hasUnseen)
 });
 
-const isPill = computed(() => props.inNavbar && !isVertical.value && !settingsStore.settings.theme?.startsWith('ld-'));
+const isPill = computed(() => props.inNavbar && !settingsStore.settings.theme?.startsWith('ld-'));
 </script>
 
 <template>
     <div
         v-show="!onboarding.active"
-        class="flex min-w-0"
-        :class="[isVertical ? 'flex-col h-full w-full' : 'items-stretch self-stretch', attrs.class]"
+        class="flex min-w-0 items-stretch self-stretch"
+        :class="attrs.class"
         @wheel="onWheelScroll"
     >
-        <div
-            class="relative flex min-w-0 min-h-0"
-            :class="{ 'flex-col w-full shrink-0': isVertical }"
-        >
-            <div
-                v-show="isVertical && macNative"
-                :ref="setSidebarProjectHost"
-                id="ld-sidebar-project"
-                class="px-2 py-1 min-h-7 flex items-center rounded-lg"
-                :class="hasRail ? 'mb-1' : 'mb-2.5 border border-base-content/10 bg-base-300/60'"
-            ></div>
-            <div
-                v-if="isVertical"
-                class="ld-sidebar-heading px-2 pb-1.5 pt-0.5 text-ld-2xs font-semibold uppercase tracking-wider text-base-content/45 select-none"
-            >
-                Screens
-            </div>
-            <div
-                class="relative flex min-w-0 min-h-0"
-                :class="isVertical ? 'flex-col w-full' : 'items-stretch'"
-            >
+        <div class="relative flex min-w-0 min-h-0">
+            <div class="relative flex items-stretch min-w-0 min-h-0">
                 <div
                     v-show="!onlyHome"
                     ref="tablistRef"
                     role="tablist"
                     data-ld-part="tabs"
-                    class="flex no-scrollbar flex-nowrap min-w-0"
-                    :class="
-                        isVertical
-                            ? 'flex-col items-stretch overflow-y-auto w-full min-h-0 gap-0.5'
-                            : 'items-stretch overflow-x-auto'
-                    "
-                    :style="isVertical ? undefined : { maskImage: tablistMask }"
+                    class="flex no-scrollbar flex-nowrap min-w-0 items-stretch overflow-x-auto"
+                    :style="{ maskImage: tablistMask }"
                     @scroll.passive="updateHiddenUnseen"
                 >
                     <button
@@ -404,7 +358,6 @@ const isPill = computed(() => props.inNavbar && !isVertical.value && !settingsSt
                         :class="{
                             'is-active text-base-content font-medium': screen.screen_name === screenStore.screen,
                             'text-base-content/65 hover:text-base-content': screen.screen_name !== screenStore.screen,
-                            'is-vertical h-7 w-full justify-between rounded-md hover:bg-base-content/6': isVertical,
                             'is-pill': isPill,
                             'is-dragging': draggingScreen === screen.screen_name
                         }"
@@ -417,7 +370,7 @@ const isPill = computed(() => props.inNavbar && !isVertical.value && !settingsSt
                             class="inline-flex items-center gap-2 min-w-0"
                         >
                             <span
-                                v-if="showIcons || isVertical"
+                                v-if="showIcons"
                                 class="relative grid size-4 shrink-0 place-items-center"
                             >
                                 <component
@@ -442,7 +395,7 @@ const isPill = computed(() => props.inNavbar && !isVertical.value && !settingsSt
                                 </span>
                             </span>
                             <span
-                                v-if="!showIcons && !isVertical && hasUnseen(screen.screen_name)"
+                                v-if="!showIcons && hasUnseen(screen.screen_name)"
                                 class="size-1.5 shrink-0 rounded-full bg-primary"
                             />
                             <span
@@ -466,16 +419,13 @@ const isPill = computed(() => props.inNavbar && !isVertical.value && !settingsSt
                                 v-if="screenCounts[screen.screen_name]"
                                 data-ld-part="tab-count"
                                 class="font-mono text-[0.68rem] font-medium tabular-nums leading-none"
-                                :class="[
-                                    isVertical ? 'px-1.5 py-0.5 rounded-full bg-base-content/8' : '',
-                                    hasUnseen(screen.screen_name) ? 'text-primary' : 'text-base-content/55'
-                                ]"
+                                :class="hasUnseen(screen.screen_name) ? 'text-primary' : 'text-base-content/55'"
                             >
                                 {{ screenCounts[screen.screen_name] }}
                             </span>
 
                             <span
-                                v-if="!nativeSkin && !showIcons && !isVertical && isClosable(screen.screen_name)"
+                                v-if="!nativeSkin && !showIcons && isClosable(screen.screen_name)"
                                 role="button"
                                 tabindex="-1"
                                 @click.stop="closeTab(screen.screen_name)"
@@ -496,9 +446,9 @@ const isPill = computed(() => props.inNavbar && !isVertical.value && !settingsSt
                     class="ld-tab-scroll absolute inset-y-0 z-10 grid w-6 place-items-center text-base-content/60 hover:text-base-content cursor-pointer transition-opacity duration-200"
                     :class="[
                         side === 'left' ? 'left-0' : 'right-0',
-                        !isVertical && tabOverflow[side] ? 'opacity-100' : 'opacity-0 pointer-events-none'
+                        tabOverflow[side] ? 'opacity-100' : 'opacity-0 pointer-events-none'
                     ]"
-                    :tabindex="!isVertical && tabOverflow[side] ? 0 : -1"
+                    :tabindex="tabOverflow[side] ? 0 : -1"
                     :title="
                         hiddenUnseen[side]
                             ? `${formattedScreenName(hiddenUnseen[side] ?? '')} has new items`
@@ -534,7 +484,6 @@ const isPill = computed(() => props.inNavbar && !isVertical.value && !settingsSt
                 <button
                     v-if="
                         nativeSkin &&
-                        !isVertical &&
                         !isTerminal &&
                         !onboarding.active &&
                         (viewItems.length > 0 ||
@@ -553,32 +502,10 @@ const isPill = computed(() => props.inNavbar && !isVertical.value && !settingsSt
                     <span v-if="!onlyHome">Tab</span>
                 </button>
             </Teleport>
-
-            <button
-                v-if="
-                    isVertical &&
-                    (availableEnvironments.length > 0 || (nativeSkin && currentProjectStore.projectInfo?.path))
-                "
-                type="button"
-                class="mt-1 w-full h-7 px-2 rounded-md flex items-center gap-2 text-[0.78rem] text-base-content/60 hover:text-base-content hover:bg-base-content/6 cursor-pointer transition-colors select-none"
-                aria-label="Views"
-                aria-haspopup="menu"
-                data-add-env-button
-                @click="toggleEnvironmentDropdown"
-            >
-                <Squares2X2Icon class="size-3.5 shrink-0 opacity-75" />
-                <span>Views</span>
-            </button>
         </div>
 
-        <SidebarStatus
-            v-if="isVertical"
-            :lens-on="lensOn"
-            @toggle-lens="toggleLens"
-        />
-
         <Teleport
-            v-if="!isVertical && !nativeSkin"
+            v-if="!nativeSkin"
             :key="isTerminal ? 'terminal' : 'navbar'"
             defer
             :to="isTerminal ? '#terminal-navbar-actions' : '#navbar-actions'"
@@ -649,13 +576,8 @@ const isPill = computed(() => props.inNavbar && !isVertical.value && !settingsSt
 <style scoped>
 @reference "./../../styles.css";
 
-.ld-tab:not(.is-vertical, .is-pill).is-active {
+.ld-tab:not(.is-pill).is-active {
     box-shadow: inset 0 -2px 0 var(--ld-accent, var(--color-primary));
-}
-
-.ld-tab.is-vertical.is-active {
-    box-shadow: inset 2px 0 0 var(--ld-accent, var(--color-primary));
-    @apply bg-base-content/5;
 }
 
 .ld-tab .ld-tab-x {
