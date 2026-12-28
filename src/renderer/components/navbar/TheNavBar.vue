@@ -2,6 +2,7 @@
 import { computed } from 'vue';
 import { pageOpen } from '@/composables/usePages';
 import { useMacNative } from '@/composables/useMacNative';
+import { useTabRow } from '@/composables/useTabRow';
 import NavBarProjectSwitcher from '@/components/navbar/NavBarProjectSwitcher.vue';
 import { useViewSummary } from '@/composables/useActiveView';
 import { useWindowsNative } from '@ui/composables/useWindowsNative';
@@ -21,6 +22,7 @@ import SshChip from '@/components/navbar/SshChip.vue';
 import ColorFilter from '@/components/navbar/ColorFilter.vue';
 
 const macNative = useMacNative();
+const tabRow = useTabRow();
 const { canCollapse } = useProjectRail();
 const winNative = useWindowsNative();
 const sshStore = useSSHStore();
@@ -194,9 +196,14 @@ const clearScreen = () => window.dispatchEvent(new Event('ld-clear-screen'));
                 </button>
             </div>
             <div
-                v-if="macNative"
+                v-if="tabRow"
                 id="ld-mac-add-tab"
                 class="ld-mac-group empty:hidden!"
+            ></div>
+            <div
+                v-if="winNative"
+                id="ld-win-tools"
+                class="contents"
             ></div>
         </div>
     </div>

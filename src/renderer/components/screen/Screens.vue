@@ -16,7 +16,7 @@ import { isSpecialEnvironment } from '@/constants';
 import { matchesScreenSearch } from '@ui/utils/searchMatchers';
 import { useScreenLists } from '@/composables/useScreenLists';
 import { useAppMenus } from '@/composables/useAppMenus';
-import { useMacNative } from '@/composables/useMacNative';
+import { useTabRow } from '@/composables/useTabRow';
 import { useTabDrag } from '@/composables/useTabDrag';
 import { useTabOverflow } from '@/composables/useTabOverflow';
 import { useNativeSkin } from '@ui/composables/useWindowsNative';
@@ -188,14 +188,14 @@ const viewItems = computed(() =>
         .sort((a, b) => a.value.localeCompare(b.value))
 );
 
-const macNative = useMacNative();
+const tabRow = useTabRow();
 const nativeSkin = useNativeSkin();
 const currentProjectStore = useCurrentProject();
 const onlyHome = computed(() => {
     const visible = screenStore.allVisible();
     return (
         !isTerminal.value &&
-        !(macNative.value && splitPanesStore.sideBySide) &&
+        !(tabRow.value && splitPanesStore.sideBySide) &&
         themeLayout.value.tabs !== 'taskbar' &&
         visible.length === 1 &&
         visible[0].screen_name === 'home'
@@ -482,7 +482,7 @@ const isPill = computed(() => props.inNavbar && !settingsStore.settings.theme?.s
             <Teleport
                 defer
                 to="#ld-mac-add-tab"
-                :disabled="!macNative || !onlyHome || !inNavbar"
+                :disabled="!tabRow || !onlyHome || !inNavbar"
             >
                 <button
                     v-if="

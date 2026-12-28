@@ -24,6 +24,7 @@ import { useIpcHandlers } from '@/composables/useIpcHandlers';
 import { groupByTime } from '@ui/utils/dumpGrouping';
 import { useThemeLayout } from '@ui/composables/useThemeLayout';
 import { useMacNative } from '@/composables/useMacNative';
+import { useTabRow } from '@/composables/useTabRow';
 import { modKey, useNativeSkin } from '@ui/composables/useWindowsNative';
 import { useOnboardingStore } from '@/store/onboarding';
 
@@ -58,11 +59,12 @@ const {
 
 const hasNavbar = new URLSearchParams(window.location.search).get('screen') === 'default';
 const macNative = useMacNative();
+const tabRow = useTabRow();
 const nativeSkin = useNativeSkin();
 const tabsTarget = computed(() => {
     if (isTerminal.value) return '#ld-terminal-tabs';
     if (themeLayout.value.tabs === 'taskbar') return '#ld-taskbar-tabs';
-    if (macNative.value) return '#ld-mac-tabs';
+    if (tabRow.value) return '#ld-mac-tabs';
     if (themeLayout.value.menubar) return '#ld-theme-tabs';
     return '#navbar-views';
 });
@@ -177,7 +179,7 @@ const previewSpace = computed(() => {
     const space = `${100 - splitSize.value}%`;
     return { right: { right: space }, bottom: { bottom: space } }[splitPanesStore.dragPreview?.zone ?? ''];
 });
-const titleInTabRow = computed(() => hasNavbar && macNative.value && !isTerminal.value && splitPanesStore.sideBySide);
+const titleInTabRow = computed(() => hasNavbar && tabRow.value && splitPanesStore.sideBySide);
 const splitActive = computed(() => Boolean(splitPanesStore.splitConfig?.active));
 provide('sharedBackdrop', {
     active: splitActive,

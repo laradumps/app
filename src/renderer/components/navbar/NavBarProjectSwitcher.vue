@@ -184,7 +184,7 @@ const popupProjects = (event: MouseEvent) => {
         v-on="hasRail ? {} : { click: popupProjects }"
     >
         <span
-            class="flex items-center gap-1 max-w-56 text-ld-md font-semibold leading-4"
+            class="flex items-center gap-1 max-w-[min(14rem,100%)] text-ld-md font-semibold leading-4"
             :class="{ 'text-error': !selectedProject.project }"
         >
             <span class="truncate">{{

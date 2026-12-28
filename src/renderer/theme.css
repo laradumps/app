@@ -1010,40 +1010,11 @@ html[data-fluent] #navbar-views .ld-tab-add:hover {
     color: var(--color-base-content);
     background-color: color-mix(in oklab, var(--color-base-content) 6%, transparent);
 }
-html[data-fluent]:not([data-theme^='ld-']) #navbar-views [role='tablist'] {
-    padding-block: 3px;
-}
-html[data-fluent]:not([data-theme^='ld-']) #navbar-views .ld-tab-add {
-    align-self: center;
-    margin-bottom: 0;
-}
-html[data-fluent]:not([data-theme^='ld-']) #navbar-views .ld-tab {
-    position: relative;
-    flex: 0 0 auto;
-    justify-content: center;
-    min-width: 96px;
-    padding-inline: 12px;
-    border-start-start-radius: 6px;
-    border-start-end-radius: 6px;
-    font-size: var(--win-text-control);
-    font-weight: 400;
-}
-html[data-fluent]:not([data-theme^='ld-']) #navbar-views [data-ld-part='tab-label'] {
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
 html[data-fluent] :where(#navbar-views) .ld-tab.is-active {
     color: var(--color-base-content);
 }
 html[data-fluent] :where(#navbar-views) .ld-tab.is-active * {
     color: inherit;
-}
-html[data-fluent]:not([data-theme^='ld-']) #navbar-views .ld-tab:not(.is-active):hover {
-    background-color: color-mix(in oklab, var(--color-base-content) 5%, transparent);
-}
-html[data-fluent]:not([data-theme^='ld-']) #navbar-views [data-ld-part='tab-count'] {
-    font-family: var(--font-sans);
-    font-size: var(--win-text-caption-small);
 }
 html[data-fluent] .ld-win-titlebar #navbar-actions button {
     width: 32px;
@@ -1157,6 +1128,50 @@ html[data-fluent] .ld-win-commandbar > button[data-ld-action='icon'] {
     html[data-fluent] .ld-win-commandbar > .ld-win-search:has([data-ld-expanded]) {
         flex-basis: 7rem;
         min-width: 6rem;
+    }
+}
+html[data-fluent][data-tab-row] .ld-win-titlebar {
+    container: ld-toolbar / inline-size;
+}
+html[data-fluent][data-tab-row] .ld-win-commandbar {
+    container-type: normal;
+    height: 100%;
+    padding-inline: 0;
+    border: 0;
+    background-color: transparent;
+}
+html[data-fluent][data-tab-row] .ld-win-project {
+    flex-shrink: 1;
+}
+html[data-fluent][data-tab-row] .ld-win-count {
+    display: none;
+}
+html[data-fluent] #ld-mac-navigation {
+    padding-inline: 0;
+    --mac-text-control: var(--win-text-control);
+    --mac-text-secondary: var(--win-text-caption);
+    --mac-text-caption: var(--win-text-caption-small);
+}
+html[data-fluent] #ld-mac-add-tab .ld-tab-add {
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    border-radius: 4px;
+    -webkit-app-region: no-drag;
+}
+html[data-fluent] #ld-mac-add-tab .ld-tab-add:hover {
+    background-color: color-mix(in oklab, var(--color-base-content) 6%, transparent);
+}
+@container ld-toolbar (max-width: 700px) {
+    html[data-fluent][data-tab-row] .ld-mac-spacer {
+        min-width: 0;
+    }
+    html[data-fluent][data-tab-row] :is(.ld-win-separator, .ld-mac-kbd) {
+        display: none;
+    }
+    html[data-fluent][data-tab-row] .ld-win-search:has([data-ld-expanded]) {
+        flex-basis: 8rem;
+        min-width: 5rem;
     }
 }
 html[data-fluent] [role='group'][data-ld-action='view'] {
@@ -1658,44 +1673,44 @@ html[data-mac-native] .ld-mac-button:hover {
     background-color: color-mix(in oklab, var(--color-base-content) 14%, transparent);
 }
 
-html[data-mac-native] #ld-mac-navigation {
+html[data-tab-row] #ld-mac-navigation {
     display: flex;
     flex-shrink: 0;
     min-width: 0;
     min-height: 33px;
     border-bottom: 1px solid color-mix(in oklab, var(--color-base-content) 10%, transparent);
 }
-html[data-mac-native]
+html[data-tab-row]
     #ld-mac-navigation:not([data-split-title]):not(:has([role='tab'] ~ [role='tab'])):not(:has(.ld-tab-add)) {
     display: none !important;
 }
-html[data-mac-native] #ld-mac-tabs {
+html[data-tab-row] #ld-mac-tabs {
     display: flex;
     flex: 1 1 0;
     min-width: 0;
 }
-html[data-mac-native]
+html[data-tab-row]
     #ld-mac-navigation:not([data-split-title])
     #ld-mac-tabs:not(:has([role='tab'] ~ [role='tab'])):not(:has(.ld-tab-add)) {
     display: none !important;
 }
 
-html[data-mac-native] #ld-mac-tabs > *,
-html[data-mac-native] #ld-mac-tabs div:has(> .ld-tab-add) {
+html[data-tab-row] #ld-mac-tabs > *,
+html[data-tab-row] #ld-mac-tabs div:has(> .ld-tab-add) {
     flex: 1 1 0;
     min-width: 0;
     height: 100%;
 }
-html[data-mac-native] #ld-mac-tabs div:has(> [role='tablist']) {
+html[data-tab-row] #ld-mac-tabs div:has(> [role='tablist']) {
     flex: 0 1 auto;
     min-width: 0;
     height: 100%;
 }
-html[data-mac-native] #ld-mac-tabs [role='tablist'] {
+html[data-tab-row] #ld-mac-tabs [role='tablist'] {
     flex: 0 1 auto;
     gap: 0;
 }
-html[data-mac-native] :where(#ld-mac-tabs) .ld-tab-add {
+html[data-tab-row] :where(#ld-mac-tabs) .ld-tab-add {
     height: 100%;
     padding-inline: 10px;
     border-inline-start: 1px solid color-mix(in oklab, currentColor 12%, transparent);
@@ -1704,11 +1719,11 @@ html[data-mac-native] :where(#ld-mac-tabs) .ld-tab-add {
     font-weight: 500;
     color: color-mix(in oklab, currentColor 60%, transparent);
 }
-html[data-mac-native] :where(#ld-mac-tabs) .ld-tab-add:hover {
+html[data-tab-row] :where(#ld-mac-tabs) .ld-tab-add:hover {
     color: inherit;
     background-color: color-mix(in oklab, currentColor 5%, transparent);
 }
-html[data-mac-native] :where(#ld-mac-tabs) .ld-tab {
+html[data-tab-row] :where(#ld-mac-tabs) .ld-tab {
     position: relative;
     flex: 0 0 auto;
     min-width: 96px;
@@ -1718,31 +1733,31 @@ html[data-mac-native] :where(#ld-mac-tabs) .ld-tab {
     font-size: var(--mac-text-control);
     font-weight: 500;
 }
-html[data-mac-native] :where(#ld-mac-tabs) [data-ld-part='tab-label'] {
+html[data-tab-row] :where(#ld-mac-tabs) [data-ld-part='tab-label'] {
     overflow: hidden;
     text-overflow: ellipsis;
 }
-html[data-mac-native] :where(#ld-mac-tabs) .ld-tab:first-child {
+html[data-tab-row] :where(#ld-mac-tabs) .ld-tab:first-child {
     border-inline-start: 0;
 }
-html[data-mac-native] :where(#ld-mac-tabs) .ld-tab.is-active {
+html[data-tab-row] :where(#ld-mac-tabs) .ld-tab.is-active {
     background-color: var(--glass-base-100, var(--color-base-100));
     color: var(--color-base-content);
 }
-html[data-mac-native] :where(#ld-mac-tabs) .ld-tab.is-active * {
+html[data-tab-row] :where(#ld-mac-tabs) .ld-tab.is-active * {
     color: inherit;
 }
-html[data-mac-native] :where(#ld-mac-tabs) .ld-tab:not(.is-active):hover {
+html[data-tab-row] :where(#ld-mac-tabs) .ld-tab:not(.is-active):hover {
     background-color: color-mix(in oklab, currentColor 5%, transparent);
 }
-html[data-mac-native] :where(#ld-mac-tabs) [data-ld-part='tab-count'] {
+html[data-tab-row] :where(#ld-mac-tabs) [data-ld-part='tab-count'] {
     font-family: var(--font-sans);
     font-size: var(--mac-text-caption);
     font-weight: 400;
     opacity: 0.6;
     transform: translateY(-2.5px);
 }
-html[data-mac-native] :where(#ld-mac-tabs) .ld-tab > [data-ld-part='tab-actions'] > .ld-tab-x {
+html[data-tab-row] :where(#ld-mac-tabs) .ld-tab > [data-ld-part='tab-actions'] > .ld-tab-x {
     position: absolute;
     right: 6px;
 }

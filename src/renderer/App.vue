@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import TheNavBar from '@/components/navbar/TheNavBar.vue';
 import { useMacNative } from '@/composables/useMacNative';
+import { useTabRow } from '@/composables/useTabRow';
 import { useWindowsNative } from '@ui/composables/useWindowsNative';
 import WindowsCommandBar from '@/components/navbar/WindowsCommandBar.vue';
 import StatusLine from '@/components/navbar/StatusLine.vue';
@@ -64,6 +65,8 @@ watch([winNative, isTerminal], ([on, term]) => document.documentElement.toggleAt
     immediate: true
 });
 const macNative = useMacNative();
+const tabRow = useTabRow();
+watch(tabRow, (on) => document.documentElement.toggleAttribute('data-tab-row', on), { immediate: true });
 watch(
     [macNative, isTerminal],
     ([on, term]) => document.documentElement.toggleAttribute('data-mac-native', on && !term),
@@ -265,7 +268,7 @@ onMounted(() => {
                 <div :class="showRail ? 'flex flex-1 flex-col min-w-0 min-h-0' : 'contents'">
                     <div
                         v-if="screen === 'default' && !isTerminal"
-                        v-show="macNative && !onboarding.active && !pageOpen()"
+                        v-show="tabRow && !onboarding.active && !pageOpen()"
                         id="ld-mac-navigation"
                         :data-split-title="splitPanesStore.sideBySide || undefined"
                         :style="tabRowSpace"
@@ -274,10 +277,14 @@ onMounted(() => {
                     >
                         <div id="ld-mac-tabs"></div>
                     </div>
-                    <WindowsCommandBar
+                    <Teleport
                         v-if="screen === 'default' && winNative && !isTerminal"
-                        v-show="!pageOpen()"
-                    />
+                        defer
+                        to="#ld-win-tools"
+                        :disabled="!tabRow"
+                    >
+                        <WindowsCommandBar v-show="!pageOpen()" />
+                    </Teleport>
                     <div v-else-if="screen !== 'default'">
                         <div
                             data-ld-part="titlebar"
