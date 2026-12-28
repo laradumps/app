@@ -5,6 +5,7 @@ import { useMacNative } from '@/composables/useMacNative';
 import { useTabRow } from '@/composables/useTabRow';
 import NavBarProjectSwitcher from '@/components/navbar/NavBarProjectSwitcher.vue';
 import { useViewSummary } from '@/composables/useActiveView';
+import { useThemeLayout } from '@ui/composables/useThemeLayout';
 import { useWindowsNative } from '@ui/composables/useWindowsNative';
 import { useSettingsStore } from '@ui/stores/settings';
 import { useSSHStore } from '@/store/ssh';
@@ -19,8 +20,10 @@ import { useMcpStatus } from '@/composables/useMcpStatus';
 import RailToggle from '@/components/navbar/RailToggle.vue';
 import { useProjectRail } from '@/composables/useProjectRail';
 import SshChip from '@/components/navbar/SshChip.vue';
+import ProjectInfo from '@/components/navbar/ProjectInfo.vue';
 import ColorFilter from '@/components/navbar/ColorFilter.vue';
 
+const { isTerminal } = useThemeLayout();
 const macNative = useMacNative();
 const tabRow = useTabRow();
 const { canCollapse } = useProjectRail();
@@ -75,9 +78,10 @@ const clearScreen = () => window.dispatchEvent(new Event('ld-clear-screen'));
         <div
             v-if="winNative"
             v-show="!pageOpen()"
-            class="ld-win-project flex items-center min-w-0 shrink-0"
+            class="ld-win-project flex items-center gap-2 min-w-0 shrink-0"
         >
             <NavBarProjectSwitcher variant="title" />
+            <ProjectInfo />
         </div>
         <div
             v-show="!pageOpen() && !macNative"
@@ -88,10 +92,11 @@ const clearScreen = () => window.dispatchEvent(new Event('ld-clear-screen'));
         <div
             v-if="macNative"
             v-show="!pageOpen()"
-            class="flex items-center min-w-0"
+            class="flex items-center gap-2 min-w-0"
             :style="canCollapse ? undefined : trafficLightSpace"
         >
             <NavBarProjectSwitcher variant="title" />
+            <ProjectInfo />
         </div>
         <div class="ld-mac-spacer flex-1 self-stretch min-w-20 select-none [-webkit-app-region:drag]"></div>
 
@@ -112,6 +117,10 @@ const clearScreen = () => window.dispatchEvent(new Event('ld-clear-screen'));
             v-show="!pageOpen()"
             class="contents"
         >
+            <ProjectInfo
+                v-if="!macNative && !winNative && !isTerminal"
+                align-end
+            />
             <ColorFilter v-if="!winNative" />
             <div
                 v-if="macNative"

@@ -5,6 +5,7 @@ import { useCurrentProject } from '@ui/stores/current-project';
 import { projectKey, sameProject } from '@shared/project-path';
 import { oldestOverCap } from '@ui/utils/screenCap';
 import { dropOldest, dropOldestLogs } from '@/utils/pagedBuckets';
+import { forgetActivity } from '@/utils/projectActivity';
 import type { Log } from '@/store/logs';
 import type { Profile } from '@/store/profile';
 import type { Screen } from '@/store/screen';
@@ -25,7 +26,7 @@ export type HeldMessage = { channel: string; content: Payload; to_screen: { scre
 
 type Shelf = { messages: HeldMessage[]; view: ProjectView | null };
 
-const EDITS = ['label', 'context', 'color', 'screen', 'json_validate', 'validate'];
+export const EDITS = ['label', 'context', 'color', 'screen', 'json_validate', 'validate'];
 export const NOT_DUMPS = [...EDITS, 'clear', 'log_application', 'profiler'];
 
 export const useProjectShelfStore = defineStore('projectShelf', {
@@ -131,6 +132,7 @@ export const useProjectShelfStore = defineStore('projectShelf', {
         },
         drop(path: string) {
             const key = projectKey(path);
+            forgetActivity(key);
             this.shelves.delete(key);
             delete this.unseen[key];
             this.senders = this.senders.filter((sender) => sender !== key);

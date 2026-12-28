@@ -1,5 +1,6 @@
 import fs from 'fs';
 import path from 'path';
+import * as yaml from 'js-yaml';
 import { supportsApp } from '../shared/install-command.ts';
 
 export type ProjectKind = 'laravel' | 'php';
@@ -60,6 +61,31 @@ export const inspectProject = (projectPath: string): ProjectInspection => ({
     hasConfig: fs.existsSync(path.join(projectPath, 'laradumps.yaml')),
     ddev: fs.existsSync(path.join(projectPath, '.ddev'))
 });
+
+const COMPOSE_FILES = ['compose.yaml', 'compose.yml', 'docker-compose.yml', 'docker-compose.yaml'];
+
+export type Runtime = 'ddev' | 'sail' | 'docker' | 'wsl' | 'local';
+
+const projectSection = (projectPath: string): { workdir?: unknown; wsl?: unknown } => {
+    try {
+        const file = fs.readFileSync(path.join(projectPath, 'laradumps.yaml'), 'utf8');
+        return (yaml.load(file) as { project?: object } | null)?.project ?? {};
+    } catch {
+        return {};
+    }
+};
+
+export const projectRuntime = (projectPath: unknown): Runtime | null => {
+    if (typeof projectPath !== 'string' || !path.isAbsolute(projectPath) || !fs.existsSync(projectPath)) return null;
+    const has = (name: string) => fs.existsSync(path.join(projectPath, name));
+    const composes = COMPOSE_FILES.some(has);
+    const { workdir, wsl } = projectSection(projectPath);
+
+    if (has('.ddev')) return 'ddev';
+    if (workdir) return composes && has('vendor/bin/sail') ? 'sail' : 'docker';
+    if (wsl) return 'wsl';
+    return composes ? null : 'local';
+};
 
 const COMMAND_MISSING = /command not found|not recognized as an internal|composer(\.bat)?: not found/i;
 

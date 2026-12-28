@@ -8,18 +8,15 @@ import { useProfileStore } from '@/store/profile';
 import { useCurrentProject } from '@ui/stores/current-project';
 import { useToastStore } from '@ui/stores/toast';
 import { useOnboardingStore } from '@/store/onboarding';
-import { NOT_DUMPS, useProjectShelfStore, type HeldMessage } from '@/store/project-shelf';
-import {
-    usePausePayloadStore,
-    usePauseLogsStore,
-    usePauseProfileStore
-} from '@/store/pauses';
+import { EDITS, NOT_DUMPS, useProjectShelfStore, type HeldMessage } from '@/store/project-shelf';
+import { usePausePayloadStore, usePauseLogsStore, usePauseProfileStore } from '@/store/pauses';
 import { Payload } from '@ui/types/Payload';
 import { deepClone } from '@ui/utils/deep_clone';
 import { slimPayload } from '@ui/utils/slimPayload';
 import { checkApplicationPath, sendToScreenWindow, openNewScreenWindow } from '@/utils/ipc';
 import { ipc } from '@/ipc/client';
 import { projectKey } from '@shared/project-path';
+import { recordEntry } from '@/utils/projectActivity';
 import { useClearAll } from '@/composables/useClearAll';
 import { useProjectShelf } from '@/composables/useProjectShelf';
 import type { ScreenNavigation } from '@/composables/useScreenNavigation';
@@ -307,6 +304,10 @@ export function useDumpDispatch(nav: ScreenNavigation) {
         (channel: string, handler: IpcHandler): IpcHandler =>
         (event, message: { content: Payload }) => {
             const { content } = message;
+            if (channel !== 'clear' && !EDITS.includes(channel) && !isPaused(channel)) {
+                const screen = channel === 'log_application' ? 'logs' : (content.to_screen?.screen_name ?? channel);
+                recordEntry(content.application_path || shelfStore.shown, screen);
+            }
             if (shelfStore.owns(content)) return handler(event, message);
             if (isPaused(channel)) return;
 

@@ -15,7 +15,12 @@ export function useObserverSwitches() {
         if (path) window.ipcRenderer.send('storage.get-environments', path);
     };
 
+    const setObserver = (name: string, on: boolean) => {
+        const path = save('app.observers', { [name]: on });
+        if (path) window.ipcRenderer.send('storage.get-environments', path);
+    };
+
     const setLens = (enabled: boolean) => save('lens', { enabled });
 
-    return { setEnvironment, setLens };
+    return { setEnvironment, setObserver, setLens };
 }

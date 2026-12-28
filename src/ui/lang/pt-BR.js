@@ -352,7 +352,8 @@ export default {
             xdebug_ddev_hint: 'O DDEV já inclui o Xdebug. Ligue na pasta do projeto:',
             xdebug_later: 'Você pode continuar e configurar depois.',
             agent_title: 'Seu agente de IA',
-            agent_hint: 'Deixa Claude Code, Cursor e outros agentes lerem as requisições, queries e dumps que o LaraDumps registra.',
+            agent_hint:
+                'Deixa Claude Code, Cursor e outros agentes lerem as requisições, queries e dumps que o LaraDumps registra.',
             agent_claude: 'Rode isto num terminal para conectar o Claude Code:',
             agent_others: 'Cursor e OpenCode: Settings › MCP.',
             agent_off: 'O MCP está desligado. Ligue em Settings › MCP.',
@@ -403,6 +404,22 @@ export default {
         waiting: 'itens novos',
         connections: 'Conexões',
         new_items: '{count} novos',
+        info: 'Info do projeto',
+        idle_hint: 'um observer está ligado sem uso',
+        runs_in: 'Roda em',
+        runtime: {
+            local: 'Este computador',
+            docker: 'Docker',
+            sail: 'Docker (Sail)',
+            ddev: 'DDEV',
+            wsl: 'WSL'
+        },
+        folder: 'Pasta',
+        last_entry: 'Última entrada',
+        no_entries: 'Nenhuma ainda',
+        no_config: 'laradumps.yaml não existe ou não pôde ser lido.',
+        idle: '{name} está ligado: {count} entrada, e a aba não é aberta há {time}. | {name} está ligado: {count} entradas, e a aba não é aberta há {time}.',
+        turn_off: 'Desligar',
         remove_title: 'Remover projeto',
         remove_message: 'Remover "{name}" da lista? O laradumps.yaml não é alterado.'
     },
