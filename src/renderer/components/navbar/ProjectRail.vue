@@ -115,7 +115,11 @@ onUnmounted(() => {
             v-for="project in projects"
             :key="project.path"
             type="button"
-            :title="project.tooltip"
+            :title="
+                project.unseen
+                    ? `${project.tooltip}\n${$t('projects.new_items', { count: project.unseen })}`
+                    : project.tooltip
+            "
             :aria-label="
                 project.unseen
                     ? `${project.title}, ${$t('projects.new_items', { count: project.unseen })}`
@@ -146,10 +150,8 @@ onUnmounted(() => {
                 v-if="project.unseen"
                 data-ld-part="project-unseen"
                 aria-hidden="true"
-                class="absolute -top-1.5 -right-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[0.6875rem] ring-2 ring-base-200 leading-none tabular-nums"
-                style="color: contrast-color(var(--color-primary))"
-                >{{ project.unseen > 99 ? '99+' : project.unseen }}</span
-            >
+                class="absolute -top-0.5 -right-0.5 size-2 rounded-full bg-success ring-2 ring-base-200"
+            ></span>
         </button>
     </nav>
 </template>
