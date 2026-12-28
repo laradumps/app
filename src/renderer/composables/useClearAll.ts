@@ -8,6 +8,8 @@ import { useTailLogStore } from '@/store/tail-log';
 import { useMcpStore } from '@/store/mcp';
 import { useSettingsStore } from '@ui/stores/settings';
 import { useCurrentProject } from '@ui/stores/current-project';
+import { useProjectShelfStore } from '@/store/project-shelf';
+import { sendToScreenWindow } from '@/utils/ipc';
 import {
     usePausePayloadStore,
     usePauseLogsStore,
@@ -29,14 +31,20 @@ export function useClearAll() {
     const pauseLogsStore = usePauseLogsStore();
     const pauseProfileStore = usePauseProfileStore();
 
-    /** `keepPath`: on a project switch, what the new project already sent stays. */
-    const clearScreens = (keepPath?: string): void => {
+    const emptyWindows = (project = useProjectShelfStore().shown): void => {
+        for (const screen of screenStore.detachedOf(project)) {
+            sendToScreenWindow(screen, project, { payload: [], logs: {} });
+        }
+    };
+
+    const clearScreens = (): void => {
+        emptyWindows();
         // store
-        payloadStore.clearAll(keepPath);
+        payloadStore.clearAll();
         globalSearchStore.clear();
         colorStore.clear();
-        logStore.clear(keepPath);
-        profileStore.clear(keepPath);
+        logStore.clear();
+        profileStore.clear();
         tailLogStore.clear();
         mcpStore.clearLogs();
 
@@ -58,8 +66,8 @@ export function useClearAll() {
         });
     };
 
-    const clear = (keepPath?: string): void => {
-        clearScreens(keepPath);
+    const clear = (): void => {
+        clearScreens();
         tailLogStore.clearAll();
 
         if (settingsStore.settings.tail_log_enabled) {
@@ -81,6 +89,7 @@ export function useClearAll() {
 
     return {
         clear,
-        clearScreens
+        clearScreens,
+        emptyWindows
     };
 }

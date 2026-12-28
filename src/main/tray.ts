@@ -11,7 +11,7 @@ import { isUserDump, statusClickAction, statusRows, StatusRow, Tone, trayCount }
 let tray: Electron.Tray;
 
 let lastDumpAt: number | undefined;
-let lastDump: { id: string; screen: string } | null = null;
+let lastDump: { id: string; screen: string; project?: string } | null = null;
 let unseen = 0;
 let hibernating = false;
 let project = '';
@@ -70,21 +70,19 @@ const reveal = (window: BrowserWindow): void => {
     window.focus();
 };
 
-const onStatusClick = (row: StatusRow, window: BrowserWindow, revealDump: (id: string, screen: string) => void): void => {
+const onStatusClick = (row: StatusRow, window: BrowserWindow, revealDump: (id: string, screen: string, project?: string) => void): void => {
     const action = statusClickAction(row.label, Boolean(lastDump), lens !== undefined);
-    if (action === 'reveal-dump' && lastDump) revealDump(lastDump.id, lastDump.screen);
+    if (action === 'reveal-dump' && lastDump) revealDump(lastDump.id, lastDump.screen, lastDump.project);
     else if (action === 'toggle-lens' && !window.isDestroyed()) window.webContents.send('menu:action', 'lens');
     else reveal(window);
 };
 
-const buildMenu = (window: BrowserWindow, revealDump: (id: string, screen: string) => void): Menu => {
+const buildMenu = (window: BrowserWindow, revealDump: (id: string, screen: string, project?: string) => void): Menu => {
     const settings = getSettings();
-    const server = serverStatus();
     const rows = statusRows(
         {
-            listening: server.listening,
+            ports: serverStatus(),
             hibernating,
-            listenError: server.error,
             paused,
             lastDumpAt,
             lens,
@@ -125,7 +123,7 @@ const buildMenu = (window: BrowserWindow, revealDump: (id: string, screen: strin
     return Menu.buildFromTemplate(template);
 };
 
-export const init = async (window: BrowserWindow, revealDump: (id: string, screen: string) => void) => {
+export const init = async (window: BrowserWindow, revealDump: (id: string, screen: string, project?: string) => void) => {
     if (!isMac) return;
 
     onDumpReceived((arg) => {
@@ -135,7 +133,11 @@ export const init = async (window: BrowserWindow, revealDump: (id: string, scree
         }
         if (!isUserDump(arg.type) || typeof content.id !== 'string') return;
         lastDumpAt = Date.now();
-        lastDump = { id: content.id, screen: content.to_screen?.screen_name || 'home' };
+        lastDump = {
+            id: content.id,
+            screen: content.to_screen?.screen_name || 'home',
+            project: content.application_path
+        };
         if (!window.isDestroyed() && !window.isFocused()) setUnseen(unseen + 1);
     });
 

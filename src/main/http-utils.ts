@@ -1,3 +1,6 @@
+import { relativePath } from '../shared/lens-mcp.ts';
+import { traceLines } from '../shared/trace-lines.ts';
+
 export const applyLimit = (data, settings?: { mcp_limit_payload_objects?: number | string }) => {
     if (!data) return [];
 
@@ -67,6 +70,9 @@ export const slimForMcp = (data, options: { maxContentLength?: number } = {}) =>
 
         delete slimmed.app;
 
+        const base = [slimmed.application_path ?? ''];
+        const trace = slimmed.type ? traceLines(slimmed.code_snippet, (file) => relativePath(file, base)) : [];
+        if (trace.length) slimmed.trace = trace;
         delete slimmed.code_snippet;
         if (slimmed.color === 'blue') delete slimmed.color;
 

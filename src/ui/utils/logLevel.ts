@@ -36,3 +36,6 @@ const bucketMap: Record<string, LevelBucket> = {
 };
 
 export const levelBucket = (level: string): LevelBucket => bucketMap[String(level || '').toLowerCase()] ?? 'debug';
+
+export const filterableLevels = (counts: Record<LevelBucket, number>, active: LevelBucket | null): LevelBucket[] =>
+    LEVEL_BUCKETS.filter((bucket) => counts[bucket] > 0 || bucket === active);

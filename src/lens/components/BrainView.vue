@@ -180,7 +180,7 @@ const tabClass = (active: boolean) => [
                         :data-row-id="workflowEntry.run_workflow_id"
                         tabindex="0"
                         :aria-expanded="isOpen(workflowEntry.run_workflow_id)"
-                        class="ld-brain-row grid items-center gap-2.5 px-3 sm:px-3.5 py-2.5 cursor-pointer focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--lens-accent)"
+                        class="ld-brain-row grid items-center gap-2.5 px-3 sm:px-4 py-2.5 cursor-pointer focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--lens-accent)"
                         @click="toggle(workflowEntry.run_workflow_id)"
                         @keydown="onRowKeydown($event, workflowEntry.run_workflow_id)"
                     >
@@ -246,7 +246,7 @@ const tabClass = (active: boolean) => [
                             workflowEntry.failure &&
                             !openActions.some((action) => action.status === 'error')
                         "
-                        class="px-3 sm:px-3.5 pb-2.5 font-mono text-xs break-words text-(--lens-error)"
+                        class="px-3 sm:px-4 pb-2.5 font-mono text-xs break-words text-(--lens-error)"
                     >
                         {{ workflowEntry.failure.error }}
                         <span class="text-faint"
@@ -256,7 +256,7 @@ const tabClass = (active: boolean) => [
 
                     <div
                         v-if="isOpen(workflowEntry.run_workflow_id) && openActions.length"
-                        class="px-3 sm:px-3.5 pt-0.5 pb-3.5 grid grid-cols-1 @3xl:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] gap-2.5"
+                        class="px-3 sm:px-4 pt-0.5 pb-3.5 grid grid-cols-1 @3xl:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] gap-2.5"
                     >
                         <div class="min-w-0 px-2 py-2.5 rounded-md bg-(--lens-inset)">
                             <div class="flex items-center justify-between gap-2 px-1 mb-1.5">

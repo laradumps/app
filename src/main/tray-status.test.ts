@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { ago, isUserDump, passesHibernation, statusClickAction, statusRows, trayCount, type StatusInput } from './tray-status.ts';
 
 const base: StatusInput = {
-    listening: true,
+    ports: [{ port: 9191, error: '' }],
     mcp: { enabled: false, running: false, port: 3002 },
     xdebug: { listening: false, mode: 'off' },
     ssh: null
@@ -13,10 +13,20 @@ const row = (input: Partial<StatusInput>, label: string, now = 100_000) =>
     statusRows({ ...base, ...input }, now).find((r) => r.label === label);
 
 test('tray status: app row reports the port error, pause and the last dump', () => {
-    assert.deepEqual(row({ listening: false, listenError: 'EADDRINUSE' }, 'App'), {
+    assert.deepEqual(row({ ports: [{ port: 9191, error: 'EADDRINUSE' }] }, 'App'), {
         label: 'App',
         detail: 'not receiving · port 9191 in use',
         tone: 'bad'
+    });
+    assert.equal(row({ ports: [] }, 'App')?.detail, 'not receiving');
+    const one = [
+        { port: 9191, error: '' },
+        { port: 9292, error: 'EADDRINUSE' }
+    ];
+    assert.deepEqual(row({ ports: one }, 'App'), {
+        label: 'App',
+        detail: 'receiving, not on port 9292 · no dumps yet',
+        tone: 'warn'
     });
     assert.equal(row({}, 'App')?.detail, 'receiving · no dumps yet');
     assert.deepEqual(row({ lastDumpAt: 88_000 }, 'App'), { label: 'App', detail: 'receiving · last dump 12s ago', tone: 'ok' });

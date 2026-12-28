@@ -24,7 +24,6 @@ import { openSettings } from '@/composables/usePages';
 import { useThemeMenu } from '@/composables/useThemeMenu';
 import { useXDebug } from '@/store/xdebug';
 import { useTerminalCli, type TerminalSuggestion } from '@/composables/useTerminalCli';
-import BetaBadge from '@/components/app/BetaBadge.vue';
 import { useUpdater } from '@/composables/useUpdater';
 
 const menuView = ref('root');
@@ -403,7 +402,7 @@ onUnmounted(() => {
         data-ld-part="statusbar"
         :data-ld-layout="layout.statusbar"
         :data-ld-native-bar="isNativeStatusBar || undefined"
-        class="relative flex items-center gap-2 px-3 shrink-0 border-t border-base-content/10 text-base-content select-none"
+        class="relative flex items-center gap-2 px-4 shrink-0 border-t border-base-content/10 text-base-content select-none"
         :class="
             isNativeStatusBar
                 ? macNative
@@ -421,7 +420,11 @@ onUnmounted(() => {
                 type="button"
                 data-ld-part="live-state"
                 :aria-pressed="pauseStore.is_paused"
-                :title="pauseStore.is_paused ? $t('status_line.paused_hint') : $t('status_line.live_hint')"
+                :title="
+                    pauseStore.is_paused
+                        ? $t('status_line.paused_hint')
+                        : $t('status_line.live_hint', { address: settingsStore.serverAddress })
+                "
                 class="inline-flex items-center gap-1.5 px-1.5 h-5 -ml-1.5 rounded text-ld-xs transition-colors cursor-pointer"
                 :class="
                     pauseStore.is_paused
@@ -468,7 +471,6 @@ onUnmounted(() => {
                             : $t('app_update_info.status_pill_available')
                     }}
                 </button>
-                <BetaBadge />
                 <button
                     type="button"
                     class="hover:text-base-content/80 transition-colors cursor-pointer"
@@ -499,7 +501,11 @@ onUnmounted(() => {
                 type="button"
                 data-ld-part="live-state"
                 :aria-pressed="pauseStore.is_paused"
-                :title="pauseStore.is_paused ? $t('status_line.paused_hint') : $t('status_line.live_hint')"
+                :title="
+                    pauseStore.is_paused
+                        ? $t('status_line.paused_hint')
+                        : $t('status_line.live_hint', { address: settingsStore.serverAddress })
+                "
                 class="inline-flex items-center gap-1.5 px-2 rounded-md cursor-pointer transition-colors"
                 :class="
                     pauseStore.is_paused
@@ -710,7 +716,6 @@ onUnmounted(() => {
                         : $t('app_update_info.status_pill_available')
                 }}
             </button>
-            <BetaBadge />
             <button
                 type="button"
                 class="inline-flex items-center px-1.5 h-6 rounded text-ld-xs text-base-content/55 hover:bg-base-content/10 hover:text-base-content transition-colors cursor-pointer shrink-0"

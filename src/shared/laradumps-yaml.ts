@@ -181,3 +181,6 @@ export function mergeSection(doc: Yaml, path: string, values: Yaml): Yaml {
     }
     return node;
 }
+
+export const withProjectPath = (data: Record<string, any>, path: string): Record<string, any> =>
+    data.project?.path ? data : { ...data, project: { ...data.project, path } };

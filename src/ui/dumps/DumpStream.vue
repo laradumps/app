@@ -66,11 +66,11 @@ const burstRoleFor = (idx: number, total: number, collapsed: boolean): 'single' 
                 v-if="!isCleanDump && group.length > 1"
                 data-ld-part="group"
                 class="z-70 flex items-center gap-2.5 py-2 text-xs bg-base-200 ld-on-surface backdrop-blur-md"
-                :class="[props.groupStickyClass, 'pl-10 pr-4']"
+                :class="[props.groupStickyClass, 'px-4']"
             >
                 <ClockIcon
                     v-if="!nativeSkin"
-                    class="absolute left-[0.84375rem] size-3.5 text-base-content/40"
+                    class="size-3.5 shrink-0 text-base-content/40"
                 />
                 <span
                     v-if="nativeSkin"

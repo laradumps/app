@@ -100,3 +100,23 @@ test('payloads with only meta.microtime still give one task and its duration', (
     assert.equal(duration(run), 12);
     assert.equal(useBrainStore().brains[run].workflow.status, 'processed');
 });
+
+test('an item without a class name or run id still lists as its own row, and takes the name when it comes', () => {
+    const store = useBrainStore();
+    const item = (id: string, brain: unknown) => ({ id, type: 'brain', sent_at: START, brain });
+
+    feed([
+        item('i1', { type: 'process', status: 'processed' }),
+        item('i2', { type: 'process', status: 'processed', className: null }),
+        item('i3', null),
+        item('i4', 'broken')
+    ] as any);
+    assert.deepEqual(Object.keys(store.brains), ['i1', 'i2']);
+    for (const brain of Object.values(store.brains)) {
+        assert.equal(brain.className, 'Unnamed workflow');
+        assert.equal(brain.workflow.name, 'Unnamed workflow');
+    }
+
+    feed([item('i5', { type: 'process', status: 'processed', run_workflow_id: 'i1', className: WORKFLOW })] as any);
+    assert.equal(store.brains.i1.className, WORKFLOW);
+});

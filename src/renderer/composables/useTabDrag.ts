@@ -5,7 +5,6 @@ import { useCurrentProject } from '@ui/stores/current-project';
 
 interface TabDragOptions {
     tablist: Ref<HTMLElement | null>;
-    isVertical: Ref<boolean>;
     canSplit: Ref<boolean>;
     labelOf: (screenName: string) => string;
     onSplit: (screenName: string, orientation: 'vertical' | 'horizontal') => void;
@@ -26,7 +25,7 @@ const resolveSplitZone = (clientX: number, clientY: number): 'right' | 'bottom' 
     return relY > 0.6 && relX < 0.65 ? 'bottom' : 'right';
 };
 
-export function useTabDrag({ tablist, isVertical, canSplit, labelOf, onSplit }: TabDragOptions) {
+export function useTabDrag({ tablist, canSplit, labelOf, onSplit }: TabDragOptions) {
     const screenStore = useScreenStore();
     const splitPanesStore = useSplitPanesStore();
     const currentProjectStore = useCurrentProject();
@@ -37,10 +36,10 @@ export function useTabDrag({ tablist, isVertical, canSplit, labelOf, onSplit }: 
 
     const middleOf = (tab: HTMLElement) => {
         const rect = tab.getBoundingClientRect();
-        return isVertical.value ? rect.top + rect.height / 2 : rect.left + rect.width / 2;
+        return rect.left + rect.width / 2;
     };
 
-    const liveReorder = (clientX: number, clientY: number, sourceName: string) => {
+    const liveReorder = (clientX: number, sourceName: string) => {
         const list = tablist.value;
         if (!list) return;
 
@@ -50,31 +49,27 @@ export function useTabDrag({ tablist, isVertical, canSplit, labelOf, onSplit }: 
         const currentIndex = tabs.findIndex((el) => el.dataset.screen === sourceName);
         if (currentIndex === -1) return;
 
-        const coord = isVertical.value ? clientY : clientX;
-
         for (let i = 0; i < currentIndex; i++) {
-            if (coord < middleOf(tabs[i])) {
+            if (clientX < middleOf(tabs[i])) {
                 screenStore.reorder(sourceName, tabs[i].dataset.screen!, 'before');
                 return;
             }
         }
 
         for (let i = tabs.length - 1; i > currentIndex; i--) {
-            if (coord > middleOf(tabs[i])) {
+            if (clientX > middleOf(tabs[i])) {
                 screenStore.reorder(sourceName, tabs[i].dataset.screen!, 'after');
                 return;
             }
         }
     };
 
-    const isOutsideTabBar = (clientX: number, clientY: number): boolean => {
+    const isOutsideTabBar = (clientY: number): boolean => {
         const list = tablist.value;
         if (!list) return false;
         const rect = list.getBoundingClientRect();
         const pad = 28;
-        return isVertical.value
-            ? clientX > rect.right + pad || clientX < rect.left - pad
-            : clientY > rect.bottom + pad || clientY < rect.top - pad;
+        return clientY > rect.bottom + pad || clientY < rect.top - pad;
     };
 
     const onTabPointerDown = (event: PointerEvent, screenName: string) => {
@@ -132,7 +127,7 @@ export function useTabDrag({ tablist, isVertical, canSplit, labelOf, onSplit }: 
                 document.body.style.cursor = 'grabbing';
             }
 
-            if (canSplit.value && isOutsideTabBar(e.clientX, e.clientY)) {
+            if (canSplit.value && isOutsideTabBar(e.clientY)) {
                 splitPanesStore.dragPreview = {
                     screenName,
                     label: labelOf(screenName),
@@ -144,7 +139,7 @@ export function useTabDrag({ tablist, isVertical, canSplit, labelOf, onSplit }: 
             }
 
             splitPanesStore.dragPreview = null;
-            liveReorder(e.clientX, e.clientY, screenName);
+            liveReorder(e.clientX, screenName);
         };
 
         const onUp = () => finish(true);

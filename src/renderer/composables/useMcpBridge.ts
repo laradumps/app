@@ -6,6 +6,10 @@ import { usePayloadStore } from '@ui/stores/payload';
 import { useCurrentProject } from '@ui/stores/current-project';
 import { useProfileStore } from '@/store/profile';
 import { useClearAll } from '@/composables/useClearAll';
+import { useProjectShelf } from '@/composables/useProjectShelf';
+import { projectTitle } from '@/composables/useProjectSwitching';
+import { useProjectShelfStore } from '@/store/project-shelf';
+import { projectKey, sameProject } from '@shared/project-path';
 import { matchesDumpSearch, matchesLogSearch } from '@ui/utils/searchMatchers';
 import { SPECIAL_ENVIRONMENTS } from '@/constants';
 
@@ -20,12 +24,39 @@ export function useMcpBridge() {
     const currentProjectStore = useCurrentProject();
     const profileStore = useProfileStore();
     const { clear } = useClearAll();
+    const shelfStore = useProjectShelfStore();
+    const { heldLogs, heldProfiles } = useProjectShelf();
 
     const enabled = () => !!settingsStore.settings.mcp_enabled;
 
     const limited = (data: unknown) => ({
         data: clone(toRaw(data as object) ?? []),
         limit: settingsStore.settings.mcp_limit_payload_objects
+    });
+
+    const connected = () =>
+        shelfStore.rail.map((path) => ({
+            project: path.split(/[\\/]/).pop() ?? path,
+            path,
+            on_screen: path === shelfStore.shown,
+            new_items: shelfStore.unseen[path] ?? 0
+        }));
+
+    const findProject = (wanted: string) => {
+        const projects = connected();
+        const byPath = projects.find(({ path }) => sameProject(path, wanted));
+        if (byPath) return byPath;
+        const name = projectKey(wanted).toLowerCase();
+        const named = projects.filter(({ project }) =>
+            [project, projectTitle(project)].some((title) => title.toLowerCase() === name)
+        );
+        return named.length === 1 ? named[0] : undefined;
+    };
+
+    const unknownProject = (wanted: string) => ({
+        not_found: `No single connected project matches "${wanted}". Connected: ${connected()
+            .map(({ path }) => path)
+            .join(', ')}`
     });
 
     const search = (q: string) => {
@@ -94,15 +125,28 @@ export function useMcpBridge() {
             return limited([]);
         }
 
+        const wanted = params.project ? String(params.project) : '';
+        const project = wanted ? findProject(wanted) : undefined;
+        if (wanted && !project) return unknownProject(wanted);
+        const held = project && !project.on_screen ? project.path : '';
+
         switch (kind) {
             case 'logs':
-                return limited(logStore.all);
+                return limited(held ? heldLogs(held) : logStore.all);
             case 'dumps':
-                return limited(payloadStore.payload);
+                return limited(held ? shelfStore.dumpsOn(held) : payloadStore.payload);
             case 'project-info':
-                return { data: currentProjectStore.projectInfo ? clone(currentProjectStore.projectInfo) : null };
+                if (project) return { data: { ...project, connected_projects: connected() } };
+                if (!currentProjectStore.projectInfo?.path) return { data: null };
+                return {
+                    data: {
+                        ...clone(currentProjectStore.projectInfo),
+                        on_screen: true,
+                        connected_projects: connected()
+                    }
+                };
             case 'profiler':
-                return { data: clone(Object.values(profileStore.profiles || {})) };
+                return { data: clone(held ? heldProfiles(held) : Object.values(profileStore.profiles || {})) };
             case 'search':
                 return limited(search(String(params.q || '')));
             case 'action:clear-logs':

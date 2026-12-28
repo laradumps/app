@@ -83,7 +83,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKeydown));
         class="w-80 xl:w-88 shrink-0 border-l border-base-content/10 bg-base-200/50 flex flex-col min-h-0 select-text"
     >
         <!-- Header -->
-        <div class="shrink-0 flex items-center justify-between gap-2 px-3.5 py-2.5 border-b border-base-content/10">
+        <div class="shrink-0 flex items-center justify-between gap-2 px-4 py-2.5 border-b border-base-content/10">
             <div class="flex items-center gap-2 min-w-0">
                 <span
                     class="size-2.5 rounded-full shrink-0"

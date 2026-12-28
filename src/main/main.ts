@@ -26,6 +26,7 @@ import { appIconPath, applyAppIcon } from './window/app-icon';
 import { isLinux, isMac, isWindows } from './platform';
 import { registerAppHandlers } from './ipc/app';
 import { registerDumpHandlers } from './ipc/dumps';
+import { registerSessionHandlers } from './ipc/session';
 import { openExternalSafe, registerFileHandlers } from './ipc/files';
 import { registerProjectHandlers } from './ipc/project';
 import { registerWindowHandlers } from './ipc/window';
@@ -49,6 +50,7 @@ import { bindHttpWindow, closeHttpServer, setRendererReady, startHttpServer, typ
 import { createMenu } from './main-menu';
 import * as notificationWindow from './window/notification';
 import { RETIRED_TYPES, isDumpType } from '../shared/dumpTypes';
+import { screenWindowKey } from '../shared/project-path';
 import { passesHibernation } from './tray-status';
 
 const isDev: boolean = process.env.NODE_ENV === 'development';
@@ -136,7 +138,7 @@ process.on('unhandledRejection', (reason: unknown) => {
     console.error('[main] Unhandled rejection:', reason);
 });
 
-// One instance owns port 9191 and laradumps:// links; a second launch hands its link over and exits.
+// One instance owns the dump ports and laradumps:// links; a second launch hands its link over and exits.
 const primaryInstance = app.requestSingleInstanceLock();
 if (!primaryInstance) app.exit(0);
 
@@ -302,8 +304,8 @@ function createWindow(): BrowserWindow {
     return window;
 }
 
-function revealDump(id: string, screen: string): void {
-    const detached: BrowserWindow | undefined = windowsMap.get(screen);
+function revealDump(id: string, screen: string, project?: string): void {
+    const detached: BrowserWindow | undefined = windowsMap.get(screenWindowKey(screen, project));
     const target = detached && !detached.isDestroyed() ? detached : mainWindow;
     if (!target || target.isDestroyed()) return;
     target.show();
@@ -342,6 +344,7 @@ function setBadgeCount(_count: number): void {
     }
 }
 
+registerSessionHandlers();
 registerDumpHandlers({
     getMainWindow: () => mainWindow,
     decrementBadge: () => {
@@ -375,17 +378,19 @@ registerProjectHandlers({
     getMainWindow: () => mainWindow
 });
 
-function showServerFailed(code: string, message: string, port: number): void {
-    let detail = `${message}\n\nDumps will not be received until LaraDumps can listen on port ${port}.`;
+function showServerFailed(code: string, port: number): void {
+    const anotherPort =
+        '\n\nOr choose another port in Settings → Integrations and set it as app.port in the laradumps.yaml of your projects.';
+    let detail = `${code}\n\nDumps sent to port ${port} will not be received until LaraDumps can listen on port ${port}.${anotherPort}`;
 
     if (code === 'EADDRINUSE') {
-        detail = `Another program is already using port ${port}. Close it and restart LaraDumps.`;
+        detail = `Another program is already using port ${port}. Close it and restart LaraDumps.${anotherPort}`;
     } else if (code === 'EACCES' && isWindows) {
         detail = [
             `Port ${port} is inside a range reserved by Windows (WinNAT / Hyper-V).`,
             'List the reserved ranges with:\nnetsh interface ipv4 show excludedportrange protocol=tcp',
             'To release them, run as administrator:\nnet stop winnat\nnet start winnat',
-            'Then restart LaraDumps.'
+            `Then restart LaraDumps.${anotherPort}`
         ].join('\n\n');
     }
 
@@ -400,8 +405,9 @@ function showServerFailed(code: string, message: string, port: number): void {
 if (primaryInstance) {
     startHttpServer({
         onDump: dispatchDump,
-        onListenError: (err) => app.whenReady().then(() => showServerFailed(err.code, err.message, 9191)),
-        token: settings.serverToken
+        onListenError: ({ port, error }) => app.whenReady().then(() => showServerFailed(error, port)),
+        token: settings.serverToken,
+        ports: settings.dumpPorts
     });
 }
 

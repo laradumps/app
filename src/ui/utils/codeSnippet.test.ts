@@ -7,7 +7,9 @@ import {
     groupTraceFrames,
     hasExpandableSnippet,
     relativeFramePath,
-    splitFramePath
+    snippetHtml,
+    splitFramePath,
+    traceCaller
 } from './codeSnippet.ts';
 
 test('splits relative paths cleanly against project root or common laravel directories', () => {
@@ -65,5 +67,49 @@ test('collapses consecutive vendor frames and opens first expandable app frame b
     assert.deepEqual(
         expanded.map((row) => (row.kind === 'vendor-group' ? `group:${row.group}:${row.open}` : row.index)),
         [0, 'group:1:true', 1, 2, 3]
+    );
+});
+
+test('a hostile code line stays text when the highlighter fails', () => {
+    const line = `<img src=x onerror="alert('x')">`;
+    const fail = () => {
+        throw new Error('language not registered');
+    };
+    assert.equal(snippetHtml(line, fail), '&lt;img src=x onerror=&quot;alert(&#39;x&#39;)&quot;&gt;');
+    assert.equal(
+        snippetHtml('$a', (text) => `<b>${text}</b>`),
+        '<b>$a</b>'
+    );
+    assert.equal(snippetHtml('', fail), '&nbsp;');
+});
+
+test('the caller of a trace is the nearest call of the project', () => {
+    const frame = (file: string, line = 1) => ({ file, line, snippet: [] });
+    const [line, vendor, action, index] = [
+        '/shop/app/Price.php',
+        '/shop/vendor/a.php',
+        '/shop/app/Order.php',
+        '/shop/public/index.php'
+    ].map((file) => frame(file));
+
+    assert.equal(traceCaller([line, action, vendor, index]), action);
+    assert.equal(traceCaller([line, vendor, action, vendor, index]), action);
+    assert.equal(traceCaller([line, index]), index);
+    assert.equal(traceCaller([line, vendor, vendor, index]), null);
+    assert.equal(traceCaller([line]), null);
+    assert.equal(traceCaller([]), null);
+});
+
+test('Windows paths lose the project folder and fold vendor too', () => {
+    assert.deepEqual(splitFramePath('C:\\shop\\app\\Actions\\Order.php', 'C:\\shop'), {
+        dir: 'app/Actions/',
+        base: 'Order.php'
+    });
+    assert.equal(
+        groupTraceFrames(
+            [1, 2, 3].map((line) => ({ file: 'C:\\shop\\vendor\\a.php', line, snippet: [] })),
+            new Set()
+        ).length,
+        2
     );
 });

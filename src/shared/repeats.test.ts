@@ -40,6 +40,13 @@ test('repeats: the local fingerprint ignores the log id and VarDumper ids, not t
     assert.equal(localFingerprint({ type: 'queries', queries: {} }), undefined);
 });
 
+test('repeats: a trace is not a repeat once the code around the line was edited', () => {
+    const trace = (code: string) => ({ type: 'trace', trace: [], code_snippet: [{ file: '/shop/app/Price.php', line: 16, snippet: { 16: code } }] });
+
+    assert.equal(localFingerprint(trace('ds()->trace();')), localFingerprint(trace('ds()->trace();')));
+    assert.notEqual(localFingerprint(trace('ds()->trace();')), localFingerprint(trace('ds()->trace(); return 0;')));
+});
+
 test('repeats: memory rebuilds the full message for a known fingerprint and forgets the oldest', () => {
     const memory = new RepeatMemory(2);
     memory.remember({ ...log('1'), fp: 'f1', date_time: new Date(0) });
@@ -66,4 +73,20 @@ test('repeats: merging counts occurrences, distinct requests and keeps the first
     assert.equal(second.first, 1000);
     assert.equal(second.requests, 2);
     assert.deepEqual(repeatBuckets(second, 5000, 4), [1, 1, 0, 1]);
+});
+
+test('repeats: the same dump reached another way is not a repeat, for a value and for a trace card', () => {
+    const from = (type: string, caller: string) => ({
+        type,
+        [type]: { dump: 5000 },
+        code_snippet: [
+            { file: '/shop/app/Price.php', line: 16 },
+            { file: caller, line: 17 }
+        ]
+    });
+
+    for (const type of ['dump', 'trace']) {
+        assert.equal(localFingerprint(from(type, '/shop/app/Order.php')), localFingerprint(from(type, '/shop/app/Order.php')));
+        assert.notEqual(localFingerprint(from(type, '/shop/app/Order.php')), localFingerprint(from(type, '/shop/app/Cart.php')));
+    }
 });

@@ -27,7 +27,6 @@ export interface Settings {
     ide_handler: string;
     shortcuts: Shortcuts;
     dump_order: 'normal' | 'reversed';
-    screen_layout: 'horizontal' | 'vertical';
     show_screen_icons: boolean;
     app_icon: AppIcon;
     ui_font: UiFontId;
@@ -43,6 +42,7 @@ export interface Settings {
     mcp_enabled: boolean;
     mcp_default_on: boolean;
     mcp_port: number;
+    server_ports: number[];
     limit_laravel_logs: number;
     memory_guard_enabled: boolean;
     memory_soft_mb: number;

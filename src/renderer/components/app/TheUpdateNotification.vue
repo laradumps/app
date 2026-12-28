@@ -3,7 +3,6 @@ import { computed, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { ArrowDownTrayIcon, CheckCircleIcon, ExclamationTriangleIcon } from '@heroicons/vue/24/solid';
 import { ChevronDownIcon, XMarkIcon } from '@heroicons/vue/24/outline';
-import BetaBadge from '@/components/app/BetaBadge.vue';
 import { useUpdater } from '@/composables/useUpdater';
 
 const { t } = useI18n({ useScope: 'global' });
@@ -13,7 +12,6 @@ const {
     progress,
     formattedTransfer,
     errorMessage,
-    isBeta,
     targetVersion,
     releaseNotesHtml,
     hasReleaseNotes,
@@ -103,10 +101,6 @@ const onNotesClick = (event: MouseEvent) => {
                     <div class="flex items-center justify-between gap-2">
                         <div class="flex items-center gap-1.5 min-w-0">
                             <span class="font-semibold text-ld-md text-base-content truncate">{{ title }}</span>
-                            <BetaBadge
-                                v-if="isBeta"
-                                variant="inline"
-                            />
                         </div>
                         <button
                             type="button"

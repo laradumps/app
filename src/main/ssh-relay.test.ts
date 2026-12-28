@@ -21,7 +21,7 @@ const app = createServer(async (request, response) => {
 await new Promise<void>((done) => app.listen(0, '127.0.0.1', done));
 
 const relay = createRelay({
-    port: (app.address() as AddressInfo).port,
+    port: () => (app.address() as AddressInfo).port,
     token: () => 'local-token',
     screen: 'staging',
     newWindow: false

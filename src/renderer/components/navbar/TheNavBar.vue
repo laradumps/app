@@ -2,54 +2,40 @@
 import { computed } from 'vue';
 import { pageOpen } from '@/composables/usePages';
 import { useMacNative } from '@/composables/useMacNative';
+import { useTabRow } from '@/composables/useTabRow';
 import NavBarProjectSwitcher from '@/components/navbar/NavBarProjectSwitcher.vue';
 import { useViewSummary } from '@/composables/useActiveView';
+import { useThemeLayout } from '@ui/composables/useThemeLayout';
 import { useWindowsNative } from '@ui/composables/useWindowsNative';
-import { useScreenStore } from '@/store/screen';
 import { useSettingsStore } from '@ui/stores/settings';
 import { useSSHStore } from '@/store/ssh';
 import { useXDebug } from '@/store/xdebug';
 import { usePausePayloadStore } from '@/store/pauses';
 import { useAlwaysOnTop } from '@/composables/useAlwaysOnTop';
-import { useThemeLayout } from '@ui/composables/useThemeLayout';
-import { sidebarCollapsed, sidebarProjectHost, toggleSidebarCollapsed } from '@/composables/useSidebarState';
 import { appPlatform, isViewer } from '../../../shared/platform';
 import IconPin from '@/components/Icons/IconPin.vue';
 import IconPlug from '@/components/Icons/IconPlug.vue';
 import ToolbarIcon from '@/components/Icons/ToolbarIcon.vue';
-import NavBarMCP from '@/components/navbar/NavBarMCP.vue';
+import { useMcpStatus } from '@/composables/useMcpStatus';
+import RailToggle from '@/components/navbar/RailToggle.vue';
+import { useProjectRail } from '@/composables/useProjectRail';
 import SshChip from '@/components/navbar/SshChip.vue';
-import { useOnboardingStore } from '@/store/onboarding';
+import ProjectInfo from '@/components/navbar/ProjectInfo.vue';
+import ColorFilter from '@/components/navbar/ColorFilter.vue';
 
+const { isTerminal } = useThemeLayout();
 const macNative = useMacNative();
+const tabRow = useTabRow();
+const { canCollapse } = useProjectRail();
 const winNative = useWindowsNative();
-const screenStore = useScreenStore();
 const sshStore = useSSHStore();
 const xDebugStore = useXDebug();
 const pauseStore = usePausePayloadStore();
 const { isAlwaysOnTop, toggleAlwaysOnTop } = useAlwaysOnTop('main');
 const hasActiveConnection = computed(() => Boolean(sshStore.listenId || xDebugStore.active));
+const { failed: mcpFailed } = useMcpStatus();
 
 const settingsStore = useSettingsStore();
-const onboarding = useOnboardingStore();
-const { layout: themeLayout, isTerminal } = useThemeLayout();
-const isVerticalMode = computed(
-    () =>
-        !isTerminal.value &&
-        !onboarding.active &&
-        (themeLayout.value.tabs === 'side' ||
-            (themeLayout.value.tabs !== 'top' &&
-                themeLayout.value.tabs !== 'taskbar' &&
-                settingsStore.settings.screen_layout === 'vertical'))
-);
-const isXdebugOpen = computed(() => Boolean(xDebugStore.active && xDebugStore.current?.project_path));
-const isSidebarShown = computed(
-    () => isVerticalMode.value && !sidebarCollapsed.value && !pageOpen() && !isXdebugOpen.value
-);
-const activeScreenTitle = computed(() => {
-    const raw = screenStore.screen || 'home';
-    return raw.replace(/[_-]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
-});
 const titlebarHeight = 40;
 const trafficLightPosition = {
     x: 14,
@@ -83,85 +69,35 @@ const clearScreen = () => window.dispatchEvent(new Event('ld-clear-screen'));
         :class="{ 'ld-titlebar-page': pageOpen(), 'ld-mac-toolbar': macNative, 'ld-win-titlebar': winNative }"
         :style="{ height: titlebarHeight + 'px' }"
     >
+        <RailToggle
+            v-if="canCollapse"
+            v-show="!pageOpen()"
+            :style="trafficLightSpace"
+        />
         <!-- v-show: HomeView teleports the dump tabs and actions here and stays mounted under a page. -->
         <div
             v-if="winNative"
             v-show="!pageOpen()"
-            class="ld-win-project flex items-center min-w-0 shrink-0"
+            class="ld-win-project flex items-center gap-2 min-w-0 shrink-0"
         >
             <NavBarProjectSwitcher variant="title" />
+            <ProjectInfo />
         </div>
         <div
             v-show="!pageOpen() && !macNative"
             id="navbar-views"
             class="flex items-center self-stretch min-w-0"
-            :style="trafficLightSpace"
+            :style="canCollapse ? undefined : trafficLightSpace"
         ></div>
-        <!-- Left Sidebar collapse/expand button (Finder-style) -->
-        <button
-            v-if="isVerticalMode && !pageOpen() && !isXdebugOpen"
-            type="button"
-            class="relative z-10 [-webkit-app-region:no-drag] grid place-items-center size-7 rounded-md text-base-content/60 hover:bg-base-content/8 hover:text-base-content cursor-pointer shrink-0 transition-colors"
-            :style="
-                macNative
-                    ? isSidebarShown
-                        ? { position: 'absolute', left: '10.25rem' }
-                        : trafficLightSpace
-                    : undefined
-            "
-            :title="sidebarCollapsed ? 'Show Sidebar' : 'Hide Sidebar'"
-            :aria-label="sidebarCollapsed ? 'Show Sidebar' : 'Hide Sidebar'"
-            :aria-pressed="!sidebarCollapsed"
-            @click="toggleSidebarCollapsed()"
-        >
-            <svg
-                class="size-4"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="1.8"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                aria-hidden="true"
-            >
-                <rect
-                    x="3"
-                    y="4"
-                    width="18"
-                    height="16"
-                    rx="2"
-                />
-                <line
-                    x1="9"
-                    y1="4"
-                    x2="9"
-                    y2="20"
-                />
-            </svg>
-        </button>
-
-        <!-- Single permanently-mounted ProjectSwitcher: teleports cleanly into the Left Sidebar once its host DOM node mounts. -->
         <div
             v-if="macNative"
-            v-show="!pageOpen() && !isSidebarShown"
-            class="flex items-center min-w-0"
-            :style="isVerticalMode ? undefined : trafficLightSpace"
+            v-show="!pageOpen()"
+            class="flex items-center gap-2 min-w-0"
+            :style="canCollapse ? undefined : trafficLightSpace"
         >
-            <Teleport
-                :to="sidebarProjectHost ?? 'body'"
-                :disabled="!isSidebarShown || !sidebarProjectHost"
-            >
-                <NavBarProjectSwitcher variant="title" />
-            </Teleport>
+            <NavBarProjectSwitcher variant="title" />
+            <ProjectInfo />
         </div>
-        <div
-            v-if="macNative && isSidebarShown"
-            class="flex items-center min-w-0"
-            style="margin-inline-start: 12.25rem"
-        >
-            <span class="text-ld-md font-semibold text-base-content select-none truncate">{{ activeScreenTitle }}</span>
-        </div>
-
         <div class="ld-mac-spacer flex-1 self-stretch min-w-20 select-none [-webkit-app-region:drag]"></div>
 
         <div
@@ -170,7 +106,6 @@ const clearScreen = () => window.dispatchEvent(new Event('ld-clear-screen'));
             class="contents"
         >
             <SshChip />
-            <NavBarMCP />
         </div>
         <div
             v-show="!pageOpen()"
@@ -182,6 +117,11 @@ const clearScreen = () => window.dispatchEvent(new Event('ld-clear-screen'));
             v-show="!pageOpen()"
             class="contents"
         >
+            <ProjectInfo
+                v-if="!macNative && !winNative && !isTerminal"
+                align-end
+            />
+            <ColorFilter v-if="!winNative" />
             <div
                 v-if="macNative"
                 id="ld-mac-search"
@@ -237,7 +177,7 @@ const clearScreen = () => window.dispatchEvent(new Event('ld-clear-screen'));
                 </button>
                 <button
                     type="button"
-                    title="Connections (Xdebug, SSH, MCP, Lens)"
+                    :title="mcpFailed ? 'MCP Server could not start' : 'Connections (Xdebug, SSH, MCP, Lens)'"
                     aria-label="Connections"
                     aria-haspopup="menu"
                     @click="openConnectionsMenu"
@@ -245,8 +185,9 @@ const clearScreen = () => window.dispatchEvent(new Event('ld-clear-screen'));
                     <span class="relative inline-flex items-center">
                         <IconPlug class="size-3.5" />
                         <span
-                            v-if="hasActiveConnection"
-                            class="absolute -top-0.5 -right-0.5 size-1.5 rounded-full bg-success"
+                            v-if="mcpFailed || hasActiveConnection"
+                            class="absolute -top-0.5 -right-0.5 size-1.5 rounded-full"
+                            :class="mcpFailed ? 'bg-error' : 'bg-success'"
                         />
                     </span>
                 </button>
@@ -264,9 +205,14 @@ const clearScreen = () => window.dispatchEvent(new Event('ld-clear-screen'));
                 </button>
             </div>
             <div
-                v-if="macNative"
+                v-if="tabRow"
                 id="ld-mac-add-tab"
                 class="ld-mac-group empty:hidden!"
+            ></div>
+            <div
+                v-if="winNative"
+                id="ld-win-tools"
+                class="contents"
             ></div>
         </div>
     </div>

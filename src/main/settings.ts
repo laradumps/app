@@ -1,5 +1,6 @@
 import { DEFAULT_SETTINGS } from '../shared/settings/defaults';
 import { Settings, Shortcut } from '../shared/settings/types';
+import { serverPorts } from '../shared/server-ports';
 import { app, ipcMain } from 'electron';
 import { DEFAULT_SERVER_TOKEN } from './server-auth';
 import { removeWindowShortcut, setWindowShortcut } from './window-shortcuts';
@@ -59,6 +60,8 @@ let token = '';
 
 /** Token clients outside this machine send in X-LaraDumps-Token (`app.token` in laradumps.yaml). */
 export const serverToken = (): string => token || getSettings().server_token;
+
+export const dumpPorts = (): number[] => serverPorts(getSettings().server_ports);
 
 export const setSettings = async (data: Settings) => {
     // A window with a stale copy must not wipe the token: clients would be locked out by a new one.

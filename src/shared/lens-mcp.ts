@@ -8,6 +8,8 @@
  * name contains one of REDACT_KEYS is replaced, in arrays, dump trees, JSON text, `key: value` lines and query strings.
  */
 
+import { traceLines } from './trace-lines.ts';
+
 export type LensRecord = Record<string, any>;
 
 export type LensRow = {
@@ -457,7 +459,10 @@ function dumpLines(record: LensRecord, bases: string[]): string[] {
         total++;
         if (out.length < MAX_LIST_ITEMS) {
             const at = where(payload.src, bases);
-            out.push(`- ${type}${at ? ` (${at})` : ''}: ${inline(redact(payload.body), 300)}`);
+            const frames = Array.isArray(payload.snippet) ? payload.snippet.slice(1) : [];
+            const calls = traceLines(frames, (file) => relativePath(file, bases)).slice(0, 10);
+            const value = type === 'trace' ? [] : [inline(redact(payload.body), 300)];
+            out.push(`- ${type}${at ? ` (${at})` : ''}: ${[...value, ...(calls.length ? [`called from ${calls.join(' < ')}`] : [])].join(' ')}`);
         }
     }
     if (total === 0) return [];

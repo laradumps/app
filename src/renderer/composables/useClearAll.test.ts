@@ -80,7 +80,7 @@ test('ds()->clear() empties the screens and leaves the project and the log tail 
 test('the full clear still loads the project and the log tail again', () => {
     const tail = setup();
 
-    app.useClearAll().clear('/w/shop');
+    app.useClearAll().clear();
 
     assert.deepEqual(tail.entries, {});
     assert.deepEqual(sent.sort(), ['badge-icon.increment', 'storage.get', 'tail-log:start']);

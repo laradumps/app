@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { computed, onUnmounted, ref, watch } from 'vue';
 import type { RequestRecord } from './request-tree';
+import { pickerBox, visibleArea } from './picker-box';
 import RequestList, { methodColor, methodOf, pathOf, type RequestScope } from './RequestList.vue';
 
 const props = defineProps<{
     requests: RequestRecord[];
+    total?: number;
     selectedId: string | null;
     counts: Record<string, Partial<Record<string, number>>>;
     nPlusOne: Set<string>;
@@ -16,6 +18,7 @@ const props = defineProps<{
     newCount?: number;
     scope?: RequestScope;
     scopeCounts?: Record<RequestScope, number>;
+    dockable?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -25,10 +28,12 @@ const emit = defineEmits<{
     (e: 'read-all'): void;
     (e: 'latest'): void;
     (e: 'scope', scope: RequestScope): void;
+    (e: 'seen'): void;
+    (e: 'dock'): void;
 }>();
 
 const open = ref(false);
-const alignLeft = ref(false);
+const box = ref({ left: 0, width: 0, room: 0 });
 const wrapper = ref<HTMLElement | null>(null);
 const button = ref<HTMLButtonElement | null>(null);
 
@@ -42,10 +47,14 @@ const close = (focusButton = false) => {
     if (focusButton) button.value?.focus();
 };
 
+const place = () => {
+    if (button.value) box.value = pickerBox(button.value.getBoundingClientRect(), visibleArea(button.value));
+};
+
 const toggle = () => {
     if (props.docked) return emit('toggle-panel');
     if (open.value) return close();
-    alignLeft.value = (button.value?.getBoundingClientRect().right ?? 0) < 532;
+    place();
     open.value = true;
 };
 
@@ -67,11 +76,16 @@ watch(
 const onOutside = (e: PointerEvent) => {
     if (wrapper.value && !e.composedPath().includes(wrapper.value)) close();
 };
+const stopListening = () => {
+    window.removeEventListener('pointerdown', onOutside, true);
+    window.removeEventListener('resize', place);
+};
 watch(open, (isOpen) => {
-    if (isOpen) window.addEventListener('pointerdown', onOutside, true);
-    else window.removeEventListener('pointerdown', onOutside, true);
+    if (!isOpen) return stopListening();
+    window.addEventListener('pointerdown', onOutside, true);
+    window.addEventListener('resize', place);
 });
-onUnmounted(() => window.removeEventListener('pointerdown', onOutside, true));
+onUnmounted(stopListening);
 </script>
 
 <template>
@@ -109,7 +123,7 @@ onUnmounted(() => window.removeEventListener('pointerdown', onOutside, true));
             </template>
             <template v-else>
                 <span>All requests</span>
-                <span class="shrink-0 text-muted tabular-nums">{{ requests.length }}</span>
+                <span class="shrink-0 text-muted tabular-nums">{{ total ?? requests.length }}</span>
             </template>
             <svg
                 class="w-3 h-3 shrink-0 text-muted transition-transform"
@@ -126,13 +140,14 @@ onUnmounted(() => window.removeEventListener('pointerdown', onOutside, true));
 
         <div
             v-if="open && !docked"
-            class="absolute z-40 flex flex-col w-[min(30rem,calc(100vw-0.75rem))] rounded-ld-lg border border-(--lens-line-strong) bg-(--lens-popover) shadow-lg overflow-hidden text-ld-md text-base-content"
+            class="absolute z-40 flex flex-col rounded-ld-lg border border-(--lens-line-strong) bg-(--lens-popover) shadow-lg overflow-hidden text-ld-md text-base-content"
             data-lens-part="request-picker"
-            :class="[
-                alignLeft ? 'left-0' : 'right-0',
-                upward ? 'bottom-[calc(100%+0.375rem)]' : 'top-[calc(100%+0.375rem)]'
-            ]"
-            :style="{ maxHeight }"
+            :class="upward ? 'bottom-[calc(100%+0.375rem)]' : 'top-[calc(100%+0.375rem)]'"
+            :style="{
+                left: `${box.left}px`,
+                width: `${box.width}px`,
+                maxHeight: upward ? maxHeight : `min(${maxHeight}, ${box.room}px)`
+            }"
         >
             <RequestList
                 mode="popover"
@@ -144,6 +159,7 @@ onUnmounted(() => window.removeEventListener('pointerdown', onOutside, true));
                 :new-count="newCount"
                 :scope="scope"
                 :scope-counts="scopeCounts"
+                :dockable="dockable"
                 @select="pick"
                 @latest="
                     emit('latest');
@@ -152,6 +168,11 @@ onUnmounted(() => window.removeEventListener('pointerdown', onOutside, true));
                 @menu="(id, x, y) => emit('menu', id, x, y)"
                 @read-all="emit('read-all')"
                 @scope="emit('scope', $event)"
+                @seen="emit('seen')"
+                @dock="
+                    close(true);
+                    emit('dock');
+                "
                 @close="close(true)"
             />
         </div>

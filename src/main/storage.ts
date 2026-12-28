@@ -3,7 +3,14 @@ import path from 'path';
 import Store from 'electron-store';
 import * as yaml from 'js-yaml';
 import fs from 'fs';
-import { isOn, mergeSection, migrateYaml, needsMigration, withAppObservers } from '../shared/laradumps-yaml';
+import {
+    isOn,
+    mergeSection,
+    migrateYaml,
+    needsMigration,
+    withAppObservers,
+    withProjectPath
+} from '../shared/laradumps-yaml';
 import { RETIRED_OBSERVERS } from '../shared/dumpTypes';
 import { composerAutoInstall } from './project-setup';
 import { findYamlBackups, restoreYamlBackups } from './config-backup';
@@ -14,14 +21,15 @@ import { findYamlBackups, restoreYamlBackups } from './config-backup';
  */
 export const readProjectYaml = (projectPath: string): Record<string, any> => {
     const file = path.join(projectPath, 'laradumps.yaml');
+    const ownPath = path.join(projectPath, path.sep);
     const data = (yaml.load(fs.readFileSync(file, 'utf8')) || {}) as Record<string, any>;
     if (!needsMigration(data)) {
-        const filled = withAppObservers(data);
+        const filled = withProjectPath(withAppObservers(data), ownPath);
         if (filled !== data) fs.writeFileSync(file, yaml.dump(filled));
         return filled;
     }
 
-    const migrated = withAppObservers(migrateYaml(data));
+    const migrated = withProjectPath(withAppObservers(migrateYaml(data)), ownPath);
     fs.copyFileSync(file, `${file}.bak`);
     // The backup carries app.token: keep it out of git like laradumps.yaml.
     const gitignore = path.join(projectPath, '.gitignore');
@@ -105,8 +113,9 @@ const getEnvironments = (event: IpcMainEvent) => {
     }
 };
 
-const checkEnvironment = (event: IpcMainEvent, payload: { applicationPath: string }) => {
+const checkEnvironment = (event: IpcMainEvent, payload: { applicationPath: string; received?: boolean }) => {
     let applicationPath = payload.applicationPath;
+    const received = payload.received === true;
 
     if (!applicationPath) {
         new Notification({
@@ -129,7 +138,8 @@ const checkEnvironment = (event: IpcMainEvent, payload: { applicationPath: strin
             store.set('environments', environments);
             event.reply(CHANNELS.APP_SETTING_PROJECT_ADDED, {
                 project,
-                path: applicationPath
+                path: applicationPath,
+                received
             });
         } else if (
             environments[project] !== applicationPath &&
@@ -148,7 +158,8 @@ const checkEnvironment = (event: IpcMainEvent, payload: { applicationPath: strin
             () =>
                 event.reply(CHANNELS.STORAGE_SET_ACTIVE_REPLY, {
                     project,
-                    path: applicationPath
+                    path: applicationPath,
+                    received
                 }),
             200
         );

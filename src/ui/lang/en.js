@@ -43,7 +43,6 @@ export default {
         check_for_updates: 'Check for updates',
         beta_channel: {
             title: 'v5 beta program',
-            badge: 'Beta',
             toggle: 'Receive v5 beta updates',
             hint: 'Get early v5 releases. Switch back to stable 4.x at any time.',
             checking: 'Checking for updates...',
@@ -97,7 +96,6 @@ export default {
         menu_bar_mode_hint:
             'Closing the window keeps LaraDumps receiving dumps from the menu bar. With Auto-Launch on, it starts there at login.',
         scroll_direction: 'Scroll Direction',
-        screen_layout: 'Screen Layout',
         use_theme_layout: "Use the theme's layout",
         show_screen_icons: 'Display Icons',
         app_icon: 'App icon',
@@ -106,6 +104,10 @@ export default {
         show_badge_count: 'Show unread count',
         show_dump_notifications: 'Show dump notifications',
         show_ssh_button: 'Show SSH Button',
+        server_ports: 'Ports',
+        server_ports_invalid: 'Use numbers from 1024 to 65535, separated by commas. The MCP port is taken.',
+        server_port_busy: 'Port {port} is in use by another program.',
+        server_port_failed: 'Port {port} could not be opened ({error}).',
         server_token: 'Server token',
         server_token_regenerate: 'Regenerate',
         server_token_copied: 'Token copied',
@@ -142,8 +144,6 @@ export default {
         limit_logs: 'Logs',
         newest_first: 'Newest first',
         oldest_first: 'Oldest first',
-        layout_top: 'Top',
-        layout_side: 'Side',
         sections: {
             capture: 'Capture & retention',
             reading: 'Reading dumps',
@@ -161,6 +161,8 @@ export default {
             keep_per_view: 'When a view is full, the oldest entry goes first.',
             scroll_direction: 'Where the list jumps when a dump arrives.',
             show_badge_count: 'Number of unread dumps on the app icon.',
+            server_ports:
+                'The app receives on all of them at once, separated by commas. A project sends to the app.port of its laradumps.yaml.',
             server_token:
                 'Clients outside this machine (Docker, VM, another host) send it as app.token in laradumps.yaml. It starts as 123456, the value ds:init writes, which only works from this machine and Docker. For a VM or another host, set your own here and in laradumps.yaml.',
             ide_handler: 'Editor that opens files from a dump.'
@@ -221,7 +223,7 @@ export default {
         live: 'live',
         paused: 'paused',
         paused_hint: 'Paused: new dumps are ignored. Click to resume.',
-        live_hint: 'Listening on :9191. Click to pause.',
+        live_hint: 'Listening on {address}. Click to pause.',
         commands: 'Commands'
     },
     confirm: {
@@ -316,7 +318,7 @@ export default {
             connection_hint: 'A test dump from your project to this app.',
             connection_missing: 'The test dump did not arrive',
             connection_missing_hint:
-                'Your project could not reach `127.0.0.1:9191`. If it runs in Docker or a VM, check `app.host` in laradumps.yaml.',
+                'Your project could not reach `{address}`. If it runs in Docker or a VM, check `app.host` in laradumps.yaml.',
             test_again: 'Test again',
             log: 'Setup log'
         },
@@ -356,7 +358,8 @@ export default {
             xdebug_ddev_hint: 'DDEV includes Xdebug. Turn it on in the project folder:',
             xdebug_later: 'You can continue and set it up later.',
             agent_title: 'Your AI agent',
-            agent_hint: 'Lets Claude Code, Cursor and other agents read the requests, queries and dumps LaraDumps records.',
+            agent_hint:
+                'Lets Claude Code, Cursor and other agents read the requests, queries and dumps LaraDumps records.',
             agent_claude: 'Run this in a terminal to connect Claude Code:',
             agent_others: 'Cursor and OpenCode: Settings › MCP.',
             agent_off: 'MCP is off. Turn it on in Settings › MCP.',
@@ -401,7 +404,27 @@ export default {
     projects: {
         title: 'Projects',
         new: 'Add project',
+        choose_folder: 'Choose folder',
+        hide: 'Hide projects',
+        show: 'Show projects',
+        waiting: 'new items',
         connections: 'Connections',
+        new_items: '{count} new',
+        info: 'Project info',
+        idle_hint: 'an observer is on without use',
+        runs_in: 'Runs in',
+        runtime: {
+            local: 'This computer',
+            docker: 'Docker',
+            sail: 'Docker (Sail)',
+            ddev: 'DDEV',
+            wsl: 'WSL'
+        },
+        folder: 'Folder',
+        last_entry: 'Last entry',
+        no_entries: 'None yet',
+        idle: '{name} is on: {count} entry, and its tab was not opened for {time}. | {name} is on: {count} entries, and its tab was not opened for {time}.',
+        turn_off: 'Turn off',
         remove_title: 'Remove project',
         remove_message: 'Remove "{name}" from the list? Its laradumps.yaml stays untouched.'
     },
@@ -412,6 +435,13 @@ export default {
     load_more: 'Load more ({count})',
     empty: 'Nothing here yet',
     empty_message: 'New entries show up here as your app sends them.',
+    color_filter: 'Filter by color',
+    no_matches: {
+        search: 'No results for “{term}”',
+        filter: 'Nothing matches this filter',
+        hint: 'Entries are still here, only hidden by the filter.',
+        clear: 'Clear filter'
+    },
     list_tail: {
         waiting: 'Waiting for new entries',
         last: 'Last entry {time}'
@@ -422,7 +452,12 @@ export default {
     },
     trace: {
         vendor_frames: '{n} vendor frame | {n} vendor frames',
-        hide_vendor: 'Hide vendor frame | Hide {n} vendor frames'
+        hide_vendor: 'Hide vendor frame | Hide {n} vendor frames',
+        title: 'Trace',
+        summary: '{total} frames, {app} from your app',
+        called_from: 'Called from',
+        stack: 'Stack trace',
+        frames: '{n} frame | {n} frames'
     },
     repeats: {
         title: 'Occurrences',

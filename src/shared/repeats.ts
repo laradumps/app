@@ -1,4 +1,4 @@
-export const REPEAT_TYPES = ['dump', 'json', 'table', 'model', 'log_application'];
+export const REPEAT_TYPES = ['dump', 'json', 'table', 'model', 'log_application', 'trace'];
 
 const MAX_KNOWN = 500;
 
@@ -32,7 +32,8 @@ export function localFingerprint(message: Record<string, any>): string | undefin
         message.with_label?.label,
         message.color,
         message.to_screen?.screen_name,
-        key
+        key,
+        type === 'log_application' ? null : message.code_snippet
     ]);
 
     return text === undefined ? undefined : `l${hash(text.replace(/sf-dump-\d+|#\d+/g, ''))}`;

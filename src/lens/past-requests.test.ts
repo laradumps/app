@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { pageRequestsOf, withPastRequest } from './past-requests.ts';
+import { itemsInView, offPageIdsOf, pageRequestsOf, withPastRequest } from './past-requests.ts';
 import { LENS_OBSERVERS } from './settings.ts';
 
 const rec = (id: string, started_at: number) =>
@@ -32,6 +32,24 @@ test('counts a request opened from History as a page request, so Home includes i
         pageRequestsOf(requests, backend).map((r) => r.id),
         ['a', 'b']
     );
+});
+
+test('lists of "All requests" skip backend records like Home does', () => {
+    const backend = new Set(['curl']);
+    const requests = [rec('curl', 5), rec('a', 10), rec('b', 20)];
+    const items = [
+        { id: 1, request_id: 'curl' },
+        { id: 2, request_id: 'a' },
+        { id: 3, request_id: 'b' },
+        { id: 4, request_id: null }
+    ];
+    const ids = (selected: string | null, records = requests) =>
+        itemsInView(items, selected, offPageIdsOf(records, backend)).map((i) => i.id);
+
+    assert.deepEqual(ids(null), [2, 3, 4]);
+    assert.deepEqual(ids('a'), [2]);
+    assert.deepEqual(ids('curl'), [1]);
+    assert.deepEqual(ids(null, [rec('curl', 5)]), [1, 2, 3, 4]);
 });
 
 test('offers History as a setting', () => {

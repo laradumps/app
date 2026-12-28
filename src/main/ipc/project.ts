@@ -8,6 +8,8 @@ import {
     sendTestDump
 } from '../project-setup';
 import { readProjectYaml } from '../storage';
+import { projectIconUrl } from '../project-icon';
+import { projectRuntime } from '../project-checks';
 
 export interface ProjectHandlersDeps {
     getMainWindow: () => BrowserWindow;
@@ -17,6 +19,10 @@ export function registerProjectHandlers(deps: ProjectHandlersDeps): void {
     ipcMain.on('main:project-setup', async (event, args) => {
         await selectProjectDirectory(deps.getMainWindow(), event, args);
     });
+
+    ipcMain.handle('main:project-icon', (_event, projectPath: unknown) => projectIconUrl(projectPath));
+
+    ipcMain.handle('main:project-runtime', (_event, projectPath: unknown) => projectRuntime(projectPath));
 
     ipcMain.handle('main:project-pick', () => pickProject(deps.getMainWindow()));
 

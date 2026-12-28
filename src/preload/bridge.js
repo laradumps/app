@@ -1,13 +1,15 @@
-import { INVOKE, RECEIVE, RECEIVE_PREFIXES, SEND, SEND_PREFIXES } from './channels.js';
+import { INVOKE, RECEIVE, RECEIVE_PREFIXES, SEND, SEND_PREFIXES, SEND_SYNC } from './channels.js';
 
 const SETS = {
     send: new Set(SEND),
+    sendSync: new Set(SEND_SYNC),
     invoke: new Set(INVOKE),
     receive: new Set(RECEIVE)
 };
 
 const PREFIXES = {
     send: SEND_PREFIXES,
+    sendSync: [],
     invoke: [],
     receive: RECEIVE_PREFIXES
 };

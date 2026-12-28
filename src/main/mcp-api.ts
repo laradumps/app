@@ -5,7 +5,6 @@ import { applyLimit, slimForMcp } from './http-utils';
 import { readLensStore } from './lens-files.ts';
 import { findLensRecord, lensDigest, lensRows, LENS_RECORD_ID } from '../shared/lens-mcp.ts';
 
-export const PORT = 9191;
 const QUERY_TIMEOUT_MS = 5000;
 const PROFILER_TOP_ENTRIES = 10;
 const LIST_ERROR = 'Store not initialized or error retrieving';
@@ -17,7 +16,7 @@ type QueryResult = { down?: QueryDown; body?: any };
 
 const isLocalApiCall = (req) =>
     !req.headers.origin &&
-    [`127.0.0.1:${PORT}`, `localhost:${PORT}`, `[::1]:${PORT}`].includes(req.headers.host) &&
+    ['127.0.0.1', 'localhost', '[::1]'].some((host) => req.headers.host === `${host}:${req.socket.localPort}`) &&
     ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress);
 
 export const localOnly: RequestHandler = (req, res, next) => {
@@ -30,6 +29,8 @@ const sendDown = (res, result: QueryResult) => {
     res.status(result.down.status).send(result.down.body);
     return true;
 };
+
+const projectOf = (req) => (typeof req.query.project === 'string' ? { project: req.query.project } : {});
 
 const limitOf = (body) => ({ mcp_limit_payload_objects: body?.limit });
 
@@ -112,16 +113,16 @@ export const mcpRoutes = (readyWindow: () => BrowserWindow | null): Router => {
 
             ipcMain.once(channel, (_event, body) => {
                 clearTimeout(timer);
-                resolve({ body });
+                resolve(body?.not_found ? { down: { status: 404, body: { error: body.not_found } } } : { body });
             });
 
             win.webContents.send('mcp.query', { id, kind, params });
         });
     };
 
-    const readList = async (res, kind: string, label: string, errorMessage: string, slim: boolean) => {
+    const readList = async (req, res, kind: string, label: string, errorMessage: string, slim: boolean) => {
         try {
-            const result = await queryRenderer(kind);
+            const result = await queryRenderer(kind, projectOf(req));
             if (sendDown(res, result)) return;
             if (result.body?.error) return res.status(503).send({ error: errorMessage });
             const data = applyLimit(result.body?.data, limitOf(result.body));
@@ -151,12 +152,12 @@ export const mcpRoutes = (readyWindow: () => BrowserWindow | null): Router => {
         }
     });
 
-    router.get('/logs', (req, res) => readList(res, 'logs', '[MCP Logs Error]', `${LIST_ERROR} logs`, true));
-    router.get('/dumps', (req, res) => readList(res, 'dumps', '[MCP Dumps Error]', `${LIST_ERROR} dumps`, true));
+    router.get('/logs', (req, res) => readList(req, res, 'logs', '[MCP Logs Error]', `${LIST_ERROR} logs`, true));
+    router.get('/dumps', (req, res) => readList(req, res, 'dumps', '[MCP Dumps Error]', `${LIST_ERROR} dumps`, true));
 
     router.get('/project-info', async (req, res) => {
         try {
-            const result = await queryRenderer('project-info');
+            const result = await queryRenderer('project-info', projectOf(req));
             if (sendDown(res, result)) return;
             if (result.body?.disabled)
                 return res.status(503).send({ error: 'MCP is turned off in LaraDumps settings' });
@@ -170,7 +171,7 @@ export const mcpRoutes = (readyWindow: () => BrowserWindow | null): Router => {
 
     router.get('/profiler', async (req, res) => {
         try {
-            const result = await queryRenderer('profiler');
+            const result = await queryRenderer('profiler', projectOf(req));
             if (sendDown(res, result)) return;
             const profiles = Array.isArray(result.body?.data) ? result.body.data : [];
             res.send(buildProfiler(profiles, req.query));
@@ -214,8 +215,8 @@ export const mcpRoutes = (readyWindow: () => BrowserWindow | null): Router => {
         runAction(res, 'action:toggle-env', { env: req.body?.env, action: req.body?.action }, 'Store not initialized')
     );
 
-    const lensRecords = async (res) => {
-        const result = await queryRenderer('project-info');
+    const lensRecords = async (req, res) => {
+        const result = await queryRenderer('project-info', projectOf(req));
         if (sendDown(res, result)) return null;
         if (result.body?.disabled) {
             res.status(503).send({ error: 'MCP is turned off in LaraDumps settings' });
@@ -236,7 +237,7 @@ export const mcpRoutes = (readyWindow: () => BrowserWindow | null): Router => {
 
     router.get('/lens/requests', async (req, res) => {
         try {
-            const store = await lensRecords(res);
+            const store = await lensRecords(req, res);
             if (!store) return;
             const rows = lensRows(store.records, {
                 issues: req.query.issues === 'true' || req.query.issues === '1',
@@ -256,7 +257,7 @@ export const mcpRoutes = (readyWindow: () => BrowserWindow | null): Router => {
             const id = String(req.params.id);
             if (id !== 'latest' && !LENS_RECORD_ID.test(id))
                 return res.status(400).send({ error: 'Invalid request id' });
-            const store = await lensRecords(res);
+            const store = await lensRecords(req, res);
             if (!store) return;
             const record = findLensRecord(store.records, id);
             if (!record) {

@@ -66,12 +66,15 @@ export const SEND = [
     'menu:state'
 ];
 
+export const SEND_SYNC = ['session.keep', 'session.take'];
+
 export const INVOKE = [
     'ssh:seal',
     'pause.continue',
     'pause.state',
     'get-mcp-server-path',
     'mcp:get-logs-buffer',
+    'server.listen',
     'read-file',
     'tail-log:list-files',
     'xdebug:get-breakpoints',
@@ -81,6 +84,8 @@ export const INVOKE = [
     'storage.validate-project',
     'storage.yaml-backups-count',
     'storage.restore-yaml-backups',
+    'main:project-icon',
+    'main:project-runtime',
     'main:project-pick',
     'main:project-install',
     'main:project-test-dump',
@@ -161,6 +166,7 @@ export const RECEIVE = [
     'tail-log:meta',
     'tail-log:reset',
     'time_track',
+    'trace',
     'pause',
     'validate',
     'xdebug',

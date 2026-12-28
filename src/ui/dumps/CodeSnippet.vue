@@ -13,8 +13,10 @@ import {
     groupTraceFrames,
     hasExpandableSnippet,
     isVendorFrame,
+    snippetHtml,
     splitFramePath
-} from './codeSnippet';
+} from '@ui/utils/codeSnippet';
+import { isViewer } from '../../shared/platform';
 
 const props = defineProps<{
     codeSnippet: CodeSnippet[];
@@ -69,7 +71,7 @@ const toggleFrame = (index: number, frame: CodeSnippet) => {
 };
 
 const ideHref = (frame: CodeSnippet, line: string | number): string | undefined => {
-    if (!frame.file) return undefined;
+    if (!frame.file || isViewer) return undefined;
     return generateLink({
         ...props.ideHandle,
         real_path: frame.file,
@@ -77,14 +79,8 @@ const ideHref = (frame: CodeSnippet, line: string | number): string | undefined 
     });
 };
 
-const highlightPhp = (line: string): string => {
-    if (!line) return '&nbsp;';
-    try {
-        return hljs.highlight(line, { language: 'php', ignoreIllegals: true }).value;
-    } catch {
-        return line;
-    }
-};
+const highlightPhp = (line: string): string =>
+    snippetHtml(line, (text) => hljs.highlight(text, { language: 'php', ignoreIllegals: true }).value);
 
 const activeLineClasses = computed(() => {
     if (props.levelBucket === 'error') {
@@ -184,7 +180,7 @@ const activeLineClasses = computed(() => {
                     >
 
                     <a
-                        v-if="row.frame.file"
+                        v-if="row.frame.file && !isViewer"
                         :href="ideHref(row.frame, row.frame.line)"
                         class="shrink-0 p-0.5 rounded text-base-content/35 opacity-0 group-hover:opacity-100 hover:text-base-content transition-opacity"
                         :title="`Open ${splitFramePath(row.frame.file, effectiveProjectPath).base}:${row.frame.line}`"

@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue';
 import { CheckIcon, ClipboardDocumentIcon } from '@heroicons/vue/24/outline';
 import type { Log } from '@/store/logs';
-import CodeSnippetPanel from '@/components/laravel/CodeSnippet.vue';
+import CodeSnippetPanel from '@ui/dumps/CodeSnippet.vue';
 import { BUCKET_DOT, showOrigin } from '@/components/laravel/logRow';
 import { copyLogToMarkdown } from '@/utils/logToMarkdown';
 import DumpLink from '@ui/dumps/DumpLink.vue';
@@ -58,7 +58,7 @@ const copyToMarkdown = async () => {
 </script>
 
 <template>
-    <div class="px-3.5 pt-0.5 pb-3.5 flex flex-col gap-2.5">
+    <div class="px-4 pt-0.5 pb-3.5 flex flex-col gap-2.5">
         <div
             class="grid gap-2.5"
             :class="

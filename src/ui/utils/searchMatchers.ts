@@ -1,3 +1,4 @@
+import { traceLines } from '../../shared/trace-lines.ts';
 import { searchText } from './searchText.ts';
 
 const lc = (value: unknown): string => String(value ?? '').toLowerCase();
@@ -13,7 +14,9 @@ export const matchesLogSearch = (item: any, term: string): boolean =>
 export const matchesProfilerSearch = (item: any, term: string): boolean => lc(item?.label).includes(term);
 
 export const matchesDumpSearch = (item: any, term: string): boolean =>
-    lc(item?.with_label?.label).includes(term) || searchText(item?.[item?.type]).includes(term);
+    lc(item?.with_label?.label).includes(term) ||
+    searchText(item?.[item?.type]).includes(term) ||
+    lc(traceLines(item?.code_snippet).join('\n')).includes(term);
 
 export const matchesScreenSearch = (screenName: string, item: any, term: string): boolean => {
     if (!term) {

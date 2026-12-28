@@ -42,6 +42,7 @@ const props = defineProps<{
     newCount?: number;
     scope?: RequestScope;
     scopeCounts?: Record<RequestScope, number>;
+    dockable?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -51,16 +52,24 @@ const emit = defineEmits<{
     (e: 'read-all'): void;
     (e: 'latest'): void;
     (e: 'scope', scope: RequestScope): void;
+    (e: 'dock'): void;
+    (e: 'seen'): void;
 }>();
 
 const filter = ref('');
 const sortBy = ref<'latest' | 'peak'>('latest');
 const cursor = ref(0);
+const scrolled = ref(false);
 const list = ref<HTMLElement | null>(null);
 const input = ref<HTMLInputElement | null>(null);
 
+const kindOf = (r: RequestRecord) => {
+    const kind = KINDS[r.kind];
+    return kind === methodOf(r).toLowerCase() ? undefined : kind;
+};
 const formatDuration = (ms: number) => (ms >= 1000 ? `${(ms / 1000).toFixed(2)}s` : `${ms.toFixed(2)}ms`);
 const formatTime = (at: number) => (at ? new Date(at * 1000).toLocaleTimeString([], { hour12: false }) : '');
+const dockLabel = computed(() => (props.mode === 'panel' ? 'Show as a menu' : 'Show as a sidebar'));
 const queriesLabel = (id: string) => {
     const n = props.counts[id]?.queries ?? 0;
     return `${n} ${n === 1 ? 'query' : 'queries'}`;
@@ -95,16 +104,26 @@ const highlighted = (i: number, id: string) => (props.mode === 'panel' ? id === 
 const scrollIntoView = () =>
     nextTick(() => list.value?.querySelector('[data-current="true"]')?.scrollIntoView({ block: 'nearest' }));
 
+const onScroll = () => {
+    scrolled.value = (list.value?.scrollTop ?? 0) > 8;
+    if (!scrolled.value && props.newCount) emit('seen');
+};
+watch(
+    () => props.newCount,
+    () => nextTick(onScroll)
+);
+
 watch([filter, sortBy], () => (cursor.value = 0));
 watch(
     () => props.selectedId,
     () => props.mode === 'panel' && scrollIntoView()
 );
 
-onMounted(() => {
+onMounted(async () => {
     cursor.value = Math.max(0, selectedIndex());
     if (props.mode === 'popover') input.value?.focus();
-    scrollIntoView();
+    await scrollIntoView();
+    onScroll();
 });
 
 const onKey = (e: KeyboardEvent) => {
@@ -195,6 +214,34 @@ const onKey = (e: KeyboardEvent) => {
                 </svg>
                 <span>Peak</span>
             </button>
+            <button
+                v-if="dockable"
+                type="button"
+                class="shrink-0 grid place-items-center size-6 rounded text-muted cursor-pointer hover:text-(--lens-strong) hover:bg-(--lens-raised)"
+                data-lens-part="request-dock"
+                :title="dockLabel"
+                :aria-label="dockLabel"
+                @click="emit('dock')"
+            >
+                <svg
+                    class="w-3.5 h-3.5"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                >
+                    <rect
+                        x="3"
+                        y="4"
+                        width="18"
+                        height="16"
+                        rx="2"
+                    />
+                    <path :d="mode === 'panel' ? 'M3 10h18' : 'M15 4v16'" />
+                </svg>
+            </button>
         </div>
         <div
             v-if="scope && scopeCounts"
@@ -230,9 +277,10 @@ const onKey = (e: KeyboardEvent) => {
             aria-label="Requests"
             :tabindex="mode === 'panel' ? 0 : undefined"
             @keydown="onKey"
+            @scroll.passive="onScroll"
         >
             <div
-                v-if="newCount"
+                v-if="newCount && scrolled"
                 class="sticky top-2 z-10 flex justify-center h-0 overflow-visible"
             >
                 <button
@@ -261,7 +309,7 @@ const onKey = (e: KeyboardEvent) => {
                 :aria-selected="r.id === selectedId"
                 :data-current="highlighted(i, r.id)"
                 :data-unread="unread?.has(r.id) ? 'true' : undefined"
-                :title="`#${n} · ${r.status} ${r.path} · ${formatTime(r.started_at)} · ${queriesLabel(r.id)}${nPlusOne.has(r.id) ? ' · N+1' : ''}`"
+                :title="`#${n} · ${r.status || methodOf(r)} ${r.path} · ${formatTime(r.started_at)} · ${queriesLabel(r.id)}${nPlusOne.has(r.id) ? ' · N+1' : ''}`"
                 @mousemove="mode === 'popover' && (cursor = i)"
                 @click="emit('select', r.id)"
                 @contextmenu.prevent="emit('menu', r.id, $event.clientX, $event.clientY)"
@@ -272,15 +320,15 @@ const onKey = (e: KeyboardEvent) => {
                     >↳</span
                 >
                 <span
-                    class="shrink-0 w-[2.375rem] text-ld-2xs font-semibold"
+                    class="shrink-0 min-w-[2.375rem] text-ld-2xs font-semibold"
                     :class="methodColor(methodOf(r))"
                     >{{ methodOf(r) }}</span
                 >
                 <span
-                    v-if="!isRedirect && KINDS[r.kind]"
+                    v-if="!isRedirect && kindOf(r)"
                     class="shrink-0 text-ld-xs text-faint"
                     data-lens-part="kind"
-                    >{{ KINDS[r.kind] }}</span
+                    >{{ kindOf(r) }}</span
                 >
                 <span
                     class="flex-1 min-w-0 truncate"

@@ -24,6 +24,7 @@ export default defineConfig({
         outDir: '../../dist/app/',
         assetsDir: '.',
         emptyOutDir: true,
+        cssTarget: 'chrome123',
         rolldownOptions: {
             output: {
                 manualChunks(id) {

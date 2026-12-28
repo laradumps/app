@@ -43,7 +43,6 @@ export default {
         check_for_updates: 'Verificar atualizações',
         beta_channel: {
             title: 'Programa Beta v5',
-            badge: 'Beta',
             toggle: 'Receber atualizações beta v5',
             hint: 'Receba versões beta antecipadas da v5 ou volte para a 4.x estável quando quiser.',
             checking: 'Verificando atualizações...',
@@ -97,7 +96,6 @@ export default {
         menu_bar_mode_hint:
             'Fechar a janela mantém o LaraDumps recebendo dumps pela barra de menus. Com a inicialização automática ligada, ele abre ali no login.',
         scroll_direction: 'Direção de rolagem',
-        screen_layout: 'Layout das telas',
         use_theme_layout: 'Usar o layout do tema',
         show_screen_icons: 'Exibir ícones',
         app_icon: 'Ícone do app',
@@ -106,6 +104,10 @@ export default {
         show_badge_count: 'Mostrar contador no ícone (macOS, linux)',
         show_dump_notifications: 'Mostrar notificações de dumps',
         show_ssh_button: 'Mostrar botão SSH',
+        server_ports: 'Portas',
+        server_ports_invalid: 'Use números de 1024 a 65535, separados por vírgula. A porta do MCP já está ocupada.',
+        server_port_busy: 'A porta {port} está em uso por outro programa.',
+        server_port_failed: 'Não foi possível abrir a porta {port} ({error}).',
         server_token: 'Token do servidor',
         server_token_regenerate: 'Gerar outro',
         server_token_copied: 'Token copiado',
@@ -142,8 +144,6 @@ export default {
         limit_logs: 'Logs',
         newest_first: 'Mais novos primeiro',
         oldest_first: 'Mais antigos primeiro',
-        layout_top: 'Topo',
-        layout_side: 'Lateral',
         sections: {
             capture: 'Captura e retenção',
             reading: 'Leitura de dumps',
@@ -161,6 +161,8 @@ export default {
             keep_per_view: 'Quando a view enche, a entrada mais antiga sai primeiro.',
             scroll_direction: 'Para onde a lista rola quando chega um dump.',
             show_badge_count: 'Dumps não lidos no ícone do app.',
+            server_ports:
+                'O app recebe em todas ao mesmo tempo, separadas por vírgula. O projeto envia para o app.port do laradumps.yaml dele.',
             server_token:
                 'Clientes fora desta máquina (Docker, VM, outro host) enviam ele como app.token no laradumps.yaml. Começa como 123456, o valor que o ds:init grava, que só vale desta máquina e do Docker. Para uma VM ou outro host, defina o seu aqui e no laradumps.yaml.',
             ide_handler: 'Editor que abre arquivos a partir de um dump.'
@@ -221,7 +223,7 @@ export default {
         live: 'ao vivo',
         paused: 'pausado',
         paused_hint: 'Pausado: novos dumps são ignorados. Clique para retomar.',
-        live_hint: 'Escutando na :9191. Clique para pausar.',
+        live_hint: 'Escutando em {address}. Clique para pausar.',
         commands: 'Comandos'
     },
     confirm: {
@@ -316,7 +318,7 @@ export default {
             connection_hint: 'Um dump de teste do seu projeto para este app.',
             connection_missing: 'O dump de teste não chegou',
             connection_missing_hint:
-                'Seu projeto não alcançou `127.0.0.1:9191`. Se ele roda em Docker ou VM, confira `app.host` no laradumps.yaml.',
+                'Seu projeto não alcançou `{address}`. Se ele roda em Docker ou VM, confira `app.host` no laradumps.yaml.',
             test_again: 'Testar de novo',
             log: 'Log da configuração'
         },
@@ -356,7 +358,8 @@ export default {
             xdebug_ddev_hint: 'O DDEV já inclui o Xdebug. Ligue na pasta do projeto:',
             xdebug_later: 'Você pode continuar e configurar depois.',
             agent_title: 'Seu agente de IA',
-            agent_hint: 'Deixa Claude Code, Cursor e outros agentes lerem as requisições, queries e dumps que o LaraDumps registra.',
+            agent_hint:
+                'Deixa Claude Code, Cursor e outros agentes lerem as requisições, queries e dumps que o LaraDumps registra.',
             agent_claude: 'Rode isto num terminal para conectar o Claude Code:',
             agent_others: 'Cursor e OpenCode: Settings › MCP.',
             agent_off: 'O MCP está desligado. Ligue em Settings › MCP.',
@@ -401,7 +404,27 @@ export default {
     projects: {
         title: 'Projetos',
         new: 'Adicionar projeto',
+        choose_folder: 'Escolher pasta',
+        hide: 'Esconder projetos',
+        show: 'Mostrar projetos',
+        waiting: 'itens novos',
         connections: 'Conexões',
+        new_items: '{count} novos',
+        info: 'Info do projeto',
+        idle_hint: 'um observer está ligado sem uso',
+        runs_in: 'Roda em',
+        runtime: {
+            local: 'Este computador',
+            docker: 'Docker',
+            sail: 'Docker (Sail)',
+            ddev: 'DDEV',
+            wsl: 'WSL'
+        },
+        folder: 'Pasta',
+        last_entry: 'Última entrada',
+        no_entries: 'Nenhuma ainda',
+        idle: '{name} está ligado: {count} entrada, e a aba não é aberta há {time}. | {name} está ligado: {count} entradas, e a aba não é aberta há {time}.',
+        turn_off: 'Desligar',
         remove_title: 'Remover projeto',
         remove_message: 'Remover "{name}" da lista? O laradumps.yaml não é alterado.'
     },
@@ -412,6 +435,13 @@ export default {
     load_more: 'Carregar mais ({count})',
     empty: 'Nada por aqui ainda',
     empty_message: 'Novas entradas aparecem aqui assim que sua aplicação enviar.',
+    color_filter: 'Filtrar por cor',
+    no_matches: {
+        search: 'Nenhum resultado para “{term}”',
+        filter: 'Nada corresponde a este filtro',
+        hint: 'As entradas continuam aqui, só estão escondidas pelo filtro.',
+        clear: 'Limpar filtro'
+    },
     list_tail: {
         waiting: 'Aguardando novas entradas',
         last: 'Última entrada {time}'
@@ -422,7 +452,12 @@ export default {
     },
     trace: {
         vendor_frames: '{n} frame do vendor | {n} frames do vendor',
-        hide_vendor: 'Ocultar frame do vendor | Ocultar {n} frames do vendor'
+        hide_vendor: 'Ocultar frame do vendor | Ocultar {n} frames do vendor',
+        title: 'Trace',
+        summary: '{total} frames, {app} da sua aplicação',
+        called_from: 'Chamado de',
+        stack: 'Stack trace',
+        frames: '{n} frame | {n} frames'
     },
     repeats: {
         title: 'Ocorrências',

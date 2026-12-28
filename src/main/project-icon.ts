@@ -5,6 +5,7 @@ import path from 'path';
 import { findProjectFavicon, projectFallbackKind } from './project-icon-resolve';
 
 const SIZE = 16;
+const URL_SIZE = 40;
 const cache = new Map<string, { key: string; image: Promise<NativeImage | null> }>();
 
 const LARAVEL_PNG =
@@ -47,10 +48,10 @@ const toPng = (ico: string, key: string): Promise<string | null> => {
     );
 };
 
-const load = async ({ file, key }: { file: string; key: string }): Promise<NativeImage | null> => {
+const load = async ({ file, key }: { file: string; key: string }, size = SIZE): Promise<NativeImage | null> => {
     const source = file.endsWith('.ico') && process.platform === 'darwin' ? await toPng(file, key) : file;
     const image = source ? nativeImage.createFromPath(source) : null;
-    return image && !image.isEmpty() ? image.resize({ width: SIZE, height: SIZE, quality: 'best' }) : null;
+    return image && !image.isEmpty() ? image.resize({ width: size, height: size, quality: 'best' }) : null;
 };
 
 export const projectIcon = async (projectPath: unknown): Promise<NativeImage | null> => {
@@ -70,4 +71,11 @@ export const projectIcon = async (projectPath: unknown): Promise<NativeImage | n
     }
 
     return (await entry.image) ?? fallbackIcon(projectPath);
+};
+
+export const projectIconUrl = async (projectPath: unknown): Promise<string | null> => {
+    if (typeof projectPath !== 'string' || !path.isAbsolute(projectPath)) return null;
+    const favicon = findProjectFavicon(projectPath);
+    const image = favicon && (await load(favicon, URL_SIZE).catch(() => null));
+    return image ? image.toDataURL() : null;
 };

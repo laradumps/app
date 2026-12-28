@@ -4,7 +4,6 @@ import { CodeSnippet, Payload } from '@ui/types/Payload';
 import { IdeHandle } from '@ui/types/IdeHandle';
 import { useSettingsStore } from '@ui/stores/settings';
 import { mergeRepeat, type RepeatInfo } from '@ui/utils/repeats';
-import { sameProject } from '@ui/utils/projectPath';
 import { MAX_SHOWN, PAGE_SIZE, bucketFor, dropOldestLogs, dropWaiting, showWaiting } from '@/utils/pagedBuckets';
 
 export type Log = {
@@ -15,7 +14,6 @@ export type Log = {
     created_at: Date;
     ide_handle: IdeHandle;
     code_snippet: CodeSnippet[];
-    color: string;
     queries: string[];
     requests: any[];
     related_job?: { job_id: string; display_name: string };
@@ -102,7 +100,7 @@ export const useLogStore = defineStore('logStore', {
                 const previous = Object.values(bucket).find((log) => log.fp === content.fp);
                 if (!previous) continue;
 
-                const at = new Date();
+                const at = content.held_at ?? new Date();
                 bucket[previous.log_id] = markRaw({
                     ...previous,
                     created_at: at,
@@ -132,14 +130,15 @@ export const useLogStore = defineStore('logStore', {
                 localStorage.setItem('logs', JSON.stringify(this.logs));
             }, 300);
         },
-        clear(keepPath?: string) {
-            const kept = (bucket: Record<string, Log>) =>
-                Object.fromEntries(
-                    Object.entries(bucket).filter(([, log]) => sameProject(log.application_path, keepPath))
-                );
-            this.logs = kept(this.logs);
-            this.incoming = kept(this.incoming);
+        clear() {
+            this.logs = {};
+            this.incoming = {};
             localStorage.removeItem('logs');
+            this.store();
+        },
+        restore(logs: Record<string, Log>, incoming: Record<string, Log>) {
+            this.logs = logs;
+            this.incoming = incoming;
             this.store();
         },
         _initialize(bucket: Record<string, Log>, payload: Payload) {
@@ -156,10 +155,9 @@ export const useLogStore = defineStore('logStore', {
                 level: log_application.level,
                 context: log_application.context,
                 message: log_application.message,
-                created_at: new Date(),
+                created_at: payload.held_at ?? new Date(),
                 code_snippet,
                 ide_handle,
-                color: this._parseColor(log_application.level),
                 queries: log_application.queries || [],
                 requests: log_application.request || [],
                 related_job: payload.related_job || undefined,
@@ -179,23 +177,6 @@ export const useLogStore = defineStore('logStore', {
                       }
                     : {})
             });
-        },
-        _parseColor(level: string) {
-            switch (level) {
-                case 'error':
-                case 'critical':
-                case 'alert':
-                case 'emergency':
-                    return 'red';
-                case 'warning':
-                    return 'orange';
-                case 'info':
-                    return 'blue';
-                case 'notice':
-                    return 'green';
-                default:
-                    return 'gray';
-            }
         }
     }
 });

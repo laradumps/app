@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { composerRequire } from '../shared/install-command.ts';
-import { failureDetail, inspectProject, isCommandMissing } from './project-checks.ts';
+import { failureDetail, inspectProject, isCommandMissing, projectRuntime } from './project-checks.ts';
 
 const project = (files: Record<string, string>) => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ld-project-'));
@@ -32,6 +32,22 @@ test('LaraDumps counts as installed only when declared and in vendor', () => {
     );
     assert.equal(full.installed, true);
     assert.equal(full.hasConfig, true);
+});
+
+test('where a project runs comes from its files, and a doubt says nothing', () => {
+    const inDocker = "project:\n  workdir: '/var/www/html/'\n";
+    assert.equal(projectRuntime(project({ artisan: '' })), 'local');
+    assert.equal(projectRuntime(project({ '.ddev/config.yaml': '' })), 'ddev');
+    assert.equal(projectRuntime(project({ 'laradumps.yaml': inDocker })), 'docker');
+    assert.equal(
+        projectRuntime(project({ 'laradumps.yaml': inDocker, 'compose.yaml': '', 'vendor/bin/sail': '' })),
+        'sail'
+    );
+    assert.equal(projectRuntime(project({ 'compose.yaml': '', 'laradumps.yaml': 'version: 4' })), null);
+    assert.equal(projectRuntime(project({ 'laradumps.yaml': ': not [ yaml' })), 'local');
+    assert.equal(projectRuntime('/no/such/folder'), null);
+    assert.equal(projectRuntime('relative'), null);
+    assert.equal(projectRuntime(undefined), null);
 });
 
 test('a missing command is told apart from a command that failed', () => {

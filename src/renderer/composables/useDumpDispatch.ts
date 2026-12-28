@@ -1,5 +1,4 @@
-import { ref } from 'vue';
-import { nextTick } from 'vue';
+import { nextTick, ref, watch } from 'vue';
 import type { IpcRendererEvent } from 'electron';
 import { usePayloadStore } from '@ui/stores/payload';
 import { useScreenStore } from '@/store/screen';
@@ -9,17 +8,17 @@ import { useProfileStore } from '@/store/profile';
 import { useCurrentProject } from '@ui/stores/current-project';
 import { useToastStore } from '@ui/stores/toast';
 import { useOnboardingStore } from '@/store/onboarding';
-import {
-    usePausePayloadStore,
-    usePauseLogsStore,
-    usePauseProfileStore
-} from '@/store/pauses';
+import { EDITS, NOT_DUMPS, useProjectShelfStore, type HeldMessage } from '@/store/project-shelf';
+import { usePausePayloadStore, usePauseLogsStore, usePauseProfileStore } from '@/store/pauses';
 import { Payload } from '@ui/types/Payload';
 import { deepClone } from '@ui/utils/deep_clone';
 import { slimPayload } from '@ui/utils/slimPayload';
 import { checkApplicationPath, sendToScreenWindow, openNewScreenWindow } from '@/utils/ipc';
 import { ipc } from '@/ipc/client';
+import { projectKey } from '@shared/project-path';
+import { recordEntry } from '@/utils/projectActivity';
 import { useClearAll } from '@/composables/useClearAll';
+import { useProjectShelf } from '@/composables/useProjectShelf';
 import type { ScreenNavigation } from '@/composables/useScreenNavigation';
 
 type IpcHandler = (event: IpcRendererEvent, ...args: any[]) => void;
@@ -56,15 +55,21 @@ export function useDumpDispatch(nav: ScreenNavigation) {
     const pauseLogsStore = usePauseLogsStore();
     const pauseProfileStore = usePauseProfileStore();
 
-    const applicationPath = ref('');
-    const { clearScreens } = useClearAll();
+    const shelfStore = useProjectShelfStore();
+    const { show, heldLogs } = useProjectShelf();
 
-    const maximizeApp = (autoInvokeApp: string | boolean): void => {
-        autoInvokeApp && ipc.send('main:show');
+    const applicationPath = ref('');
+    const { clearScreens, emptyWindows } = useClearAll();
+
+    let replaying = false;
+    const recentlyClosed = (screenName?: string) => !replaying && nav.recentlyClosed(screenName);
+
+    const maximizeApp = (autoInvokeApp?: string | boolean): void => {
+        autoInvokeApp && !replaying && ipc.send('main:show');
     };
 
     const dispatch = (content: any): void => {
-        if (pausePayloadStore.is_paused || nav.recentlyClosed(content.to_screen?.screen_name)) return;
+        if (pausePayloadStore.is_paused || recentlyClosed(content.to_screen?.screen_name)) return;
 
         content.rendered = false;
 
@@ -87,7 +92,6 @@ export function useDumpDispatch(nav: ScreenNavigation) {
 
         slimPayload(content);
         content.color = content.color || 'gray';
-        content.projectInfo = currentProjectStore.projectInfo;
 
         const limit = settingsStore.settings.limit_dumps || 500;
         const merged = payloadStore.add(content, screenStore.screen, limit);
@@ -95,13 +99,17 @@ export function useDumpDispatch(nav: ScreenNavigation) {
         maximizeApp(content.auto_invoke_app);
 
         const targetScreen = content.to_screen?.screen_name;
-        if (targetScreen && !merged) {
+        if (targetScreen && !merged && !replaying) {
             const newWindow = content.to_screen.new_window;
 
             if (newWindow) {
-                openNewScreenWindow(screenStore, targetScreen, { payload: deepClone(payloadStore.get(targetScreen)) });
+                screenStore.hidden(targetScreen);
+                screenStore.markDetached(targetScreen);
+                openNewScreenWindow(targetScreen, shelfStore.shown, {
+                    payload: deepClone(payloadStore.get(targetScreen))
+                });
             } else if (screenStore.hasDetachedWindow(targetScreen)) {
-                sendToScreenWindow(targetScreen, { append: deepClone([content]), limit });
+                sendToScreenWindow(targetScreen, shelfStore.shown, { append: deepClone([content]), limit });
             }
         }
 
@@ -128,11 +136,11 @@ export function useDumpDispatch(nav: ScreenNavigation) {
         key: 'logs' | 'profiles';
     }): IpcHandler => {
         return (_e, { content }: { content: Payload }) => {
-            if (opts.paused() || nav.recentlyClosed(content.to_screen?.screen_name)) return;
+            if (opts.paused() || recentlyClosed(content.to_screen?.screen_name)) return;
             checkApplicationPath(content, applicationPath);
             opts.apply(content);
 
-            if (!content.to_screen) return;
+            if (!content.to_screen || replaying) return;
 
             const targetScreen = content.to_screen.screen_name;
             const newWindow = content.to_screen.new_window;
@@ -141,9 +149,11 @@ export function useDumpDispatch(nav: ScreenNavigation) {
 
             const data = { payload: {}, [opts.key]: deepClone(opts.snapshot()) };
             if (newWindow) {
-                openNewScreenWindow(screenStore, targetScreen, data);
+                screenStore.hidden(targetScreen);
+                screenStore.markDetached(targetScreen);
+                openNewScreenWindow(targetScreen, shelfStore.shown, data);
             } else {
-                sendToScreenWindow(targetScreen, data);
+                sendToScreenWindow(targetScreen, shelfStore.shown, data);
             }
         };
     };
@@ -198,6 +208,7 @@ export function useDumpDispatch(nav: ScreenNavigation) {
         payloadStore.showScreen(screenStore.screen);
         const screen = content.to_screen;
         nav.addScreen(screen);
+        if (replaying) return;
 
         if (screenStore.get(screen.screen_name)?.pinned) {
             nav.toggleScreen(screen.screen_name);
@@ -235,7 +246,8 @@ export function useDumpDispatch(nav: ScreenNavigation) {
 
     // Channel → handler map, consumed both to register and to tear down, so the
     // two directions can never drift apart.
-    const DUMP_HANDLERS: Record<string, IpcHandler> = {
+    const CONTENT_HANDLERS: Record<string, IpcHandler> = {
+        dump: handleDump,
         html: passthroughHandler,
         mailable: passthroughHandler,
         table: passthroughHandler,
@@ -258,7 +270,89 @@ export function useDumpDispatch(nav: ScreenNavigation) {
         dump_group: handleDump,
         time_track: handleTimeTrack,
         pause: passthroughHandler,
-        profiler: handleProfile,
+        trace: passthroughHandler,
+        profiler: handleProfile
+    };
+
+    const isPaused = (channel: string): boolean =>
+        pausePayloadStore.is_paused ||
+        (channel === 'log_application' && pauseLogsStore.is_paused) ||
+        (channel === 'profiler' && pauseProfileStore.is_paused);
+
+    const heldWindowUpdate = (path: string, channel: string, content: Payload, limit: number): (() => void) => {
+        const screen = content.to_screen?.screen_name;
+        const opens = Boolean(content.to_screen?.new_window);
+        const isLog = channel === 'log_application';
+        if (channel === 'clear') return () => emptyWindows(path);
+        if (!screen || (NOT_DUMPS.includes(channel) && !isLog)) return () => {};
+        if (!opens && !screenStore.hasDetachedWindow(screen, path)) return () => {};
+
+        if (isLog) return () => sendToScreenWindow(screen, path, { payload: [], logs: deepClone(heldLogs(path)) });
+        if (opens) {
+            return () => {
+                screenStore.markDetached(screen, path);
+                openNewScreenWindow(screen, path, { payload: deepClone(shelfStore.dumpsOn(path, screen)) });
+            };
+        }
+        const repeated = content.fp && shelfStore.dumpsOn(path, screen).some(({ fp }) => fp === content.fp);
+        return () => {
+            if (!repeated) sendToScreenWindow(screen, path, { append: deepClone([content]), limit });
+        };
+    };
+
+    const forShownProject =
+        (channel: string, handler: IpcHandler): IpcHandler =>
+        (event, message: { content: Payload }) => {
+            const { content } = message;
+            if (channel !== 'clear' && !EDITS.includes(channel) && !isPaused(channel)) {
+                const screen = channel === 'log_application' ? 'logs' : (content.to_screen?.screen_name ?? channel);
+                recordEntry(content.application_path || shelfStore.shown, screen);
+            }
+            if (shelfStore.owns(content)) return handler(event, message);
+            if (isPaused(channel)) return;
+
+            const follow = !shelfStore.settled;
+            shelfStore.settled = true;
+            const limit = settingsStore.settings.limit_dumps || 500;
+            const path = projectKey(content.application_path);
+            const updateWindow = heldWindowUpdate(path, channel, content, limit);
+            const isNew = shelfStore.hold(channel, slimPayload(content), limit);
+            updateWindow();
+            if (isNew || follow) {
+                ipc.send('storage.check', { applicationPath: content.application_path, received: !follow });
+            }
+            maximizeApp(content.auto_invoke_app);
+        };
+
+    const replay = (messages: HeldMessage[]): void => {
+        if (!messages.length) return;
+        const pauses = [pausePayloadStore, pauseLogsStore, pauseProfileStore];
+        const paused = pauses.map((store) => store.is_paused);
+        pauses.forEach((store) => store.setPause(false));
+        replaying = true;
+        for (const { channel, content } of messages) {
+            try {
+                CONTENT_HANDLERS[channel]({} as IpcRendererEvent, { content });
+            } catch (error) {
+                console.error(error);
+            }
+        }
+        replaying = false;
+        screenStore.screens
+            .filter((screen) => screen.visible && screenStore.hasDetachedWindow(screen.screen_name))
+            .forEach((screen) => screenStore.hidden(screen.screen_name));
+        pauses.forEach((store, index) => store.setPause(paused[index]));
+    };
+
+    watch(
+        () => currentProjectStore.projectInfo?.path,
+        (path) => path && replay(show(path))
+    );
+
+    const DUMP_HANDLERS: Record<string, IpcHandler> = {
+        ...Object.fromEntries(
+            Object.entries(CONTENT_HANDLERS).map(([channel, handler]) => [channel, forShownProject(channel, handler)])
+        ),
         'tail-log:entries': nav.handleTailEntries,
         'tail-log:reset': nav.handleTailReset,
         'tail-log:meta': nav.handleTailMeta,
@@ -269,7 +363,6 @@ export function useDumpDispatch(nav: ScreenNavigation) {
     return {
         applicationPath,
         dispatch,
-        handleDump,
         handleXdebug,
         DUMP_HANDLERS,
         // kept for direct wiring / testing

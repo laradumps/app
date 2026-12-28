@@ -2,9 +2,10 @@ import { AcceptConnection, Client, ConnectConfig, TcpConnectionDetails } from 's
 import { readFileSync } from 'fs';
 import { app, dialog, ipcMain, Notification, safeStorage } from 'electron';
 import path from 'path';
-import { serverToken } from './settings';
+import { dumpPorts, serverToken } from './settings';
 import { ConnectionConfig } from '../shared/types/ssh';
 import { createRelay } from './ssh-relay';
+import { appPort } from '../shared/server-ports';
 import { openSecrets, sealSecrets } from './ssh-secrets';
 import { fingerprint, hostId, hostKeyStatus, readKnownHosts, trustHost } from './ssh-host-keys';
 
@@ -60,7 +61,9 @@ class SSHClient {
             passphrase: '',
             authHandler: undefined,
             hostVerifier: (key: Buffer, verify: (valid: boolean) => void) => {
-                verifyHostKey(connectionConfig.host, connectionConfig.port || 22, key).then(verify, () => verify(false));
+                verifyHostKey(connectionConfig.host, connectionConfig.port || 22, key).then(verify, () =>
+                    verify(false)
+                );
             }
         };
 
@@ -97,21 +100,20 @@ class SSHClient {
         });
     }
 
-    async forwardIn(port: number): Promise<void> {
-        const relay = createRelay({ port, token: serverToken, screen: this.name, newWindow: this.newWindow });
-
-        return new Promise((resolve, reject) => {
-            this.conn
-                .forwardIn('localhost', port, (err: unknown) => {
-                    if (err) {
-                        reject(err);
-                    }
-                    resolve();
-                })
-                .on('tcp connection', (_info: TcpConnectionDetails, accept: AcceptConnection) => {
-                    relay.emit('connection', accept());
-                });
+    async forwardIn(ports: number[]): Promise<void> {
+        const options = { token: serverToken, screen: this.name, newWindow: this.newWindow };
+        const relay = createRelay({ port: () => appPort.current, ...options });
+        this.conn.on('tcp connection', (_info: TcpConnectionDetails, accept: AcceptConnection) => {
+            relay.emit('connection', accept());
         });
+
+        const forward = (port: number) =>
+            new Promise<void>((resolve, reject) => {
+                this.conn.forwardIn('localhost', port, (err: unknown) => (err ? reject(err) : resolve()));
+            });
+        const results = await Promise.allSettled(ports.map(forward));
+        const failed = results.filter((result) => result.status === 'rejected');
+        if (failed.length === results.length) throw failed[0].reason;
     }
 
     disconnect() {
@@ -165,7 +167,7 @@ export const listen = async (event: any, config: ConnectionConfig) => {
     sshClient = new SSHClient(openSecrets(config, safeStorage));
     try {
         await sshClient.connect();
-        await sshClient.forwardIn(9191);
+        await sshClient.forwardIn(dumpPorts());
         tunnel = config.name || config.host;
         event.reply('ssh:listen-response', {
             connected: true,

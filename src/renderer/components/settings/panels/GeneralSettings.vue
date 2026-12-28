@@ -3,7 +3,6 @@ import { useI18n } from 'vue-i18n';
 import { useSettingsStore } from '@ui/stores/settings';
 import { useI18nStore } from '@/store/i18n';
 import { useSettingsSave } from '@/composables/useSettingsSave';
-import BetaBadge from '@/components/app/BetaBadge.vue';
 import SettingsRow from '../SettingsRow.vue';
 import SelectInput from '@/components/common/SelectInput.vue';
 import { appPlatform } from '../../../../shared/platform';
@@ -30,10 +29,7 @@ const saveAutoLaunch = async () => {
 <template>
     <div>
         <SettingsRow :label="$t('settings.app_version')">
-            <div class="flex items-center gap-2">
-                <span class="text-sm text-base-content/60">{{ settingsStore.settings.version ?? '-' }}</span>
-                <BetaBadge variant="inline" />
-            </div>
+            <span class="text-sm text-base-content/60">{{ settingsStore.settings.version ?? '-' }}</span>
         </SettingsRow>
 
         <SettingsRow :label="$t('settings.language')">

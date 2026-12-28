@@ -1,41 +1,48 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
-import { failure, fetchData, json, text } from '../utils.js';
+import { failure, fetchData, forProject, json, projectInput, text } from '../utils.js';
 
-async function fetchTool(endpoint: string, limit?: number) {
-    const data = await fetchData(endpoint);
-    if (data.error) return failure(data.error);
+const executeCommand = (endpoint: string, successMessage: string) =>
+    forProject(undefined, async () => {
+        const data = await fetchData(endpoint, {});
 
-    return json(limit ? data.slice(-limit) : data);
-}
-
-async function executeCommand(endpoint: string, successMessage: string) {
-    const data = await fetchData(endpoint, {});
-
-    return data.error ? failure(data.error) : text(successMessage);
-}
+        return data.error ? failure(data.error) : text(successMessage);
+    });
 
 export function registerGeneralTools(server: McpServer) {
     server.registerTool(
         'get_dumps',
         {
-            description: 'Get all captured dumps',
+            description: 'Get the captured dumps of a project',
             inputSchema: {
-                limit: z.number().optional().describe('Limit the number of dumps returned')
+                limit: z.number().optional().describe('Limit the number of dumps returned'),
+                ...projectInput
             }
         },
-        ({ limit }) => fetchTool('dumps', limit)
+        ({ limit, project }) =>
+            forProject(project, async (params) => {
+                const data = await fetchData(`dumps?${params}`);
+                if (data.error) return failure(data.error);
+
+                return json(limit ? data.slice(-limit) : data);
+            })
     );
 
-    server.registerTool('get_project_info', { description: 'Get current project information' }, () =>
-        fetchTool('project-info')
+    server.registerTool(
+        'get_project_info',
+        { description: 'Get the project on screen in LaraDumps and every other connected project' },
+        async () => {
+            const data = await fetchData('project-info');
+
+            return data.error ? failure(data.error) : json(data);
+        }
     );
 
-    server.registerTool('clear_logs', { description: 'Clear all captured logs' }, () =>
+    server.registerTool('clear_logs', { description: 'Clear the captured logs of the project on screen' }, () =>
         executeCommand('clear-logs', 'Logs cleared!')
     );
 
-    server.registerTool('clear_dumps', { description: 'Clear all captured dumps' }, () =>
+    server.registerTool('clear_dumps', { description: 'Clear the captured dumps of the project on screen' }, () =>
         executeCommand('clear-dumps', 'Dumps cleared!')
     );
 
@@ -45,9 +52,7 @@ export function registerGeneralTools(server: McpServer) {
             description:
                 'Enable, disable or toggle a environment/watcher (e.g. logs, profiler) for the current project. Use this to control what LaraDumps listens to.',
             inputSchema: {
-                env: z
-                    .string()
-                    .describe('The environment name to toggle (e.g. logs, profiler)'),
+                env: z.string().describe('The environment name to toggle (e.g. logs, profiler)'),
                 action: z
                     .enum(['enable', 'disable', 'toggle'])
                     .optional()

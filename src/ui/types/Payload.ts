@@ -172,6 +172,8 @@ export interface Payload {
     truncated?: boolean;
     fp?: string;
     repeat_n?: number;
+    held_at?: Date;
+    auto_invoke_app?: string | boolean;
     repeat?: RepeatInfo;
     application_path: string;
     dump?: DumpPayload;
@@ -181,6 +183,7 @@ export interface Payload {
     query?: QueryPayload;
     time_track?: TimeTrackPayload;
     pause?: { lock: string; timeout?: number };
+    trace?: unknown[];
     html?: string;
     mail: MailPayload;
     color?: string;

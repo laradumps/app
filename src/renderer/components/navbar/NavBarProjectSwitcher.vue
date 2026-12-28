@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { CheckIcon, ChevronDownIcon, ChevronUpIcon, FolderIcon, PlusIcon, TrashIcon } from '@heroicons/vue/24/outline';
 import { computed, onMounted, onUnmounted, ref } from 'vue';
-import { useI18n } from 'vue-i18n';
 import type { IpcRendererEvent } from 'electron';
 import ProjectInstall from '@/components/navbar/ProjectInstall.vue';
 import { projectTitle, useProjectSwitching, type Project } from '@/composables/useProjectSwitching';
@@ -9,6 +8,7 @@ import { useThemeLayout } from '@ui/composables/useThemeLayout';
 import { useOnboardingStore } from '@/store/onboarding';
 import { useWindowsNative } from '@ui/composables/useWindowsNative';
 import { useCurrentProject } from '@ui/stores/current-project';
+import { useProjectRail } from '@/composables/useProjectRail';
 
 const props = withDefaults(defineProps<{ variant?: 'footer' | 'title'; subtitle?: string }>(), {
     variant: 'footer',
@@ -17,22 +17,17 @@ const props = withDefaults(defineProps<{ variant?: 'footer' | 'title'; subtitle?
 
 const { layout } = useThemeLayout();
 const onboarding = useOnboardingStore();
-const { t } = useI18n();
 
 const IPC_EVENTS = {
-    STORAGE_GET: 'storage.get',
     STORAGE_SET_PROJECTS_ORDER: 'storage.set-projects-order',
     STORAGE_GET_PROJECTS_ORDER: 'storage.get-projects-order',
 
-    MAIN_DIALOG: 'main:dialog',
-    MAIN_DIALOG_CHOICE: 'main:dialog-choice',
-
-    STORAGE_REMOVE: 'storage.remove',
     MAIN_PROJECT_SETUP: 'main:project-setup'
 } as const;
 
 const currentProjectStore = useCurrentProject();
-const selectedProject = ref<Project>({} as Project);
+const { hasRail } = useProjectRail();
+const selectedProject = computed(() => currentProjectStore.projectInfo ?? ({} as Project));
 const isNewProject = ref(false);
 const windowHeight = ref(window.innerHeight);
 const contextMenuProject = ref<Project | null>(null);
@@ -40,15 +35,14 @@ const contextMenuPosition = ref({ x: 0, y: 0 });
 const projectInstallRef = ref<InstanceType<typeof ProjectInstall> | null>(null);
 
 const {
-    projects,
     sortedProjects,
     setActiveProject,
+    removeProject,
     popupProjects: popup
 } = useProjectSwitching({
-    onActivate: (project) => {
-        selectedProject.value = project;
+    onActivate: () => {
         projectInstallRef.value?.closeModal();
-        if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+        if (!document.activeElement?.closest('[data-ld-part="project-rail"]')) closeMenu();
     },
     onAdded: async () => {
         if (onboarding.active) return;
@@ -175,58 +169,29 @@ const popupProjects = (event: MouseEvent) => {
     const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
     popup({ x: rect.left, y: rect.bottom + 4 }, orderedProjects.value);
 };
-
-const removeProject = (project: Project) => {
-    const projectPath = project.path;
-
-    window.ipcRenderer.send(IPC_EVENTS.MAIN_DIALOG, {
-        buttons: [t('yes'), t('no')],
-        title: t('projects.remove_title'),
-        message: t('projects.remove_message', { name: formattedName(project.project) })
-    });
-
-    const removeHandler = (_: Event, choice: number) => {
-        window.ipcRenderer.off(IPC_EVENTS.MAIN_DIALOG_CHOICE, removeHandler);
-
-        if (choice === 0) {
-            window.ipcRenderer.send(IPC_EVENTS.STORAGE_REMOVE, projectPath);
-            window.ipcRenderer.send(IPC_EVENTS.STORAGE_GET);
-
-            const next = projects.value.find((item) => item.path !== projectPath);
-            if (currentProjectStore.projectInfo?.path === projectPath) {
-                if (next) setActiveProject(next);
-                else {
-                    currentProjectStore.remove();
-                    selectedProject.value = {} as Project;
-                }
-            }
-        }
-
-        closeContextMenu();
-    };
-
-    window.ipcRenderer.on(IPC_EVENTS.MAIN_DIALOG_CHOICE, removeHandler);
-};
 </script>
 
 <template>
-    <button
+    <component
+        :is="hasRail ? 'div' : 'button'"
         v-if="props.variant === 'title'"
-        type="button"
+        :type="hasRail ? undefined : 'button'"
         data-ld-part="project-picker"
-        aria-haspopup="menu"
+        :aria-haspopup="hasRail ? undefined : 'menu'"
         :title="selectedProject.path"
-        class="ld-mac-title group flex flex-col items-start min-w-0 px-1.5 -mx-1.5 py-0.5 rounded-md text-left cursor-default hover:bg-current/[0.06]"
-        @click="popupProjects"
+        class="ld-mac-title group flex flex-col items-start min-w-0 px-1.5 -mx-1.5 py-0.5 rounded-md text-left cursor-default"
+        :class="hasRail ? '[-webkit-app-region:drag]' : '[-webkit-app-region:no-drag] hover:bg-current/[0.06]'"
+        v-on="hasRail ? {} : { click: popupProjects }"
     >
         <span
-            class="flex items-center gap-1 max-w-56 text-ld-md font-semibold leading-4"
+            class="flex items-center gap-1 max-w-[min(14rem,100%)] text-ld-md font-semibold leading-4"
             :class="{ 'text-error': !selectedProject.project }"
         >
             <span class="truncate">{{
                 selectedProject.project ? projectTitle(selectedProject.project) : $t('no_project_selected')
             }}</span>
             <ChevronDownIcon
+                v-if="!hasRail"
                 class="size-3 shrink-0 opacity-50 group-hover:opacity-90"
                 stroke-width="2.5"
                 aria-hidden="true"
@@ -237,16 +202,20 @@ const removeProject = (project: Project) => {
             class="text-ld-xs leading-3.5 opacity-60 tabular-nums"
             >{{ subtitle }}</span
         >
-    </button>
-    <button
-        v-else-if="winNative"
-        type="button"
+    </component>
+    <component
+        :is="hasRail ? 'div' : 'button'"
+        v-else-if="winNative || (hasRail && layout.tabs !== 'taskbar')"
+        :type="hasRail ? undefined : 'button'"
         data-ld-part="project-picker"
-        aria-haspopup="menu"
+        :aria-haspopup="hasRail ? undefined : 'menu'"
         :title="selectedProject.path"
-        class="inline-flex items-center gap-1.5 h-6 px-2 rounded-md font-medium capitalize hover:bg-base-content/10"
-        :class="selectedProject.project ? 'text-base-content/70' : 'text-error'"
-        @click="popupProjects"
+        class="inline-flex items-center gap-1.5 h-6 px-2 rounded-md font-medium capitalize"
+        :class="[
+            selectedProject.project ? 'text-base-content/70' : 'text-error',
+            { 'hover:bg-base-content/10': !hasRail }
+        ]"
+        v-on="hasRail ? {} : { click: popupProjects }"
     >
         <FolderIcon
             class="size-3.5 shrink-0"
@@ -256,10 +225,11 @@ const removeProject = (project: Project) => {
             selectedProject.project ? formattedName(selectedProject.project) : $t('no_project_selected')
         }}</span>
         <ChevronUpIcon
+            v-if="!hasRail"
             class="size-3 opacity-50"
             aria-hidden="true"
         />
-    </button>
+    </component>
     <div
         v-else
         data-ld-part="project-picker"

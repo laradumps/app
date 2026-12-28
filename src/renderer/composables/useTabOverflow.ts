@@ -3,12 +3,11 @@ import { useScreenStore } from '@/store/screen';
 
 interface TabOverflowOptions {
     tablist: Ref<HTMLElement | null>;
-    isVertical: Ref<boolean>;
     hasUnseen: (screenName: string) => boolean;
     unseen: () => string[];
 }
 
-export function useTabOverflow({ tablist, isVertical, hasUnseen, unseen }: TabOverflowOptions) {
+export function useTabOverflow({ tablist, hasUnseen, unseen }: TabOverflowOptions) {
     const screenStore = useScreenStore();
 
     const hiddenUnseen = ref<{ left: string | null; right: string | null }>({ left: null, right: null });
@@ -18,7 +17,7 @@ export function useTabOverflow({ tablist, isVertical, hasUnseen, unseen }: TabOv
         const list = tablist.value;
         const hidden: { left: string | null; right: string | null } = { left: null, right: null };
 
-        if (list && !isVertical.value) {
+        if (list) {
             const box = list.getBoundingClientRect();
 
             for (const tab of list.querySelectorAll<HTMLElement>('[data-screen]')) {
@@ -34,13 +33,12 @@ export function useTabOverflow({ tablist, isVertical, hasUnseen, unseen }: TabOv
         }
 
         hiddenUnseen.value = hidden;
-        tabOverflow.value =
-            list && !isVertical.value
-                ? {
-                      left: list.scrollLeft > 1,
-                      right: list.scrollLeft + list.clientWidth < list.scrollWidth - 1
-                  }
-                : { left: false, right: false };
+        tabOverflow.value = list
+            ? {
+                  left: list.scrollLeft > 1,
+                  right: list.scrollLeft + list.clientWidth < list.scrollWidth - 1
+              }
+            : { left: false, right: false };
     };
 
     const scrollTabs = (side: 'left' | 'right') => {
@@ -76,8 +74,7 @@ export function useTabOverflow({ tablist, isVertical, hasUnseen, unseen }: TabOv
                 screenStore
                     .allVisible()
                     .map((screen) => screen.screen_name)
-                    .join(),
-            isVertical
+                    .join()
         ],
         () => nextTick(updateHiddenUnseen)
     );

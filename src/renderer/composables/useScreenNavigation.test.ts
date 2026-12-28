@@ -93,8 +93,8 @@ test('a detached tab is hidden, its window closing brings it back and the open t
     assert.equal(screens.screen, 'users');
     assert.deepEqual(ids(), ['u1']);
 
-    nav.handleScreenWindowClosed({}, 'orders');
-    nav.handleScreenWindowClosed({}, 'orders');
+    nav.handleScreenWindowClosed({}, { screen: 'orders', project: '' });
+    nav.handleScreenWindowClosed({}, { screen: 'orders', project: '' });
     assert.equal(screens.get('orders').visible, true);
     assert.equal(screens.screen, 'users');
     assert.deepEqual(ids(), ['u1']);
@@ -112,7 +112,7 @@ test('the next tab is never a hidden one', () => {
 test('with a split open, a dump for the other pane leaves the left list alone', async () => {
     const { nav, payloads, ids } = setup();
     app.useSplitPanesStore().setSplit('orders', 'vertical');
-    app.useDumpDispatch(nav).handleDump(null, { content: dump('o2', 'orders') });
+    app.useDumpDispatch(nav).DUMP_HANDLERS.dump(null, { content: dump('o2', 'orders') });
     await new Promise((done) => setTimeout(done, 150));
 
     assert.deepEqual(ids(), ['h1']);

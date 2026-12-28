@@ -33,7 +33,7 @@ const rawDumpContent = computed(() => {
         <div class="sf-dump-inline flex-1">
             <div
                 v-show="payload.dump?.dump !== ''"
-                class="text-base-content break-all"
+                class="text-base-content wrap-anywhere"
             >
                 <template v-if="isExplainPlan">
                     <span
@@ -45,8 +45,7 @@ const rawDumpContent = computed(() => {
                 <template v-else>
                     <span
                         v-if="payload.dump?.variable_type === 'string'"
-                        style="white-space: pre-line"
-                        class="font-normal"
+                        class="font-normal whitespace-pre-wrap [tab-size:4]"
                         >{{ payload.dump?.dump }}</span
                     >
                     <span

@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { INVOKE, RECEIVE, RECEIVE_PREFIXES, SEND, SEND_PREFIXES } from './channels.js';
+import { INVOKE, RECEIVE, RECEIVE_PREFIXES, SEND, SEND_PREFIXES, SEND_SYNC } from './channels.js';
 
 const SRC_ROOT = path.resolve(import.meta.dirname, '..');
 
@@ -97,7 +97,7 @@ test('preload channels lists contain no duplicate channel names', () => {
 test('every SEND and INVOKE channel has a registered handler in main', () => {
     const { onChannels, handleChannels } = collectMainHandlers();
 
-    const missingSend = SEND.filter((channel) => !onChannels.has(channel));
+    const missingSend = [...SEND, ...SEND_SYNC].filter((channel) => !onChannels.has(channel));
     const missingInvoke = INVOKE.filter((channel) => !handleChannels.has(channel));
 
     assert.deepEqual(missingSend, []);
@@ -106,7 +106,7 @@ test('every SEND and INVOKE channel has a registered handler in main', () => {
 
 test('every main IPC handler is allowlisted in preload channels', () => {
     const { onChannels, handleChannels } = collectMainHandlers();
-    const sendSet = new Set(SEND);
+    const sendSet = new Set([...SEND, ...SEND_SYNC]);
     const invokeSet = new Set(INVOKE);
 
     const unlistedOn = [...onChannels].filter(
@@ -123,7 +123,7 @@ test('every main IPC handler is allowlisted in preload channels', () => {
 test('every preload channel is referenced by renderer, ui, or lens (excluding documented doubtful channels)', () => {
     const isUsedInClient = collectClientUsedChannels();
 
-    const unusedSend = SEND.filter((channel) => !isUsedInClient(channel));
+    const unusedSend = [...SEND, ...SEND_SYNC].filter((channel) => !isUsedInClient(channel));
     const unusedInvoke = INVOKE.filter((channel) => !isUsedInClient(channel) && !KNOWN_UNUSED_INVOKE.has(channel));
     const unusedReceive = RECEIVE.filter(
         (channel) =>

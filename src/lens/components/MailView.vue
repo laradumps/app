@@ -763,18 +763,19 @@ iframe {
     background-color: #fff !important;
 }
 
-.ld-mail-split :deep(.divider) {
+.ld-mail-split :deep(.split-divider) {
+    flex-basis: 0.375rem;
     background: #c0c0c0 !important;
     border-color: #808080 !important;
 }
 
-.ld-mail-split :deep(.divider:hover),
-.ld-mail-split :deep(.divider:active) {
+.ld-mail-split :deep(.split-divider:hover),
+.ld-mail-split :deep(.split-divider:active) {
     background: #b5b5b5 !important;
 }
 
-.ld-mail-split :deep(.divider::after),
-.ld-mail-split :deep(.divider:hover::after) {
+.ld-mail-split :deep(.split-divider::after),
+.ld-mail-split :deep(.split-divider:hover::after) {
     background: #404040 !important;
 }
 </style>

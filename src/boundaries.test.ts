@@ -28,6 +28,7 @@ const EXCEPTIONS: Record<string, string[]> = {
         'lens/http-calls.ts',
         'lens/tabs/QueriesTab.vue',
         'lens/RequestPicker.vue',
+        'lens/RequestList.vue',
         'lens/query-stats.ts',
         'lens/request-tree.ts'
     ]
