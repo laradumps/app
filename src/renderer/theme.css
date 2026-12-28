@@ -720,6 +720,9 @@ html[data-theme='aurora'] [data-ld-part='window'].bg-base-200 {
 html:is(.glass-enabled, [data-theme='aurora']) [data-ld-part='window'] main main {
     background-color: transparent !important;
 }
+html:is(.glass-enabled, [data-theme='aurora']):not([data-fluent]) [data-ld-part='project-rail'] {
+    background-color: var(--glass-base-200);
+}
 html[data-theme='aurora'] body::before {
     content: '';
     position: fixed;
