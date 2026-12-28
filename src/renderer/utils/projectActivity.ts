@@ -1,6 +1,7 @@
 import { projectKey } from '@shared/project-path';
 
 type Entry = { total: number; waiting: number; since: number; last: number };
+type SavedActivity = [path: string, screens: [screen: string, entry: Entry][]][];
 export type IdleObserver = { screen: string; waiting: number; since: number };
 
 export const IDLE_AFTER = 30 * 60_000;
@@ -43,4 +44,10 @@ export const idleObservers = (path: string, on: string[], now = Date.now()): Idl
 
 export const forgetActivity = (path: string): void => {
     projects.delete(projectKey(path));
+};
+
+export const savedActivity = (): SavedActivity => [...projects].map(([path, screens]) => [path, [...screens]]);
+
+export const restoreActivity = (saved: SavedActivity): void => {
+    for (const [path, screens] of saved) projects.set(path, new Map(screens));
 };

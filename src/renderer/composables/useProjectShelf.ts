@@ -12,6 +12,7 @@ import { useSplitPanesStore } from '@/store/split-panes';
 import { useTailLogStore } from '@/store/tail-log';
 import { usePausePayloadStore } from '@/store/pauses';
 import { useClearAll } from '@/composables/useClearAll';
+import { restoreActivity, savedActivity } from '@/utils/projectActivity';
 import { pack, unpack } from '@/utils/session';
 
 const tab = (screen_name: string): Screen => ({
@@ -129,7 +130,8 @@ export function useProjectShelf() {
                     shelves: [...shelves],
                     view: currentView(),
                     detached,
-                    paused: pauseStore.is_paused
+                    paused: pauseStore.is_paused,
+                    activity: savedActivity()
                 })
             );
         } catch (error) {
@@ -140,7 +142,7 @@ export function useProjectShelf() {
     const restoreSession = () => {
         const kept = window.__ldIpc?.sendSync('session.take');
         if (!kept) return;
-        const { shelf, shelves, view, detached, paused } = unpack(kept);
+        const { shelf, shelves, view, detached, paused, activity } = unpack(kept);
 
         Object.assign(shelfStore, shelf);
         for (const [path, held] of shelves) {
@@ -152,6 +154,7 @@ export function useProjectShelf() {
         screenStore.detached = detached;
         screenStore.activeScreen(view.screen);
         pauseStore.setPause(paused);
+        restoreActivity(activity);
     };
 
     return { show, forget, heldLogs, heldProfiles, keepSession, restoreSession };

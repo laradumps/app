@@ -11,9 +11,8 @@ const bundle = await build({
     write: false,
     format: 'esm'
 });
-const { recordEntry, markOpened, totalOf, lastEntryAt, idleObservers, forgetActivity } = await import(
-    `data:text/javascript;base64,${Buffer.from(bundle.outputFiles[0].contents).toString('base64')}`
-);
+const { recordEntry, markOpened, totalOf, lastEntryAt, idleObservers, forgetActivity, savedActivity, restoreActivity } =
+    await import(`data:text/javascript;base64,${Buffer.from(bundle.outputFiles[0].contents).toString('base64')}`);
 
 const MINUTE = 60_000;
 const A = '/w/a';
@@ -52,4 +51,15 @@ test('the last entry of a project comes from any of its screens', () => {
     recordEntry(A, 'home', 5);
     recordEntry(A, 'logs', 9);
     assert.equal(lastEntryAt(A), 9);
+});
+
+test('a reload keeps the counts and the time the tab was last opened', () => {
+    everyMinute('queries', 0, 40);
+    const saved = JSON.parse(JSON.stringify(savedActivity()));
+    forgetActivity(A);
+    assert.equal(lastEntryAt(A), null);
+    restoreActivity(saved);
+    assert.deepEqual(idleObservers(A, ['queries'], 40 * MINUTE), [{ screen: 'queries', waiting: 41, since: 0 }]);
+    recordEntry(A, 'queries', 41 * MINUTE);
+    assert.equal(totalOf(A, 'queries'), 42);
 });
