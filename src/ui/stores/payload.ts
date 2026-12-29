@@ -215,7 +215,8 @@ export const usePayloadStore = defineStore('payload', {
         },
         updateValidatePayload(content: { id: string; validate: ValidatePayload }) {
             const apply = (item: Payload): Payload => {
-                const textContent = item?.json?.string || JSON.stringify(item?.dump?.dump);
+                const value: unknown = item?.json?.string ?? item?.dump?.dump;
+                const textContent = item?.json && typeof value === 'string' ? value : JSON.stringify(value);
                 return markRaw({
                     ...item,
                     str_contains: Helper.strContains(textContent, content.validate.content, {

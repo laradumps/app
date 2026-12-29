@@ -132,6 +132,19 @@ test('dumps of another project wait, and both histories survive switching back a
     assert.deepEqual(shown(), ['b1', 'b2']);
 });
 
+test('contains reads a JSON value sent as text or as an object', async () => {
+    const contains = { validate: { content: 'paid', is_case_sensitive: false, is_whole_word: false } };
+    send(A, 'text', { type: 'json', json: { string: '{"status":"paid"}' } }, 'json');
+    send(A, 'object', { type: 'json', json: { string: { status: 'paid' } } }, 'json');
+    send(A, 'other', { type: 'json', json: { string: { status: 'open' } } }, 'json');
+    for (const id of ['text', 'object', 'other']) send(A, id, contains, 'validate');
+
+    assert.deepEqual(
+        app.usePayloadStore().payload.map((dump: any) => dump.str_contains.success),
+        [true, true, false]
+    );
+});
+
 test('edits of a waiting dump apply when its project opens', async () => {
     send(A, 'a1');
     send(B, 'b1');
