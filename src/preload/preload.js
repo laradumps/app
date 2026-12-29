@@ -34,6 +34,7 @@ const raw = {
 
 contextBridge.exposeInMainWorld('__ldIpc', raw);
 contextBridge.exposeInMainWorld('__ldPlatform', process.platform);
+contextBridge.exposeInMainWorld('__ldStoreBuild', Boolean(process.windowsStore || process.env.SNAP));
 contextBridge.exposeInMainWorld('appZoom', {
     set(factor) {
         webFrame.setZoomFactor(Number(factor));

@@ -5,6 +5,7 @@ type IpcListener = (event: any, ...args: any[]) => void;
 declare global {
     interface Window {
         __ldPlatform?: string;
+        __ldStoreBuild?: boolean;
         __ldIpc: {
             send(channel: string, ...args: any[]): void;
             invoke(channel: string, ...args: any[]): Promise<any>;

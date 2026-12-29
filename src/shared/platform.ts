@@ -6,3 +6,6 @@ export const appPlatform: string = (typeof window !== 'undefined' && window.__ld
 
 // True in the browser viewer (no preload bridge): hide actions that need the desktop app.
 export const isViewer: boolean = typeof window !== 'undefined' && !window.__ldIpc;
+
+// Microsoft Store and Snap: the store updates the app, and its sandbox hides our login item from the system.
+export const isStoreBuild: boolean = typeof window !== 'undefined' && Boolean(window.__ldStoreBuild);

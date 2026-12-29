@@ -14,6 +14,7 @@ import {
 } from '@heroicons/vue/24/outline';
 import { settingsPage } from '@/composables/usePages';
 import { useUpdater } from '@/composables/useUpdater';
+import { isStoreBuild } from '../../../shared/platform';
 import AppPage from '@/components/page/AppPage.vue';
 import PageNav, { type PageNavItem } from '@/components/page/PageNav.vue';
 import GeneralSettings from './panels/GeneralSettings.vue';
@@ -45,12 +46,14 @@ const navGroups = [
 
 const navItems = computed<PageNavItem[]>(() =>
     navGroups.flatMap((group) =>
-        group.map(([id, icon]) => ({
-            id,
-            icon,
-            label: id === 'appearance' ? t('settings.sections.appearance') : t(`settings.sections.${id}`),
-            badge: id === 'updates' && hasPendingUpdate.value ? '1' : undefined
-        }))
+        group
+            .filter(([id]) => id !== 'updates' || !isStoreBuild)
+            .map(([id, icon]) => ({
+                id,
+                icon,
+                label: id === 'appearance' ? t('settings.sections.appearance') : t(`settings.sections.${id}`),
+                badge: id === 'updates' && hasPendingUpdate.value ? '1' : undefined
+            }))
     )
 );
 

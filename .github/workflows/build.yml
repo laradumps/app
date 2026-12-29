@@ -87,11 +87,10 @@ jobs:
                   GH_TOKEN: ${{ secrets.GH_TOKEN }}
 
     # MSIX for the Microsoft Store: built unsigned (the Store signs it), uploaded by hand in Partner Center.
+    # A prerelease only proves that it builds: its package version equals the final one, so it never goes to the Store.
     store:
         needs: prepare
-        if: needs.prepare.outputs.prerelease != 'true'
         runs-on: windows-latest
-        continue-on-error: true
         env:
             VERSION: ${{ needs.prepare.outputs.version }}
         steps:
@@ -229,7 +228,6 @@ jobs:
     # Own job so a Snap Store outage never blocks the other platforms; a failure here fails the run so it is seen.
     snap:
         needs: prepare
-        if: needs.prepare.outputs.prerelease != 'true'
         runs-on: ubuntu-latest
         timeout-minutes: 30
         env:
@@ -253,8 +251,34 @@ jobs:
                   for i in 1 2 3; do sudo snap install snapcraft --classic && exit 0; sleep 30; done
                   exit 1
 
-            - name: 📦 Publish Snap
-              run: npm run publish-snap
+            - name: Set up LXD, where Snapcraft builds a core24 Snap
+              run: |
+                  sudo snap install lxd || true
+                  sudo lxd init --auto
+                  sudo chmod 666 /var/snap/lxd/common/lxd/unix.socket
+                  sudo iptables -P FORWARD ACCEPT
+
+            - name: Build Snap
+              run: npm run build-snap
+
+            - name: The installed Snap opens and receives a dump
+              timeout-minutes: 5
+              run: |
+                  sudo snap install --dangerous release/*.snap
+                  xvfb-run -a snap run laradumps > snap.log 2>&1 &
+                  until curl -fsS -H 'Content-Type: application/json' -d "$FRAME" http://127.0.0.1:9191/v5/ingest; do sleep 2; done
               env:
-                  GH_TOKEN: ${{ secrets.GH_TOKEN }}
+                  FRAME: '{"v":5,"client":"ci","items":[{"id":"ci","type":"dump","body":{"dump":"ok"}}]}'
+
+            - name: Snap log
+              if: failure()
+              run: |
+                  snap connections laradumps
+                  cat snap.log
+                  sudo journalctl -k --no-pager | grep -i 'apparmor.*laradumps' | tail -40
+
+            - name: 📦 Publish Snap
+              run: snapcraft upload release/*.snap --release "$CHANNEL"
+              env:
+                  CHANNEL: ${{ needs.prepare.outputs.prerelease == 'true' && 'candidate' || 'stable' }}
                   SNAPCRAFT_STORE_CREDENTIALS: ${{ secrets.SNAPCRAFT_STORE_CREDENTIALS }}

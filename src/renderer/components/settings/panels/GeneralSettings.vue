@@ -5,7 +5,7 @@ import { useI18nStore } from '@/store/i18n';
 import { useSettingsSave } from '@/composables/useSettingsSave';
 import SettingsRow from '../SettingsRow.vue';
 import SelectInput from '@/components/common/SelectInput.vue';
-import { appPlatform } from '../../../../shared/platform';
+import { appPlatform, isStoreBuild } from '../../../../shared/platform';
 
 const settingsStore = useSettingsStore();
 const localeStore = useI18nStore();
@@ -49,7 +49,10 @@ const saveAutoLaunch = async () => {
             </div>
         </SettingsRow>
 
-        <SettingsRow :label="$t('settings.auto_launch')">
+        <SettingsRow
+            v-if="!isStoreBuild"
+            :label="$t('settings.auto_launch')"
+        >
             <div class="w-52 max-w-full">
                 <SelectInput
                     v-model="settingsStore.settings.auto_launch"
