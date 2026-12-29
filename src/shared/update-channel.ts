@@ -7,7 +7,7 @@ export interface UpdateChannelConfig {
 }
 
 export const COMPOSER_DOWNGRADE_COMMAND =
-    'composer require laradumps/laradumps:^4.0 laradumps/laradumps-core:^4.0 --dev -W';
+    'composer require laradumps/laradumps:^5.0 laradumps/laradumps-core:^4.0 --dev -W';
 
 export function isPrereleaseVersion(version: string | undefined | null): boolean {
     return /^\d+\.\d+\.\d+-[0-9A-Za-z.-]+/.test((version ?? '').trim());
