@@ -145,6 +145,25 @@ test('contains reads a JSON value sent as text or as an object', async () => {
     );
 });
 
+test('contains reads a dumped string as it was sent, with its quotes and line breaks', async () => {
+    const cases: [unknown, string, boolean][] = [
+        ['{"id":1}', '"id":1', true],
+        ['first\nsecond', 'first\nsecond', true],
+        ['hello', '"hello"', false],
+        [{ ld: { t: 's', v: '{"id":1,"name":"', cut: 9 } }, '"id":1', true],
+        [{ ld: { t: 'a', n: 1, k: [['status', 'paid']] } }, 'paid', true]
+    ];
+    cases.forEach(([dump, content], i) => {
+        send(A, `c${i}`, { dump: { dump, variable_type: 'string' } });
+        send(A, `c${i}`, { validate: { content, is_case_sensitive: false, is_whole_word: false } }, 'validate');
+    });
+
+    assert.deepEqual(
+        app.usePayloadStore().payload.map((dump: any) => dump.str_contains.success),
+        cases.map(([, , found]) => found)
+    );
+});
+
 test('edits of a waiting dump apply when its project opens', async () => {
     send(A, 'a1');
     send(B, 'b1');

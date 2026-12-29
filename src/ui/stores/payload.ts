@@ -4,7 +4,7 @@ import { Payload, ScreenPayload, TimeTrackPayload, ValidatePayload } from '@ui/t
 import { useGlobalSearchStore } from '@ui/stores/global-search';
 import { useColorStore } from '@ui/stores/colors';
 import * as Helper from '@ui/utils/helpers';
-import { previewText } from '@ui/utils/dumpTree';
+import { isDumpTree, previewText, stringOf, type Node } from '@ui/utils/dumpTree';
 import { matchesDumpSearch } from '@ui/utils/searchMatchers';
 import { oldestOverCap } from '@ui/utils/screenCap';
 import { mergeRepeat } from '@ui/utils/repeats';
@@ -216,7 +216,7 @@ export const usePayloadStore = defineStore('payload', {
         updateValidatePayload(content: { id: string; validate: ValidatePayload }) {
             const apply = (item: Payload): Payload => {
                 const value: unknown = item?.json?.string ?? item?.dump?.dump;
-                const textContent = item?.json && typeof value === 'string' ? value : JSON.stringify(value);
+                const textContent = stringOf((isDumpTree(value) ? value.ld : value) as Node) ?? JSON.stringify(value);
                 return markRaw({
                     ...item,
                     str_contains: Helper.strContains(textContent, content.validate.content, {

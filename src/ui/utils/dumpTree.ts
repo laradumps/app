@@ -45,7 +45,7 @@ const STR_MAX = 160;
 const isHash = (node: Node): node is Hash =>
     node !== null && typeof node === 'object' && (node.t === 'a' || node.t === 'o' || node.t === 'r');
 
-const stringOf = (node: Node): string | null =>
+export const stringOf = (node: Node): string | null =>
     typeof node === 'string' ? node : node !== null && typeof node === 'object' && node.t === 's' ? node.v : null;
 
 /** One-line text of a value for the preview of a closed hash. */
