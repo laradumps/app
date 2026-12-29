@@ -51,6 +51,10 @@ const hasOutdatedPackage = (projectPath: string): boolean => {
     }
 };
 
+export const missesConfig = (projectPath: string): boolean =>
+    !fs.existsSync(path.join(projectPath, 'laradumps.yaml')) &&
+    (fs.existsSync(path.join(projectPath, 'composer.json')) || !fs.existsSync(projectPath));
+
 export const inspectProject = (projectPath: string): ProjectInspection => ({
     path: projectPath,
     name: path.basename(projectPath),

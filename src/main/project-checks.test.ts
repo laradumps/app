@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { composerRequire } from '../shared/install-command.ts';
-import { failureDetail, inspectProject, isCommandMissing, projectRuntime } from './project-checks.ts';
+import { failureDetail, inspectProject, isCommandMissing, missesConfig, projectRuntime } from './project-checks.ts';
 
 const project = (files: Record<string, string>) => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ld-project-'));
@@ -17,6 +17,14 @@ const project = (files: Record<string, string>) => {
 
 test('a folder without composer.json is not a project', () => {
     assert.equal(inspectProject(project({ 'photo.jpg': '' })).valid, false);
+});
+
+test('only a PHP project or a folder that is gone misses its laradumps.yaml', () => {
+    assert.equal(missesConfig(project({ 'composer.json': '{}' })), true);
+    assert.equal(missesConfig(project({ 'composer.json': '{}', 'laradumps.yaml': '' })), false);
+    assert.equal(missesConfig(project({ 'go.mod': 'module shop' })), false);
+    assert.equal(missesConfig(project({ 'package.json': '{}' })), false);
+    assert.equal(missesConfig(path.join(os.tmpdir(), 'ld-project-that-is-gone')), true);
 });
 
 test('a Laravel project is told apart from plain PHP by artisan', () => {

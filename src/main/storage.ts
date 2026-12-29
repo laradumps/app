@@ -12,6 +12,7 @@ import {
     withProjectPath
 } from '../shared/laradumps-yaml';
 import { RETIRED_OBSERVERS } from '../shared/dumpTypes';
+import { missesConfig } from './project-checks';
 import { composerAutoInstall } from './project-setup';
 import { findYamlBackups, restoreYamlBackups } from './config-backup';
 
@@ -321,7 +322,7 @@ const validateProject = (
     const projectPath = (payload?.path || '').replace(/\/+$/, '');
     const projectName = payload?.project || path.basename(projectPath);
 
-    if (!projectPath || hasProjectYaml(projectPath)) {
+    if (!projectPath || !missesConfig(projectPath)) {
         return Promise.resolve({ status: 'valid', project: { project: projectName, path: projectPath } });
     }
 
