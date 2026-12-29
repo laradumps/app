@@ -36,11 +36,12 @@ export function toInternal(item: EnvelopeV5, frame: Pick<FrameV5, 'project' | 't
         const body = (item.body ?? {}) as { ref?: unknown; set?: unknown };
         const ref = typeof body.ref === 'string' ? body.ref : item.id;
         const set = (body.set && typeof body.set === 'object' ? body.set : {}) as UiV5;
+        const update = { id: ref, application_path: project.path ?? '' };
         const out: Record<string, any>[] = [];
-        if (set.color !== undefined) out.push({ id: ref, type: 'color', color: { color: set.color } });
-        if (set.label !== undefined) out.push({ id: ref, type: 'label', with_label: { label: set.label } });
+        if (set.color !== undefined) out.push({ ...update, type: 'color', color: { color: set.color } });
+        if (set.label !== undefined) out.push({ ...update, type: 'label', with_label: { label: set.label } });
         if (set.screen !== undefined) {
-            out.push({ id: ref, type: 'screen', to_screen: { screen_name: set.screen, raise_in: 0, new_window: set.window ?? false } });
+            out.push({ ...update, type: 'screen', to_screen: { screen_name: set.screen, raise_in: 0, new_window: set.window ?? false } });
         }
         return out;
     }

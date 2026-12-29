@@ -42,8 +42,27 @@ test('contract v5: observers keep their screen, job and snippet; a patch becomes
     assert.equal(messages[0].to_screen.screen_name, 'logs');
     assert.deepEqual(messages[1].related_job, { job_id: '65f1a0c2b3d4f', display_name: '' });
     assert.equal(messages[1].code_snippet.length, 1);
-    assert.deepEqual(messages[2], { id: '6f1c2b9a-6d3e-4a51-9b1c-2a4f0e1d7c11', type: 'color', color: { color: 'green' } });
+    assert.equal(messages[2].id, '6f1c2b9a-6d3e-4a51-9b1c-2a4f0e1d7c11');
+    assert.deepEqual(messages[2].color, { color: 'green' });
     assert.deepEqual(messages[3].with_label, { label: 'paid' });
+});
+
+test('contract v5: a patch names its project, so it finds a dump of a project that is not on screen', () => {
+    const { messages } = frameToInternal({
+        v: 5,
+        client: 'laradumps-js',
+        project: { path: '/w/shop' },
+        items: [{ id: 'a:all', type: 'patch', body: { ref: 'a', set: { label: 'x', color: 'red', screen: 'orders' } } }]
+    });
+
+    assert.deepEqual(
+        messages.map((m) => [m.type, m.id, m.application_path]),
+        [
+            ['color', 'a', '/w/shop'],
+            ['label', 'a', '/w/shop'],
+            ['screen', 'a', '/w/shop']
+        ]
+    );
 });
 
 test('contract v5: invalid items are reported by index, valid ones still go through', () => {
