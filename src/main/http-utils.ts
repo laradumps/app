@@ -19,6 +19,23 @@ export const applyLimit = (data, settings?: { mcp_limit_payload_objects?: number
     }
 };
 
+const withoutStack = (node) =>
+    Array.isArray(node?.k)
+        ? {
+              ...node,
+              k: node.k
+                  .filter(([key]) => node.t !== 'o' || key !== '~trace')
+                  .map(([key, child]) => [key, withoutStack(child)])
+          }
+        : node;
+
+/** The context of a log arrives as [tree, log id]. */
+const logContext = (context) => {
+    const tree = Array.isArray(context) ? context[0] : context;
+    if (!tree?.ld) return tree;
+    return tree.ld.t === 'a' && !tree.ld.n ? undefined : { ...tree, ld: withoutStack(tree.ld) };
+};
+
 /**
  * Slim payload for MCP to reduce token usage
  * Removes redundant fields, strips HTML content, and truncates long content
@@ -91,7 +108,9 @@ export const slimForMcp = (data, options: { maxContentLength?: number } = {}) =>
             }
         }
 
-        delete slimmed.context;
+        const context = slimmed.log_id ? logContext(slimmed.context) : undefined;
+        if (context) slimmed.context = context;
+        else delete slimmed.context;
 
         return slimmed;
     } catch (error) {

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { redact } from '../shared/lens-mcp.ts';
 import { applyLimit, slimForMcp } from './http-utils.ts';
 
 test('applyLimit keeps the last N items and defaults to 10', () => {
@@ -19,4 +20,42 @@ test('MCP reads the path of a trace as file:line, without the code or the vendor
     assert.deepEqual(dump.trace, ['app/Price.php:16 Price:total']);
     assert.equal('code_snippet' in dump, false);
     assert.equal('trace' in slimForMcp({ level: 'error', message: 'boom', code_snippet }), false);
+});
+
+test('MCP reads the context of a log, redacted and without the stack of an exception', () => {
+    const exception = {
+        t: 'o',
+        c: 'RuntimeException',
+        id: 4,
+        k: [
+            ['#message', 'boom'],
+            ['#line', 2],
+            ['~trace', { t: 'o', c: '', k: [['-/shop/app/Price.php:2', 'in total()']] }]
+        ]
+    };
+    const ld = {
+        t: 'a',
+        n: 3,
+        k: [
+            ['order_id', 7],
+            ['password', 'hunter2'],
+            ['exception', exception]
+        ]
+    };
+    const log = { log_id: 'log_1', level: 'error', message: 'boom', context: [{ ld }, 'uuid'] };
+    const { context } = redact(slimForMcp(log)) as any;
+
+    assert.deepEqual(context.ld.k, [
+        ['order_id', 7],
+        ['password', '[redacted]'],
+        ['exception', { ...exception, k: exception.k.slice(0, 2) }]
+    ]);
+    assert.equal(exception.k.length, 3);
+});
+
+test('MCP leaves out the context when a log has none, and the Laravel context of a dump', () => {
+    const empty = { ld: { t: 'a', n: 0 } };
+
+    assert.equal('context' in slimForMcp({ log_id: 'log_1', context: [empty, 'uuid'] }), false);
+    assert.equal('context' in slimForMcp({ type: 'dump', context: { user: 7 } }), false);
 });
