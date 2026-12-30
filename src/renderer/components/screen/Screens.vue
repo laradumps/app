@@ -357,8 +357,10 @@ const isPill = computed(() => props.inNavbar && !settingsStore.settings.theme?.s
                         :data-screen="screen.screen_name"
                         :aria-selected="screen.screen_name === screenStore.screen"
                         :tabindex="screen.screen_name === screenStore.screen ? 0 : -1"
-                        class="ld-tab group flex items-center gap-1.5 shrink-0 px-2 whitespace-nowrap select-none cursor-default! text-[0.78rem] transition-colors"
+                        class="ld-tab group flex items-center gap-1.5 shrink-0 whitespace-nowrap select-none cursor-default! text-[0.78rem] transition-colors"
                         :class="{
+                            'px-5': isPill && !nativeSkin,
+                            'px-2': !isPill || nativeSkin,
                             'is-active text-base-content font-medium': screen.screen_name === screenStore.screen,
                             'text-base-content/65 hover:text-base-content': screen.screen_name !== screenStore.screen,
                             'is-pill': isPill,
@@ -432,7 +434,8 @@ const isPill = computed(() => props.inNavbar && !settingsStore.settings.theme?.s
                                 role="button"
                                 tabindex="-1"
                                 @click.stop="closeTab(screen.screen_name)"
-                                class="ld-tab-x grid place-items-center size-4 rounded-full text-base-content/45 hover:text-base-content hover:bg-base-content/10 cursor-pointer"
+                                class="ld-tab-x grid place-items-center rounded-full text-base-content/45 hover:text-base-content hover:bg-base-content/10 cursor-pointer"
+                                :class="isPill ? 'absolute inset-y-0 right-1.5 my-auto size-3.5' : 'size-4'"
                                 :aria-label="`Close ${formattedScreenName(screen.screen_name)}`"
                                 :title="closeTitle(screen.screen_name)"
                             >
