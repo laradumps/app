@@ -1,8 +1,8 @@
-import { ipcMain, IpcMainEvent, Notification, BrowserWindow, dialog, type WebContents } from 'electron';
+import { app, ipcMain, IpcMainEvent, Notification, BrowserWindow, dialog, type WebContents } from 'electron';
 import path from 'path';
-import Store from 'electron-store';
 import * as yaml from 'js-yaml';
 import fs from 'fs';
+import { JsonStore } from './json-store';
 import {
     isOn,
     mergeSection,
@@ -56,7 +56,7 @@ export interface Environment {
     selected: boolean;
 }
 
-const store = new Store();
+export const store = new JsonStore(path.join(app.getPath('userData'), 'config.json'));
 
 // Centralized IPC channels for consistency across main process
 const CHANNELS = {

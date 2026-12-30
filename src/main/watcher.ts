@@ -1,49 +1,19 @@
 import chokidar, { type FSWatcher } from 'chokidar';
 import fs from 'fs';
 import path from 'path';
-import xml2js from 'xml2js';
 import { BrowserWindow } from 'electron';
 import { Breakpoint } from '../shared/types/xdebug';
+import { parseBreakpoints } from './phpstorm-breakpoints';
 
 let breakpoints: Breakpoint[] = [];
 let watcher: FSWatcher | null = null;
 
-function readPhpStormBreakpoints(projectPath: string, workspacePath: string): Promise<Breakpoint[]> {
-    return new Promise((resolve) => {
-        fs.readFile(workspacePath, (err, data) => {
-            if (err) return resolve([]);
-
-            xml2js.parseString(data, (err, result) => {
-                if (err) return resolve([]);
-
-                try {
-                    const components = result.project.component;
-                    const debuggerManager = components.find(
-                        (component: any) => component.$.name === 'XDebuggerManager'
-                    );
-
-                    if (!debuggerManager || !debuggerManager['breakpoint-manager']) {
-                        return resolve([]);
-                    }
-
-                    const breakpointManager = debuggerManager['breakpoint-manager'][0];
-                    const breakpointsList = breakpointManager.breakpoints[0]['line-breakpoint'];
-
-                    const parsedBreakpoints: Breakpoint[] = breakpointsList
-                        .map((bp: any) => ({
-                            url: bp.url[0].replace('$PROJECT_DIR$', projectPath.replace(/\/$/, '')),
-                            line: bp.line ? parseInt(bp.line[0]) + 1 : null,
-                            enabled: bp.$.enabled === 'true'
-                        }))
-                        .filter((bp: any) => bp.enabled && bp.line !== null);
-
-                    resolve(parsedBreakpoints);
-                } catch {
-                    resolve([]);
-                }
-            });
-        });
-    });
+async function readPhpStormBreakpoints(projectPath: string, workspacePath: string): Promise<Breakpoint[]> {
+    try {
+        return parseBreakpoints(await fs.promises.readFile(workspacePath, 'utf8'), projectPath);
+    } catch {
+        return [];
+    }
 }
 
 async function readBreakpointsFromAllSources(

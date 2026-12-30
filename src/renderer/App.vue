@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import HomeView from '@/views/HomeView.vue';
 import TheNavBar from '@/components/navbar/TheNavBar.vue';
 import { useMacNative } from '@/composables/useMacNative';
 import { useTabRow } from '@/composables/useTabRow';
@@ -85,6 +86,7 @@ if (appPlatform === 'darwin') {
 }
 
 const readyToLoad = ref(false);
+const mounted = ref(false);
 const screen = ref<string | null>(new URLSearchParams(window.location.search).get('screen'));
 if (screen.value === 'default') onboarding.init();
 
@@ -224,6 +226,8 @@ onMounted(() => {
         () => settingsStore.settings.installed_themes,
         (themes) => applyInstalledThemes(themes)
     );
+
+    mounted.value = true;
 });
 </script>
 
@@ -324,7 +328,7 @@ onMounted(() => {
                                     class="contents"
                                     :class="{ invisible: pageOpen() }"
                                 >
-                                    <RouterView :key="$route.fullPath" />
+                                    <HomeView v-if="mounted" />
                                 </div>
                                 <Toasters />
                                 <TheUpdateNotification />

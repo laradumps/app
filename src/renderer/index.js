@@ -4,7 +4,6 @@ import { vSafeHtml } from '@ui/utils/sanitizeHtml';
 import App from '@/App.vue';
 import '@/styles.css';
 import '@/theme-layout.css';
-import router from './router/index';
 
 import hljs from 'highlight.js/lib/core';
 import php from 'highlight.js/lib/languages/php';
@@ -32,7 +31,6 @@ const app = createApp(App);
 
 app.use(pinia);
 app.use(i18n);
-app.use(router);
 app.directive('safe-html', vSafeHtml);
 
 app.mount('#app');

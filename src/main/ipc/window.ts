@@ -1,12 +1,12 @@
 import { app, BrowserWindow, dialog, ipcMain, screen as electronScreen } from 'electron';
 import fs from 'fs';
 import { join } from 'path';
-import Store from 'electron-store';
+import { JsonStore } from '../json-store';
 import { isMac } from '../platform';
 import { screenWindowKey } from '../../shared/project-path';
 import { createScreenWindow, SCREEN_HEIGHT, SCREEN_WIDTH } from '../window/screen';
 
-const zoomStore = new Store<{ zoomLevel?: number }>({ name: 'zoom' });
+const zoomStore = new JsonStore<{ zoomLevel?: number }>(join(app.getPath('userData'), 'zoom.json'));
 
 function legacyZoomLevel(): number {
     try {

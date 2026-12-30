@@ -29,12 +29,7 @@ export default defineConfig({
             output: {
                 manualChunks(id) {
                     if (id.includes('node_modules')) {
-                        if (
-                            id.includes('vue') ||
-                            id.includes('pinia') ||
-                            id.includes('vue-router') ||
-                            id.includes('vue-i18n')
-                        ) {
+                        if (id.includes('vue') || id.includes('pinia') || id.includes('vue-i18n')) {
                             return 'vendor-vue';
                         }
                         if (id.includes('highlight.js')) {
