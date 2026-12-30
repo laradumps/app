@@ -7,7 +7,7 @@ export const PAGE_SIZE = 25;
 export const MAX_SHOWN = PAGE_SIZE * 5;
 const MAX_WAITING = PAGE_SIZE * 5;
 
-const timeOf = (value: Date | string) => new Date(value).getTime();
+const timeOf = (value: Date | string | number) => new Date(value).getTime();
 
 export function dropOldest<T>(items: Bucket<T>, max: number, dateOf: (item: T) => Date | string, keep?: string | null) {
     const raw = toRaw(items);
@@ -21,6 +21,14 @@ export function dropOldest<T>(items: Bucket<T>, max: number, dateOf: (item: T) =
         if (byAge[i].id !== keep) delete items[byAge[i].id];
     }
 }
+
+const lineOf = (id: string) => Number(id.split('_').pop()) || 0;
+
+export const newestFirst = <T extends Dated>(items: T[]): T[] =>
+    items
+        .map((item, arrival) => ({ item, arrival, time: timeOf(item.created_at || 0) }))
+        .sort((a, b) => b.time - a.time || lineOf(b.item.log_id) - lineOf(a.item.log_id) || b.arrival - a.arrival)
+        .map(({ item }) => item);
 
 export const dropOldestLogs = <T extends Dated>(items: Bucket<T>, max: number) =>
     dropOldest(items, max, (item) => item.created_at);

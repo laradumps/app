@@ -31,6 +31,7 @@ import LogOption from '@/components/laravel/LogOption.vue';
 import TailFilePicker from '@/components/laravel/TailFilePicker.vue';
 import { BUCKET_DOT, showOrigin } from '@/components/laravel/logRow';
 import { matchesLogSearch } from '@ui/utils/searchMatchers';
+import { newestFirst } from '@/utils/pagedBuckets';
 import { filterableLevels, levelClasses, levelBucket, type LevelBucket } from '@ui/utils/logLevel';
 import { useSettingsStore } from '@ui/stores/settings';
 import { useCurrentProject } from '@ui/stores/current-project';
@@ -97,17 +98,14 @@ const levelsInSidebar = computed(
         !isTail.value
 );
 
-const seq = (log: Log) => Number(String(log.log_id).split('_').pop()) || 0;
-
 const logs = computed(() => {
     const term = globalSearchStore.search.toLowerCase();
 
-    return Object.values(sourceLogs.value)
-        .filter((log) => matchesLogSearch(log, term))
-        .filter((log) => levelFilter.value === null || levelBucket(log.level) === levelFilter.value)
-        .map((log) => ({ log, time: new Date(log.created_at || 0).getTime() }))
-        .sort((a, b) => b.time - a.time || seq(b.log) - seq(a.log))
-        .map(({ log }) => log);
+    return newestFirst(
+        Object.values(sourceLogs.value)
+            .filter((log) => matchesLogSearch(log, term))
+            .filter((log) => levelFilter.value === null || levelBucket(log.level) === levelFilter.value)
+    );
 });
 
 const visibleLimit = ref(logStore.pageSize);
