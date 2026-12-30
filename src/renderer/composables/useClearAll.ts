@@ -37,12 +37,25 @@ export function useClearAll() {
         }
     };
 
+    const dropDumps = (): void => {
+        payloadStore.clearAll();
+        colorStore.clear();
+        window.ipcRenderer.send('badge-icon.increment', { reset: true });
+    };
+
+    const clearDumps = (): void => {
+        const project = useProjectShelfStore().shown;
+        for (const screen of screenStore.detachedOf(project)) {
+            if (screen !== 'logs') sendToScreenWindow(screen, project, { payload: [] });
+        }
+        dropDumps();
+    };
+
     const clearScreens = (): void => {
         emptyWindows();
+        dropDumps();
         // store
-        payloadStore.clearAll();
         globalSearchStore.clear();
-        colorStore.clear();
         logStore.clear();
         profileStore.clear();
         tailLogStore.clear();
@@ -59,10 +72,6 @@ export function useClearAll() {
             visible: true,
             pinned: false,
             new_window: false
-        });
-
-        window.ipcRenderer.send('badge-icon.increment', {
-            reset: true
         });
     };
 
@@ -89,6 +98,7 @@ export function useClearAll() {
 
     return {
         clear,
+        clearDumps,
         clearScreens,
         emptyWindows
     };

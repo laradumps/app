@@ -19,6 +19,8 @@ const bundle = await build({
             export { useProfileStore } from '@/store/profile';
             export { useScreenStore } from '@/store/screen';
             export { useLogStore } from '@/store/logs';
+            export { usePauseLogsStore } from '@/store/pauses';
+            export { useColorStore } from '@ui/stores/colors';
             export { usePayloadStore } from '@ui/stores/payload';
             export { useSettingsStore } from '@ui/stores/settings';
             export { useCurrentProject } from '@ui/stores/current-project';
@@ -469,6 +471,36 @@ test('MCP reads the project on screen by default and another connected one by na
         ]
     );
     assert.deepEqual(shown(), ['a1']);
+});
+
+test('MCP clear_dumps empties only the dumps of the project on screen, its windows included', async () => {
+    app.useSettingsStore().settings.mcp_enabled = true;
+    app.useMcpBridge();
+    send(A, 'a1');
+    send(A, 'a2', toShared);
+    log(A, 'la');
+    send(A, 'p1', { profiler: { label: 'GET /a', total_duration_ms: 9 } }, 'profiler');
+    send(B, 'b1');
+    log(B, 'lb');
+    nav.openScreenWindow('shared');
+    nav.openScreenWindow('logs');
+    app.useGlobalSearchStore().search = 'a';
+    app.useColorStore().add('red');
+    app.usePauseLogsStore().setPause(true);
+    sent.length = 0;
+
+    assert.deepEqual(await ask('action:clear-dumps'), { data: { status: 'success' } });
+
+    assert.deepEqual(windowUpdates(), [{ screen: 'shared', project: A, payload: [] }]);
+    assert.equal(sent.filter(({ channel }) => channel === 'storage.get').length, 0);
+    assert.deepEqual(shown(), []);
+    assert.deepEqual(app.useColorStore().colors, []);
+    assert.deepEqual(idsOf(await ask('logs')), ['log_la']);
+    assert.equal((await ask('profiler')).data[0].label, 'GET /a');
+    assert.equal(app.useGlobalSearchStore().search, 'a');
+    assert.equal(app.usePauseLogsStore().is_paused, true);
+    assert.deepEqual(idsOf(await ask('dumps', { project: B })), ['b1']);
+    assert.deepEqual(idsOf(await ask('logs', { project: B })), ['log_lb']);
 });
 
 test('MCP never answers for a project that is unknown or ambiguous', async () => {

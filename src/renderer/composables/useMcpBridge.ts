@@ -23,7 +23,7 @@ export function useMcpBridge() {
     const payloadStore = usePayloadStore();
     const currentProjectStore = useCurrentProject();
     const profileStore = useProfileStore();
-    const { clear } = useClearAll();
+    const { clearDumps } = useClearAll();
     const shelfStore = useProjectShelfStore();
     const { heldLogs, heldProfiles } = useProjectShelf();
 
@@ -153,7 +153,7 @@ export function useMcpBridge() {
                 logStore.clear();
                 return { data: { status: 'success' } };
             case 'action:clear-dumps':
-                clear();
+                clearDumps();
                 return { data: { status: 'success' } };
             case 'action:toggle-env':
                 return toggleEnv(params.env, params.action);
