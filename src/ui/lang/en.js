@@ -112,7 +112,7 @@ export default {
         server_token_regenerate: 'Regenerate',
         server_token_copied: 'Token copied',
         server_legacy_client:
-            'A dump was ignored: it came from laradumps/laradumps-core 4.x. This app needs version 5 of the package: see the Upgrade Guide in the LaraDumps docs',
+            'A dump was ignored: it came from a package made for app 4. Update laradumps/laradumps to 6.x or laradumps/laradumps-core to 5.x: see the Upgrade Guide in the LaraDumps docs',
         server_outdated_package:
             'Some dumps were ignored: they came from an earlier LaraDumps 5 beta package. Update it (composer update, npm update or go get -u)',
         server_token_rejected:

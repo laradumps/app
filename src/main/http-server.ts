@@ -146,7 +146,9 @@ app.use((err, req, res, _next) => {
 // 426 keeps a v4 client from counting the dump as delivered.
 app.post('/api/dumps', (_req, res) => {
     noticeLegacyClient();
-    return res.status(426).send({ error: 'LaraDumps app 5 needs laradumps/laradumps 5 or later' });
+    return res
+        .status(426)
+        .send({ error: 'LaraDumps app 5 needs laradumps/laradumps 6.x or laradumps/laradumps-core 5.x' });
 });
 
 contractEvents.addEventListener('outdated', () => noticeOutdatedPackage());
