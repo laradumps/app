@@ -916,8 +916,10 @@ html[data-fluent]:not([data-theme^='ld-']) [data-theme] {
     --radius-field: 0.25rem !important;
     --radius-selector: 0.25rem !important;
     --radius-box: 0.5rem !important;
-    --color-primary: var(--ld-accent, #005fb8) !important;
-    --color-primary-content: var(--ld-accent-content, #fff) !important;
+}
+html[data-fluent]:not([data-theme^='ld-']) :is(body > *, [data-theme]) {
+    --ld-accent: var(--color-primary);
+    --ld-accent-content: var(--color-primary-content);
 }
 html[data-fluent] .ld-settings-row {
     min-height: 3.5rem;
