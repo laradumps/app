@@ -8,13 +8,6 @@ const settingsStore = useSettingsStore();
 const { save } = useSettingsSave();
 
 const isMac = appPlatform === 'darwin';
-
-const onBadgeCountChange = () => {
-    if (!settingsStore.settings.show_badge_count) {
-        window.ipcRenderer.send('badge-icon.increment', { reset: true });
-    }
-    save();
-};
 </script>
 
 <template>
@@ -28,7 +21,7 @@ const onBadgeCountChange = () => {
                 class="toggle toggle-sm toggle-accent"
                 :aria-label="$t('settings.show_badge_count')"
                 v-model="settingsStore.settings.show_badge_count"
-                @change="onBadgeCountChange()"
+                @change="save()"
             />
         </SettingsRow>
 

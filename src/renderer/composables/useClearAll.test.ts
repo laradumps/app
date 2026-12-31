@@ -8,9 +8,11 @@ const src = resolve(import.meta.dirname, '../..');
 const bundle = await build({
     stdin: {
         contents: `
+            export { nextTick } from 'vue';
             export { createPinia, setActivePinia } from 'pinia';
             export { useDumpDispatch } from '@/composables/useDumpDispatch';
             export { useClearAll } from '@/composables/useClearAll';
+            export { useUnreadBadge } from '@/composables/useUnreadBadge';
             export { useTailLogStore } from '@/store/tail-log';
             export { usePayloadStore } from '@ui/stores/payload';
             export { useSettingsStore } from '@ui/stores/settings';
@@ -28,6 +30,7 @@ const bundle = await build({
 });
 
 const sent: string[] = [];
+let badge = -1;
 const storage = new Map<string, string>();
 const globals = globalThis as any;
 globals.localStorage = {
@@ -45,7 +48,15 @@ globals.document = {
 globals.window = Object.assign(new EventTarget(), {
     localStorage: globals.localStorage,
     location: { search: '' },
-    ipcRenderer: { send: (channel: string) => sent.push(channel), on() {}, off() {}, invoke: async () => null }
+    ipcRenderer: {
+        send: (channel: string, count: number) => {
+            sent.push(channel);
+            if (channel === 'badge-icon.set') badge = count;
+        },
+        on() {},
+        off() {},
+        invoke: async () => null
+    }
 });
 
 const app = await import(
@@ -74,7 +85,7 @@ test('ds()->clear() empties the screens and leaves the project and the log tail 
     assert.deepEqual(tail.entries, {});
     assert.equal(tail.watching, true);
     assert.equal(tail.filePath, '/w/shop/storage/logs/laravel.log');
-    assert.deepEqual(sent, ['badge-icon.increment']);
+    assert.deepEqual(sent, []);
 });
 
 test('the full clear still loads the project and the log tail again', () => {
@@ -83,5 +94,49 @@ test('the full clear still loads the project and the log tail again', () => {
     app.useClearAll().clear();
 
     assert.deepEqual(tail.entries, {});
-    assert.deepEqual(sent.sort(), ['badge-icon.increment', 'storage.get', 'tail-log:start']);
+    assert.deepEqual(sent.sort(), ['storage.get', 'tail-log:start']);
+});
+
+test('the badge is the number of unread dumps on Home, whatever empties the list', async () => {
+    setup();
+    const payloadStore = app.usePayloadStore();
+    const settings = app.useSettingsStore().settings;
+    const dump = (id: string, screen_name = 'home') => ({
+        id,
+        type: 'dump',
+        show_badge_count: true,
+        to_screen: { screen_name }
+    });
+    const fill = async () => {
+        payloadStore.payload = [];
+        for (const item of [dump('a'), dump('b'), dump('c'), dump('q', 'queries')]) payloadStore.add(item);
+        await app.nextTick();
+        assert.equal(badge, 3);
+    };
+
+    settings.show_badge_count = true;
+    app.useUnreadBadge();
+    await fill();
+
+    payloadStore.updatePayload({ id: 'a' }, 'show_badge_count', () => false);
+    await app.nextTick();
+    assert.equal(badge, 2);
+
+    payloadStore.removePayload('b');
+    await app.nextTick();
+    assert.equal(badge, 1);
+
+    payloadStore.clear('home');
+    await app.nextTick();
+    assert.equal(badge, 0);
+
+    await fill();
+    app.useClearAll().clear();
+    await app.nextTick();
+    assert.equal(badge, 0);
+
+    await fill();
+    settings.show_badge_count = false;
+    await app.nextTick();
+    assert.equal(badge, 0);
 });

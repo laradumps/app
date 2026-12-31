@@ -40,7 +40,6 @@ export function useClearAll() {
     const dropDumps = (): void => {
         payloadStore.clearAll();
         colorStore.clear();
-        window.ipcRenderer.send('badge-icon.increment', { reset: true });
     };
 
     const clearDumps = (): void => {

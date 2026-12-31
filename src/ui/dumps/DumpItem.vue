@@ -281,16 +281,6 @@ const removeMenuListeners = () => {
 
 watch(openOptions, (value) => (value ? addMenuListeners() : removeMenuListeners()));
 
-onMounted(() => {
-    if (
-        props.payload.show_badge_count &&
-        props.payload.to_screen?.screen_name === 'home' &&
-        settingsStore.settings.show_badge_count
-    ) {
-        window.ipcRenderer.send('badge-icon.increment');
-    }
-});
-
 watch(
     () => collapseStore.open,
     (value) => {
@@ -364,13 +354,8 @@ const titleContent = computed(() => {
     return getLabel.value;
 });
 
-const decrementBadgeCount = () => {
-    if (shouldDisplayBadge.value) {
-        window.ipcRenderer.send('badge-icon.decrement');
-
-        payloadStore.updatePayload(props.payload, 'show_badge_count', () => false);
-        return;
-    }
+const markAsRead = () => {
+    if (shouldDisplayBadge.value) payloadStore.updatePayload(props.payload, 'show_badge_count', () => false);
 };
 
 const shouldDisplayBadge = computed(() => {
@@ -412,7 +397,7 @@ onUnmounted(() => {
 <template>
     <div :id="`ld-anchor-${payload.id}`">
         <div
-            @mouseenter="decrementBadgeCount"
+            @mouseenter="markAsRead"
             :class="isCleanDump ? ['px-4 py-3', pauseActive && 'bg-primary/[0.06]'] : 'px-4 pt-2 pb-1'"
             data-ld-part="dump"
             :data-ld-kind="payload.type"

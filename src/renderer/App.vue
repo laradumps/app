@@ -27,6 +27,7 @@ import TheUpdateNotification from '@/components/app/TheUpdateNotification.vue';
 import SettingsPage from '@/components/settings/SettingsPage.vue';
 import XDebugSetupModal from '@/components/xdebug/XDebugSetupModal.vue';
 import { customThemeCss, parseTheme, themeCss } from '../shared/theme';
+import { useUnreadBadge } from '@/composables/useUnreadBadge';
 import { closePages, openSettings, pageOpen, settingsPage } from '@/composables/usePages';
 import NotificationWindow from '@/components/notification/NotificationWindow.vue';
 import { useThemeLayout } from '@ui/composables/useThemeLayout';
@@ -88,7 +89,10 @@ if (appPlatform === 'darwin') {
 const readyToLoad = ref(false);
 const mounted = ref(false);
 const screen = ref<string | null>(new URLSearchParams(window.location.search).get('screen'));
-if (screen.value === 'default') onboarding.init();
+if (screen.value === 'default') {
+    useUnreadBadge();
+    onboarding.init();
+}
 
 const windowProject = projectTitle(new URLSearchParams(window.location.search).get('project') ?? '');
 const { hasRail } = useProjectRail();

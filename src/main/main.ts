@@ -154,7 +154,6 @@ app.on('second-instance', (_event, argv) => {
     mainWindow?.focus();
 });
 
-let badgeCount = 0;
 let blurActive = false;
 const windowsMap = new Map();
 
@@ -335,10 +334,10 @@ function dispatchDump(arg: DumpMessage): void {
     }
 }
 
-function setBadgeCount(_count: number): void {
+function setBadgeCount(count: number): void {
     try {
-        app.setBadgeCount(badgeCount);
-        taskbar?.badge(badgeCount);
+        app.setBadgeCount(count);
+        taskbar?.badge(count);
     } catch (error) {
         console.error('Error setting app badge:', error);
     }
@@ -347,14 +346,7 @@ function setBadgeCount(_count: number): void {
 registerSessionHandlers();
 registerDumpHandlers({
     getMainWindow: () => mainWindow,
-    decrementBadge: () => {
-        if (badgeCount > 0) badgeCount -= 1;
-        setBadgeCount(badgeCount);
-    },
-    incrementBadge: (reset?: boolean) => {
-        badgeCount = reset ? 0 : badgeCount + 1;
-        setBadgeCount(badgeCount);
-    }
+    setBadgeCount
 });
 
 registerWindowHandlers({

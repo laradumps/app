@@ -2,17 +2,12 @@ import { BrowserWindow, ipcMain } from 'electron';
 
 export interface DumpHandlersDeps {
     getMainWindow: () => BrowserWindow | undefined;
-    decrementBadge: () => void;
-    incrementBadge: (reset?: boolean) => void;
+    setBadgeCount: (count: number) => void;
 }
 
 export function registerDumpHandlers(deps: DumpHandlersDeps): void {
-    ipcMain.on('badge-icon.decrement', (): void => {
-        deps.decrementBadge();
-    });
-
-    ipcMain.on('badge-icon.increment', (_: Electron.IpcMainEvent, args): void => {
-        deps.incrementBadge(Boolean(args && args.reset));
+    ipcMain.on('badge-icon.set', (_event, count: number): void => {
+        deps.setBadgeCount(count);
     });
 
     ipcMain.on('screen-dumps:remove', (_event, args): void => {

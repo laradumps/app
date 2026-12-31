@@ -4,8 +4,7 @@
 // `app:local-shortcut-execute::` + shortcut key (settings.ts).
 
 export const SEND = [
-    'badge-icon.decrement',
-    'badge-icon.increment',
+    'badge-icon.set',
     'choose-file',
     'connect-xdebug',
     'disconnect-xdebug',
