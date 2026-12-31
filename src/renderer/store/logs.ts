@@ -41,6 +41,23 @@ const loadStoredLogs = (): Record<string, Log> => {
     return Object.fromEntries(Object.entries(raw).map(([id, entry]) => [id, markRaw(entry)]));
 };
 
+export const repeatLog = (previous: Log, content: Payload): Log => {
+    const at = content.held_at ?? new Date();
+    return markRaw({
+        ...previous,
+        created_at: at,
+        request_id: content.request_id || previous.request_id,
+        repeat: mergeRepeat(
+            previous.repeat,
+            previous.created_at,
+            previous.request_id,
+            at,
+            content.repeat_n ?? 1,
+            content.request_id
+        )
+    });
+};
+
 export const useLogStore = defineStore('logStore', {
     state: (): State => ({
         logs: loadStoredLogs(),
@@ -100,20 +117,7 @@ export const useLogStore = defineStore('logStore', {
                 const previous = Object.values(bucket).find((log) => log.fp === content.fp);
                 if (!previous) continue;
 
-                const at = content.held_at ?? new Date();
-                bucket[previous.log_id] = markRaw({
-                    ...previous,
-                    created_at: at,
-                    request_id: content.request_id || previous.request_id,
-                    repeat: mergeRepeat(
-                        previous.repeat,
-                        previous.created_at,
-                        previous.request_id,
-                        at,
-                        content.repeat_n ?? 1,
-                        content.request_id
-                    )
-                });
+                bucket[previous.log_id] = repeatLog(previous, content);
                 if (bucket === this.logs) this.store();
                 return true;
             }

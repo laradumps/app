@@ -85,11 +85,11 @@ const send = (path: string, id: string, extra: Record<string, unknown> = {}, cha
             ...extra
         }
     });
-const log = (path: string, id: string) =>
+const log = (path: string, id: string, extra: Record<string, unknown> = {}) =>
     send(
         path,
         id,
-        { log_application: { level: 'info', message: id, context: ['', id] }, to_screen: undefined },
+        { log_application: { level: 'info', message: id, context: ['', id] }, to_screen: undefined, ...extra },
         'log_application'
     );
 const open = async (path: string) => {
@@ -471,6 +471,28 @@ test('MCP reads the project on screen by default and another connected one by na
         ]
     );
     assert.deepEqual(shown(), ['a1']);
+});
+
+test('MCP reads a repeated log at its last time, so the newest log comes last', async (t) => {
+    t.mock.timers.enable({ apis: ['Date'], now: 1000 });
+    app.useSettingsStore().settings.mcp_enabled = true;
+    app.useMcpBridge();
+
+    for (const project of [A, B]) {
+        for (const [id, fp] of [
+            ['l1', 'repeated'],
+            ['l2', 'other'],
+            ['l3', 'repeated']
+        ]) {
+            t.mock.timers.tick(1000);
+            log(project, id, { fp });
+        }
+
+        const logs = await ask('logs', { project });
+        assert.deepEqual(idsOf(logs), ['log_l2', 'log_l1']);
+        assert.equal(logs.data[1].repeat.count, 2);
+        assert.equal(logs.data[1].created_at, new Date().toISOString());
+    }
 });
 
 test('MCP clear_dumps empties only the dumps of the project on screen, its windows included', async () => {

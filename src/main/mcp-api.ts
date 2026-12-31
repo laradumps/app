@@ -239,13 +239,14 @@ export const mcpRoutes = (readyWindow: () => BrowserWindow | null): Router => {
         try {
             const store = await lensRecords(req, res);
             if (!store) return;
-            const rows = lensRows(store.records, {
-                issues: req.query.issues === 'true' || req.query.issues === '1',
-                route: typeof req.query.route === 'string' ? req.query.route.slice(0, 200) : undefined,
-                kind: typeof req.query.kind === 'string' ? req.query.kind.slice(0, 20) : undefined,
-                limit: parseInt(String(req.query.limit ?? ''), 10) || undefined
-            });
-            res.send({ total: store.records.length, rows });
+            res.send(
+                lensRows(store.records, {
+                    issues: req.query.issues === 'true' || req.query.issues === '1',
+                    route: typeof req.query.route === 'string' ? req.query.route.slice(0, 200) : undefined,
+                    kind: typeof req.query.kind === 'string' ? req.query.kind.slice(0, 20) : undefined,
+                    limit: parseInt(String(req.query.limit ?? ''), 10) || undefined
+                })
+            );
         } catch (e) {
             console.error('[MCP Lens Error]', e);
             res.status(500).send({ error: String(e) });

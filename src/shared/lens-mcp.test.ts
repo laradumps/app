@@ -78,7 +78,7 @@ test('lens mcp: reads store lines and skips a torn last line', () => {
 });
 
 test('lens mcp: lists newest first, with the issues of lens:requests --issues', () => {
-    const rows = lensRows(records);
+    const { rows } = lensRows(records);
     assert.deepEqual(
         rows.map((row) => row.id),
         ['req-api', 'req-orders', 'req-home']
@@ -87,14 +87,24 @@ test('lens mcp: lists newest first, with the issues of lens:requests --issues', 
     assert.deepEqual(issuesOf(ordersPage), ['n+1', 'slow']);
     assert.equal(rows[1].path, '/orders?page=2&token=[redacted]');
     assert.deepEqual(
-        lensRows(records, { issues: true }).map((row) => row.id),
+        lensRows(records, { issues: true }).rows.map((row) => row.id),
         ['req-api', 'req-orders']
     );
     assert.deepEqual(
-        lensRows(records, { kind: 'api' }).map((row) => row.id),
+        lensRows(records, { kind: 'api' }).rows.map((row) => row.id),
         ['req-api']
     );
-    assert.equal(lensRows(records, { limit: 1 }).length, 1);
+});
+
+test('lens mcp: total counts what the filters match, before the limit', () => {
+    const count = (options = {}) => {
+        const { total, rows } = lensRows(records, options);
+        return [total, rows.length];
+    };
+    assert.deepEqual(count(), [3, 3]);
+    assert.deepEqual(count({ limit: 1 }), [3, 1]);
+    assert.deepEqual(count({ issues: true, limit: 1 }), [2, 1]);
+    assert.deepEqual(count({ kind: 'job' }), [0, 0]);
 });
 
 test('lens mcp: route filter takes a method and path, a glob, a route name or part of a path', () => {

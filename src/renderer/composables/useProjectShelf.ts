@@ -4,7 +4,7 @@ import { useGlobalSearchStore } from '@ui/stores/global-search';
 import { usePayloadStore } from '@ui/stores/payload';
 import { useSettingsStore } from '@ui/stores/settings';
 import { projectKey, sameProject } from '@shared/project-path';
-import { useLogStore } from '@/store/logs';
+import { repeatLog, useLogStore } from '@/store/logs';
 import { toProfile, useProfileStore, type Profile } from '@/store/profile';
 import { useProjectShelfStore, type HeldMessage, type ProjectView } from '@/store/project-shelf';
 import { useScreenStore, type Screen } from '@/store/screen';
@@ -100,10 +100,14 @@ export function useProjectShelf() {
     const heldLogs = (path: string): ProjectView['logs'] => {
         const { logs = {}, incoming = {} } = shelfStore.shelves.get(projectKey(path))?.view ?? {};
         const bucket = { ...logs, ...incoming };
-        const seen = new Set(Object.values(bucket).map(({ fp }) => fp));
+        const idOf = new Map(Object.values(bucket).map(({ fp, log_id }) => [fp, log_id]));
         for (const content of shelfStore.heldOf(path, 'log_application')) {
-            if (content.fp && seen.has(content.fp)) continue;
-            seen.add(content.fp);
+            const previous = content.fp && bucket[idOf.get(content.fp) ?? ''];
+            if (previous) {
+                bucket[previous.log_id] = repeatLog(previous, content);
+                continue;
+            }
+            idOf.set(content.fp, `log_${content.log_application?.context[1]}`);
             logStore._initialize(bucket, content);
         }
         return bucket;

@@ -176,17 +176,15 @@ export function matchesRoute(record: LensRecord, route: string): boolean {
     );
 }
 
-export function lensRows(records: LensRecord[], options: LensListOptions = {}): LensRow[] {
+export function lensRows(records: LensRecord[], options: LensListOptions = {}): { total: number; rows: LensRow[] } {
     const limit = Math.min(Math.max(1, Math.floor(num(options.limit) || 20)), 100);
-    const rows: LensRow[] = [];
-    for (const record of sortLensRecords(records)) {
-        if (options.kind && str(record.kind) !== options.kind) continue;
-        if (options.route && !matchesRoute(record, options.route)) continue;
-        if (options.issues && issuesOf(record).length === 0) continue;
-        rows.push(lensRow(record));
-        if (rows.length >= limit) break;
-    }
-    return rows;
+    const matches = sortLensRecords(records).filter(
+        (record) =>
+            (!options.kind || str(record.kind) === options.kind) &&
+            (!options.route || matchesRoute(record, options.route)) &&
+            (!options.issues || issuesOf(record).length > 0)
+    );
+    return { total: matches.length, rows: matches.slice(0, limit).map(lensRow) };
 }
 
 // ---------------------------------------------------------------- redaction

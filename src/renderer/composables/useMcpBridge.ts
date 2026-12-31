@@ -11,6 +11,7 @@ import { projectTitle } from '@/composables/useProjectSwitching';
 import { useProjectShelfStore } from '@/store/project-shelf';
 import { projectKey, sameProject } from '@shared/project-path';
 import { matchesDumpSearch, matchesLogSearch } from '@ui/utils/searchMatchers';
+import { newestFirst } from '@/utils/pagedBuckets';
 import { SPECIAL_ENVIRONMENTS } from '@/constants';
 
 const IGNORED_ENVS: readonly string[] = SPECIAL_ENVIRONMENTS;
@@ -132,7 +133,7 @@ export function useMcpBridge() {
 
         switch (kind) {
             case 'logs':
-                return limited(held ? heldLogs(held) : logStore.all);
+                return limited(newestFirst(Object.values(held ? heldLogs(held) : logStore.all)).reverse());
             case 'dumps':
                 return limited(held ? shelfStore.dumpsOn(held) : payloadStore.payload);
             case 'project-info':
