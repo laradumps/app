@@ -1,5 +1,7 @@
 <script setup lang="ts">
+import { ref } from 'vue';
 import dayjs from 'dayjs';
+import { useI18n } from 'vue-i18n';
 import type { Payload } from '@ui/types/Payload';
 import DumpDump from '@ui/dumps/DumpDump.vue';
 import DumpGrouped from '@ui/dumps/DumpGrouped.vue';
@@ -7,14 +9,21 @@ import DumpItem from '@ui/dumps/DumpItem.vue';
 import DumpLink from '@ui/dumps/DumpLink.vue';
 import DumpTrace from '@ui/dumps/DumpTrace.vue';
 import { varLabel } from '@ui/utils/helpers';
+import { LIT, isScopeDump } from '@ui/utils/scopeVars';
 import CopyForAi from './CopyForAi.vue';
 
 defineProps<{
     items: Payload[];
 }>();
 
+const pointed = ref<Record<string, string | null>>({});
+
 const label = (p: Payload): string => p.with_label?.label || '';
-const name = (p: Payload): string | null => (p.type === 'dump' ? varLabel(p.dump?.variable_name) : null);
+const { t } = useI18n({ useScope: 'global' });
+const name = (p: Payload): string | null => {
+    if (isScopeDump(p)) return t('trace.scope');
+    return p.type === 'dump' ? varLabel(p.dump?.variable_name) : null;
+};
 const COLORS: Record<string, string> = { red: 'bg-error', orange: 'bg-warning', blue: 'bg-info', green: 'bg-success' };
 </script>
 
@@ -43,6 +52,8 @@ const COLORS: Record<string, string> = { red: 'bg-error', orange: 'bg-warning', 
                     <span
                         v-if="name(p)"
                         class="min-w-0 truncate font-mono font-semibold text-base-content/80"
+                        :class="LIT"
+                        :data-lit="pointed[p.id] === name(p) || undefined"
                         :title="name(p) ?? ''"
                         >{{ name(p) }}</span
                     >
@@ -66,13 +77,16 @@ const COLORS: Record<string, string> = { red: 'bg-error', orange: 'bg-warning', 
                 <DumpGrouped
                     v-if="p.type === 'dump_group'"
                     :payload="p"
+                    :pointed="pointed[p.id]"
                 />
                 <DumpDump
                     v-else
                     :payload="p"
+                    :pointed="pointed[p.id]"
                 />
                 <DumpTrace
                     v-if="p.code_snippet?.length"
+                    v-model:pointed="pointed[p.id]"
                     class="mt-1.5"
                     :payload="p"
                 />

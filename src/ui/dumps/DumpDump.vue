@@ -1,9 +1,11 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { Payload } from '@ui/types/Payload';
+import { isScopeDump, shownVars } from '@ui/utils/scopeVars';
 
 const props = defineProps<{
     payload: Payload;
+    pointed?: string | null;
 }>();
 
 const isExplainPlan = computed(() => {
@@ -12,6 +14,18 @@ const isExplainPlan = computed(() => {
         props.payload.with_label?.label?.toLowerCase().includes('explain')
     );
 });
+
+const treeRows = computed(() => (isScopeDump(props.payload) ? 'whole' : undefined));
+
+const treeRef = ref<HTMLElement | null>(null);
+watch(
+    () => props.pointed,
+    (name) => {
+        if (!isScopeDump(props.payload)) return;
+        const rows = treeRef.value?.querySelector('.ld-children')?.children;
+        shownVars(props.payload).forEach((shown, i) => rows?.[i]?.toggleAttribute('data-lit', shown === name));
+    }
+);
 
 const formattedDump = computed(() => {
     if (isExplainPlan.value && props.payload.dump?.variable_type === 'string') {
@@ -50,7 +64,9 @@ const rawDumpContent = computed(() => {
                     >
                     <span
                         v-else
-                        v-safe-html="rawDumpContent"
+                        ref="treeRef"
+                        v-safe-html:[treeRows]="rawDumpContent"
+                        class="[&_[data-lit]]:bg-primary/25"
                     ></span>
                 </template>
             </div>

@@ -22,6 +22,22 @@ test('MCP reads the path of a trace as file:line, without the code or the vendor
     assert.equal('trace' in slimForMcp({ level: 'error', message: 'boom', code_snippet }), false);
 });
 
+test('MCP reads a dump without the variables of its function', () => {
+    const code_snippet = [
+        {
+            file: '/shop/app/Price.php',
+            line: 16,
+            route: 'Price:total',
+            snippet: { 16: 'ds($total);' },
+            vars: { ld: { t: 'a', k: [['total', 1]] } }
+        }
+    ];
+    const dump = slimForMcp({ type: 'dump', dump: { dump: 1 }, application_path: '/shop/', code_snippet });
+
+    assert.equal('trace' in dump, false);
+    assert.equal(JSON.stringify(dump).includes('vars'), false);
+});
+
 test('MCP reads the context of a log, redacted and without the stack of an exception', () => {
     const exception = {
         t: 'o',

@@ -3,9 +3,11 @@ import { Payload } from '@ui/types/Payload';
 import { IdeHandle } from '@ui/types/IdeHandle';
 import DumpLink from '@ui/dumps/DumpLink.vue';
 import { varLabel } from '@ui/utils/helpers';
+import { LIT } from '@ui/utils/scopeVars';
 
 const props = defineProps<{
     payload: Payload;
+    pointed?: string | null;
 }>();
 
 const ideHandlerForItem = (line: number): IdeHandle => ({
@@ -25,6 +27,8 @@ const ideHandlerForItem = (line: number): IdeHandle => ({
             <div class="flex items-center gap-2 min-w-0 mb-0.5">
                 <span
                     class="min-w-0 truncate font-mono text-[0.78rem] font-semibold text-base-content/70"
+                    :class="LIT"
+                    :data-lit="pointed === item.name || undefined"
                     :title="varLabel(item.name) ?? item.name"
                     >{{ varLabel(item.name) ?? item.name }}</span
                 >

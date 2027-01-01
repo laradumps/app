@@ -89,10 +89,10 @@ class FakeEl {
     }
 }
 
-const mount = (tree: DumpTree) => {
+const mount = (tree: DumpTree, options = {}) => {
     const doc: any = { activeElement: null, createElement: (tag: string) => new FakeEl(tag, doc) };
     const root = new FakeEl('div', doc);
-    const view = renderDumpTree(root as unknown as HTMLElement, tree);
+    const view = renderDumpTree(root as unknown as HTMLElement, tree, options);
     return { root, view, doc };
 };
 
@@ -194,6 +194,16 @@ test('a ref jumps to its object and opens the way there', () => {
     assert.equal(view.jumpTo(42), null);
 });
 
+test('a ref without an id still reads as a ref, with nothing to click', () => {
+    const tree: DumpTree = { ld: { t: 'o', c: 'stdClass', k: [['+self', { t: 'o', c: 'stdClass', ref: 1 }]] } };
+    const { root, view } = mount(tree);
+    view.expandAll();
+
+    assert.ok(root.textContent.includes('+self: stdClass ^'));
+    assert.equal(root.all().some((el) => el.title.startsWith('Go to')), false);
+    assert.deepEqual(toPlain(tree.ld), { self: '*stdClass recursion*' });
+});
+
 test('long strings fold at 160 chars and a search hit unfolds them', () => {
     const long = 'x'.repeat(200) + 'needle';
     const { root, view } = mount({ ld: { t: 'a', n: 1, k: [['text', long]] } });
@@ -226,6 +236,16 @@ test('a dump arrives open on its first 3 rows; the rest wait behind a "more" lin
     view.search('needle');
     assert.equal(rows[4].style.display, '', 'a hit past the first rows shows them all');
     assert.equal(more.style.display, 'none');
+});
+
+test('with `whole`, a dump arrives with every row of its first level', () => {
+    const list = { t: 'a' as const, n: 4, k: [[0, 'a'], [1, 'b'], [2, 'c'], [3, 'd']] as [number, string][] };
+    const { root } = mount({ ld: { t: 'a', n: 5, k: [...list.k, [4, list]] } }, { whole: true });
+    const [first, second] = root.find('ld-children');
+
+    assert.ok(first.children.slice(0, 5).every((row) => row.visible));
+    assert.equal(root.find('ld-more')[0].visible, false);
+    assert.equal(second.visible, false, 'the levels below stay closed');
 });
 
 test('copies: JSON and PHP built from the tree, a collapsed dump in one line', () => {

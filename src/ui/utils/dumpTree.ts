@@ -121,7 +121,7 @@ type Ctrl = { depth: number; open: boolean; rows: { key: HTMLElement; value: HTM
 /** Rows a dump shows when it arrives; the rest wait behind a `… N more` line. */
 const PEEK = 3;
 
-export function renderDumpTree(el: HTMLElement, tree: DumpTree, options: { search?: boolean } = {}): DumpView {
+export function renderDumpTree(el: HTMLElement, tree: DumpTree, options: { search?: boolean; whole?: boolean } = {}): DumpView {
     const doc = el.ownerDocument;
     const ctrls = new Map<Hash, Ctrl>();
     // The caret of an open-able hash goes before its key in the parent row (or first, at the root).
@@ -232,6 +232,10 @@ export function renderDumpTree(el: HTMLElement, tree: DumpTree, options: { searc
             wrap.append(button(' ^', 'sf-dump-ref', `Go to #${id}`, () => jumpTo(id)), span(tail, 'sf-dump-ref'));
             return wrap;
         }
+        if (node.ref) {
+            wrap.append(span(` ^${tail}`, 'sf-dump-ref'));
+            return wrap;
+        }
         if (!node.k?.length) {
             wrap.append(span(`${node.t === 'a' ? ' []' : ' {}'}${tail}`, 'sf-dump-ref'));
             return wrap;
@@ -287,8 +291,8 @@ export function renderDumpTree(el: HTMLElement, tree: DumpTree, options: { searc
         // sf-dump also toggles when the class name / array header is clicked.
         note.addEventListener('click', flip);
         note.style.cursor = 'pointer';
-        // Only the first level open, and only its first rows.
-        ctrl.set(depth === 0, true);
+        // Only the first level open, and only its first rows unless `whole`.
+        ctrl.set(depth === 0, !options.whole);
 
         toggles.set(wrap, toggle);
         wrap.append(preview, body);
@@ -483,7 +487,7 @@ const propName = (key: string | number, parent: Hash) => (parent.t === 'a' ? key
 export const toPlain = (node: Node): unknown => {
     if (node === null || typeof node !== 'object') return node;
     if (!isHash(node)) return node.t === 'f' ? Number(node.v) : node.v;
-    if (node.ref) return `*${openText(node)[0]} #${node.id} recursion*`;
+    if (node.ref) return `*${openText(node)[0]}${node.id ? ` #${node.id}` : ''} recursion*`;
     const k = node.k ?? [];
     if (isList(node)) return k.map(([, child]) => toPlain(child));
     return Object.fromEntries(k.map(([key, child]) => [propName(key, node), toPlain(child)]));

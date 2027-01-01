@@ -39,6 +39,7 @@ export interface ModelPayload {
     attributes: string[];
     relations: string[];
     className: string;
+    variable_name?: string;
 }
 
 export interface DumpPayload {
@@ -72,6 +73,7 @@ export interface ColorPayload {
 
 export interface JSONPayload {
     string: string;
+    variable_name?: string;
 }
 
 export interface ValidatePayload {
@@ -124,6 +126,7 @@ export interface CodeSnippet {
     line: number;
     route?: string | null;
     snippet: Record<string, string> | unknown[];
+    vars?: DumpTree;
 }
 
 export interface StrContainsPayload {

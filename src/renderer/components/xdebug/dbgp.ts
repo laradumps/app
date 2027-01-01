@@ -1,3 +1,5 @@
+import { wrapVariables } from '../../../ui/utils/scopeVars.ts';
+
 export type XDebugProperty = {
     name: string | null;
     fullname: string | null;
@@ -54,24 +56,14 @@ export const formatValue = ({ type, value }: XDebugProperty): string | null => {
 const escapeMarkup = (text: string): string =>
     text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 
-/** Names come from whoever answers on the debugger port: only plain PHP variables are marked. */
-const PHP_VARIABLE = /^\$[A-Za-z_\x80-\uffff][A-Za-z0-9_\x80-\uffff]*$/;
-
 /**
  * Wraps each known variable in highlighted PHP source with a hoverable span. Text inside tags is never touched,
  * and every value that reaches the markup is escaped.
  */
 export const markVariables = (html: string, variables: XDebugProperty[]): string => {
-    const known = new Map<string, XDebugProperty>();
-    for (const variable of variables) {
-        if (variable.name && PHP_VARIABLE.test(variable.name)) known.set(variable.name, variable);
-    }
-    if (!known.size) return html;
+    const known = new Map(variables.map((variable) => [variable.name ?? '', variable]));
 
-    const names = [...known.keys()].map((name) => name.replace(/[$]/g, '\\$&')).sort((a, b) => b.length - a.length);
-    const matcher = new RegExp(`(${names.join('|')})(?![\\w\\x80-\\uffff])(?![^<]*>)`, 'g');
-
-    return html.replace(matcher, (name) => {
+    return wrapVariables(html, [...known.keys()], (name) => {
         const variable = known.get(name)!;
         const value = formatValue(variable);
         const classes = variable.type === 'uninitialized' ? 'opacity-60 line-through' : 'cursor-pointer font-normal';

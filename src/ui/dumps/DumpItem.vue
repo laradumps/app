@@ -4,6 +4,7 @@ import DumpLink from '@ui/dumps/DumpLink.vue';
 import RepeatBadge from '@ui/repeats/RepeatBadge.vue';
 import { keyTarget } from '@ui/utils/keyTarget';
 import { varLabel } from '@ui/utils/helpers';
+import { LIT, isScopeDump } from '@ui/utils/scopeVars';
 import DumpJson from '@ui/dumps/DumpJson.vue';
 import DumpModel from '@ui/dumps/DumpModel.vue';
 import DumpTable from '@ui/dumps/DumpTable.vue';
@@ -193,7 +194,12 @@ const emit = defineEmits<{
 
 const nativeSkin = useNativeSkin();
 const { isTerminal, layout } = useThemeLayout();
-const dumpVar = computed(() => varLabel(props.payload.dump?.variable_name));
+const dumpVar = computed(() => {
+    const { type, dump, model, json } = props.payload;
+    if (isScopeDump(props.payload)) return t('trace.scope');
+    return varLabel({ dump, model, json }[type as 'dump']?.variable_name);
+});
+const pointed = ref<string | null>(null);
 const isCleanDump = computed(() => nativeSkin.value && !isTerminal.value && !layout.value.dump);
 const { selectedId } = useDumpSelection();
 const isSelected = computed(() => (nativeSkin.value || isTerminal.value) && selectedId.value === props.payload.id);
@@ -486,7 +492,7 @@ onUnmounted(() => {
                         >{{ getLabel }}</span
                     >
                     <span
-                        v-if="isCleanDump && !open && payload.type === 'dump' && dumpVar"
+                        v-if="isCleanDump && !open && dumpVar"
                         class="min-w-0 truncate font-mono text-base-content/45"
                         :title="dumpVar"
                         >{{ dumpVar }}</span
@@ -602,7 +608,7 @@ onUnmounted(() => {
                 </div>
 
                 <div
-                    v-if="isCleanDump && open && (getLabel !== payload.type || (payload.type === 'dump' && dumpVar))"
+                    v-if="isCleanDump && open && (getLabel !== payload.type || dumpVar)"
                     data-ld-part="dump-tags"
                     class="flex flex-wrap gap-1.5"
                 >
@@ -614,8 +620,10 @@ onUnmounted(() => {
                         >{{ getLabel }}</span
                     >
                     <span
-                        v-if="payload.type === 'dump' && dumpVar"
+                        v-if="dumpVar"
                         class="max-w-full truncate px-2 rounded-full text-ld-2xs leading-[18px] font-mono bg-base-content/[0.06] text-base-content/70"
+                        :class="LIT"
+                        :data-lit="pointed === dumpVar || undefined"
                         :title="dumpVar"
                         >{{ dumpVar }}</span
                     >
@@ -632,6 +640,15 @@ onUnmounted(() => {
                             : 'px-3 py-2.5 rounded-lg bg-base-content/[0.03] group-hover/item:bg-base-content/[0.05] transition-colors'
                     "
                 >
+                    <span
+                        v-if="!isCleanDump && dumpVar && payload.type !== 'dump'"
+                        class="ld-dump-arg max-w-full self-start truncate font-mono text-[0.78rem] font-semibold text-base-content/70"
+                        :class="LIT"
+                        :data-lit="pointed === dumpVar || undefined"
+                        :title="dumpVar"
+                        >{{ dumpVar }}</span
+                    >
+
                     <!-- Model: ClassName + Raw Attributes HTML -->
                     <DumpModel
                         v-if="payload.type === 'model' && payload.model"
@@ -642,6 +659,7 @@ onUnmounted(() => {
                     <DumpGrouped
                         v-else-if="payload.type === 'dump_group' && payload.dump_group"
                         :payload="payload"
+                        :pointed="pointed"
                     />
 
                     <!-- Dump: Raw Content HTML -->
@@ -655,6 +673,8 @@ onUnmounted(() => {
                             <span
                                 v-if="dumpVar"
                                 class="ld-dump-arg min-w-0 truncate font-mono text-[0.78rem] font-semibold text-base-content/70"
+                                :class="LIT"
+                                :data-lit="pointed === dumpVar || undefined"
                                 :title="dumpVar"
                                 >{{ dumpVar }}</span
                             >
@@ -664,7 +684,10 @@ onUnmounted(() => {
                                 >{{ payload.dump.variable_type }}</span
                             >
                         </div>
-                        <DumpDump :payload="payload" />
+                        <DumpDump
+                            :payload="payload"
+                            :pointed="pointed"
+                        />
                     </div>
 
                     <!-- Table -->
@@ -732,6 +755,7 @@ onUnmounted(() => {
 
                     <DumpTrace
                         v-if="payload.code_snippet?.length"
+                        v-model:pointed="pointed"
                         :payload="payload"
                     />
                 </div>

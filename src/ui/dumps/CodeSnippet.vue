@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import hljs from 'highlight.js/lib/core';
 import { ChevronRightIcon, ArrowTopRightOnSquareIcon } from '@heroicons/vue/24/outline';
 import type { CodeSnippet } from '@ui/types/Payload';
@@ -16,6 +16,9 @@ import {
     snippetHtml,
     splitFramePath
 } from '@ui/utils/codeSnippet';
+import { frameVars, markScope, scopeCount, scopeText, varsOutsideCode } from '@ui/utils/scopeVars';
+import type { Node } from '@ui/utils/dumpTree';
+import DumpValue from '@ui/dumps/DumpValue.vue';
 import { isViewer } from '../../shared/platform';
 
 const props = defineProps<{
@@ -23,7 +26,10 @@ const props = defineProps<{
     ideHandle: IdeHandle;
     levelBucket?: LevelBucket;
     projectPath?: string;
+    shown?: string[];
 }>();
+
+const pointed = defineModel<string | null>('pointed');
 
 const frames = computed(() => props.codeSnippet ?? []);
 
@@ -40,8 +46,69 @@ watch(
     (next) => {
         openFrames.value = initialOpenFrames(next ?? []);
         openGroups.value = new Set();
+        picked.value = null;
+        hideTip();
     }
 );
+
+const tip = ref<{ name: string; text: string } | null>(null);
+const tipRef = ref<HTMLElement | null>(null);
+const picked = ref<{ target: HTMLElement; frame: number; name: string; value: Node } | null>(null);
+const pickedRef = ref<HTMLElement | null>(null);
+
+const float = async (panel: typeof tipRef, source: HTMLElement) => {
+    await nextTick();
+    panel.value?.hidePopover();
+    panel.value?.showPopover({ source });
+};
+
+const scopeVar = (event: Event, frame: CodeSnippet): { target: HTMLElement; name: string; value: Node } | null => {
+    const target = (event.target as HTMLElement).closest<HTMLElement>('[data-scope-var]');
+    const name = target?.dataset.scopeVar ?? '';
+    const vars = frameVars(frame);
+
+    return target && vars.has(name) ? { target, name, value: vars.get(name)! } : null;
+};
+
+const hideTip = () => (tip.value = null);
+
+watch(tip, (now) => (pointed.value = now?.name ?? null));
+onBeforeUnmount(() => (pointed.value = null));
+
+const showTip = (event: Event, frame: CodeSnippet) => {
+    const found = scopeVar(event, frame);
+    if (!found || found.target === picked.value?.target) return hideTip();
+
+    tip.value = { name: found.name, text: scopeText(found.value) };
+    void float(tipRef, found.target);
+};
+
+const pickVar = (event: Event, frame: CodeSnippet, index: number) => {
+    const found = scopeVar(event, frame);
+    if (!found) return;
+    event.preventDefault();
+    if (props.shown?.includes(found.name)) return;
+    hideTip();
+    if (found.target === picked.value?.target) {
+        picked.value = null;
+        return;
+    }
+    picked.value = { ...found, frame: index };
+    void float(pickedRef, found.target);
+};
+
+const onPickedToggle = () => {
+    if (!pickedRef.value?.matches(':popover-open')) picked.value = null;
+};
+
+const floating =
+    'mx-2 my-1.5 inset-auto [position-area:bottom_span-all] [justify-self:anchor-center] [position-try-fallbacks:flip-block] [position-visibility:anchors-visible] rounded-md border border-base-content/15 bg-base-300 font-mono text-base-content shadow-lg';
+
+const outsideCode = (frame: CodeSnippet) =>
+    varsOutsideCode(
+        frameVars(frame),
+        frameSnippetEntries(frame).map((entry) => entry.content)
+    );
 
 const rows = computed(() => groupTraceFrames(frames.value, openGroups.value));
 
@@ -79,8 +146,11 @@ const ideHref = (frame: CodeSnippet, line: string | number): string | undefined 
     });
 };
 
-const highlightPhp = (line: string): string =>
-    snippetHtml(line, (text) => hljs.highlight(text, { language: 'php', ignoreIllegals: true }).value);
+const highlightPhp = (line: string, frame: CodeSnippet): string => {
+    const html = snippetHtml(line, (text) => hljs.highlight(text, { language: 'php', ignoreIllegals: true }).value);
+
+    return frame.vars ? markScope(html, frameVars(frame), props.shown) : html;
+};
 
 const activeLineClasses = computed(() => {
     if (props.levelBucket === 'error') {
@@ -103,12 +173,11 @@ const activeLineClasses = computed(() => {
 </script>
 
 <template>
-    <div
-        class="rounded-md border border-base-content/10 bg-base-100/75 overflow-hidden divide-y divide-base-content/[0.06]"
-    >
+    <div class="rounded-md border border-base-content/10 bg-base-100/75 overflow-hidden">
         <div
             v-for="row in rows"
             :key="row.kind === 'frame' ? `frame-${row.index}` : `group-${row.group}`"
+            class="border-t border-base-content/[0.06] first:border-t-0"
         >
             <button
                 v-if="row.kind === 'vendor-group'"
@@ -193,6 +262,13 @@ const activeLineClasses = computed(() => {
                 <div
                     v-if="isFrameOpen(row.index) && hasExpandableSnippet(row.frame)"
                     class="border-t border-base-content/[0.08] bg-base-200/65 overflow-x-auto py-1"
+                    @mouseover="showTip($event, row.frame)"
+                    @mouseleave="hideTip"
+                    @focusin="showTip($event, row.frame)"
+                    @focusout="hideTip"
+                    @scroll="hideTip"
+                    @click.stop="pickVar($event, row.frame, row.index)"
+                    @keydown.enter.space="pickVar($event, row.frame, row.index)"
                 >
                     <div
                         v-for="entry in frameSnippetEntries(row.frame)"
@@ -218,11 +294,63 @@ const activeLineClasses = computed(() => {
                         >
                         <span
                             class="language-php hljs !bg-transparent !py-0.5 !px-3 whitespace-pre flex-1"
-                            v-html="highlightPhp(entry.content)"
+                            v-html="highlightPhp(entry.content, row.frame)"
                         ></span>
+                    </div>
+                    <div
+                        v-if="row.frame.vars && outsideCode(row.frame).length"
+                        class="mt-1 flex flex-wrap items-baseline gap-x-3 gap-y-0.5 border-t border-base-content/[0.06] px-3 pt-1.5 pb-0.5 font-mono text-ld-xs text-base-content/70"
+                    >
+                        <span class="font-sans text-base-content/45">{{ $t('trace.outside_code') }}</span>
+                        <span
+                            v-for="name in outsideCode(row.frame)"
+                            :key="name"
+                            :role="shown?.includes(name) ? undefined : 'button'"
+                            tabindex="0"
+                            class="underline decoration-dotted decoration-base-content/40 underline-offset-[3px] hover:text-base-content"
+                            :class="{ 'cursor-pointer': !shown?.includes(name) }"
+                            :data-scope-shown="shown?.includes(name) ? '' : undefined"
+                            :data-scope-var="name"
+                            >{{ name }}</span
+                        >
+                        <span
+                            v-if="scopeCount(row.frame).missing"
+                            class="font-sans text-base-content/45"
+                            >{{ $t('trace.not_sent', scopeCount(row.frame).missing) }}</span
+                        >
                     </div>
                 </div>
             </template>
+        </div>
+        <div
+            v-if="tip"
+            ref="tipRef"
+            popover="manual"
+            role="tooltip"
+            class="pointer-events-none max-w-96 px-2 py-1 text-ld-xs"
+            :class="floating"
+        >
+            <span class="line-clamp-4 break-all"
+                ><span class="text-base-content/55">{{ tip.name }}</span> = {{ tip.text }}</span
+            >
+        </div>
+        <div
+            v-if="picked"
+            ref="pickedRef"
+            popover="auto"
+            role="dialog"
+            :aria-label="picked.name"
+            data-ld-part="scope-value"
+            class="max-h-[min(20rem,45vh)] max-w-[min(36rem,calc(100vw-1rem))] overflow-auto px-3 py-2 text-xs"
+            :class="floating"
+            @toggle="onPickedToggle"
+            @click.stop
+        >
+            <div class="mb-1 font-semibold text-base-content/70">{{ picked.name }}</div>
+            <DumpValue
+                :key="`${picked.frame}:${picked.name}`"
+                :value="{ ld: picked.value }"
+            />
         </div>
     </div>
 </template>

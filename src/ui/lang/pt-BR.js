@@ -457,6 +457,11 @@ export default {
         summary: '{total} frames, {app} da sua aplicação',
         called_from: 'Chamado de',
         stack: 'Stack trace',
+        scope: 'Variáveis desta função',
+        scope_code: 'Código desta função',
+        variables: '{n} variável | {n} variáveis',
+        outside_code: 'Fora destas linhas',
+        not_sent: '{n} variável não enviada | {n} variáveis não enviadas',
         frames: '{n} frame | {n} frames'
     },
     repeats: {
